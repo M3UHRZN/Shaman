@@ -1,0 +1,78 @@
+using UnityEngine;
+
+/// <summary>
+/// Düşman davranış tipi.
+/// </summary>
+public enum EnemyBehaviorType
+{
+    PlayerOnly,  // Sadece oyuncuya gider, kuleleri umursamaz
+    Smart        // Akıllı hedef seçimi: kule varsa kule, yoksa oyuncu (pasif kuleleri görmezden gelir)
+}
+
+/// <summary>
+/// Düşman saldırı tipi.
+/// </summary>
+public enum EnemyAttackType
+{
+    Melee,   // Sadece temas ile saldırır
+    Ranged,  // Sadece uzaktan saldırır
+    Both     // Hem temas hem uzaktan saldırabilir
+}
+
+/// <summary>
+/// Düşman verilerini tutan ScriptableObject.
+/// Her düşman türü için bir tane oluştur.
+/// </summary>
+[CreateAssetMenu(fileName = "NewEnemy", menuName = "Enemy/Enemy Data")]
+public class EnemyData : ScriptableObject
+{
+    [Header("Temel Bilgiler")]
+    public string enemyName = "New Enemy";
+    public GameObject prefab;
+    public Sprite icon;
+    
+    [Header("İstatistikler")]
+    [Tooltip("Maksimum can")]
+    public float maxHP = 50f;
+    
+    [Tooltip("Hareket hızı")]
+    public float moveSpeed = 2f;
+    
+    [Header("Davranış")]
+    [Tooltip("Düşman davranış tipi")]
+    public EnemyBehaviorType behaviorType = EnemyBehaviorType.Smart;
+    
+    [Tooltip("Saldırı tipi")]
+    public EnemyAttackType attackType = EnemyAttackType.Melee;
+    
+    [Header("Menzil")]
+    [Tooltip("Kule tespit menzili (düşmanın kuleleri görebileceği mesafe)")]
+    public float towerDetectionRange = 10f;
+    
+    [Tooltip("Saldırı menzili (ranged saldırı için)")]
+    public float attackRange = 3f;
+    
+    [Header("Hasar")]
+    [Tooltip("Kulelere verilen hasar")]
+    public float towerDamage = 5f;
+    
+    [Tooltip("Oyuncuya verilen hasar (saniyede)")]
+    public float playerDamage = 1f;
+    
+    [Header("Ödüller")]
+    [Tooltip("Öldürüldüğünde verilen altın")]
+    public int goldReward = 5;
+    
+    [Tooltip("Öldürüldüğünde verilen soul")]
+    public int soulReward = 1;
+    
+    [Tooltip("Öldürüldüğünde verilen XP")]
+    public float xpReward = 10f;
+    
+    [Header("Saldırı Hızı")]
+    [Tooltip("Saniyede saldırı sayısı (ranged için)")]
+    public float attackSpeed = 1f;
+    
+    [Header("Görsel")]
+    public Color enemyColor = Color.red;
+}
