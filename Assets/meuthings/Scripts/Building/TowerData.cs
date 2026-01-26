@@ -34,6 +34,13 @@ public class TowerData : ScriptableObject
     [Tooltip("Saniyede atış sayısı")]
     public float attackSpeed = 1f;
     
+    [Header("Projectile Ayarları")]
+    [Tooltip("Büyü/mermi hızı (birim/saniye). 0 = anında hasar")]
+    public float projectileSpeed = 10f;
+    
+    [Tooltip("Büyü/mermi görsel prefab (opsiyonel - yoksa görsel olmaz)")]
+    public GameObject projectileVisualPrefab;
+    
     [Header("Fusion Ayarları")]
     [Tooltip("Bu kule bir fusion sonucu mu?")]
     public bool isFusionResult = false;

@@ -1,5 +1,28 @@
 using UnityEngine;
 using System;
+using System.Collections.Generic;
+
+/// <summary>
+/// Zamanlanmış hasar verisi.
+/// </summary>
+[System.Serializable]
+public class ScheduledHit
+{
+    public Enemy target;
+    public float damage;
+    public float hitTime; // Time.time + travelTime
+    public Vector3 targetPositionAtFire; // Büyü atıldığında hedefin pozisyonu
+    public GameObject visualProjectile; // Görsel büyü/mermi objesi
+    
+    public ScheduledHit(Enemy target, float damage, float hitTime, Vector3 targetPos, GameObject visual = null)
+    {
+        this.target = target;
+        this.damage = damage;
+        this.hitTime = hitTime;
+        this.targetPositionAtFire = targetPos;
+        this.visualProjectile = visual;
+    }
+}
 
 /// <summary>
 /// Yerleştirilmiş kulenin bileşeni.
@@ -39,6 +62,7 @@ public class Tower : MonoBehaviour
     private float _lastAttackTime;
     private bool _isDead;
     private Enemy _currentTarget;
+    private List<ScheduledHit> _scheduledHits = new List<ScheduledHit>();
     
     /// <summary>
     /// Kuleyi başlat.
@@ -57,6 +81,9 @@ public class Tower : MonoBehaviour
     private void Update()
     {
         if (_isDead) return;
+        
+        // Scheduled hit'leri kontrol et
+        ProcessScheduledHits();
         
         if (_isPassive)
         {
@@ -260,15 +287,92 @@ public class Tower : MonoBehaviour
     {
         if (!CanAttack()) return;
         if (_currentTarget == null || _currentTarget.IsDead) return;
+        if (_data == null) return;
         
         if (TryUseMana(_data.manaCostPerShot))
         {
             _lastAttackTime = Time.time;
             
-            // Düşmana hasar ver
-            if (_currentTarget != null && !_currentTarget.IsDead)
+            // Mesafeyi hesapla
+            float distance = Vector3.Distance(transform.position, _currentTarget.transform.position);
+            
+            // Travel time hesapla: mesafe / hız
+            float travelTime = 0f;
+            if (_data.projectileSpeed > 0f)
             {
-                _currentTarget.TakeDamage(_data.damage);
+                travelTime = distance / _data.projectileSpeed;
+            }
+            
+            // Eğer travel time varsa schedule et
+            if (travelTime > 0f)
+            {
+                float hitTime = Time.time + travelTime;
+                Vector3 targetPos = _currentTarget.transform.position;
+                Vector3 startPos = transform.position;
+                
+                // Görsel büyü/mermi spawn et
+                GameObject visualProjectile = null;
+                if (_data.projectileVisualPrefab != null)
+                {
+                    visualProjectile = Instantiate(_data.projectileVisualPrefab, startPos, Quaternion.identity);
+                    ProjectileVisual projVisual = visualProjectile.GetComponent<ProjectileVisual>();
+                    if (projVisual == null)
+                    {
+                        projVisual = visualProjectile.AddComponent<ProjectileVisual>();
+                    }
+                    projVisual.Initialize(startPos, targetPos, travelTime);
+                }
+                
+                _scheduledHits.Add(new ScheduledHit(_currentTarget, _data.damage, hitTime, targetPos, visualProjectile));
+            }
+            else
+            {
+                // Anında hasar (projectileSpeed = 0)
+                if (_currentTarget != null && !_currentTarget.IsDead)
+                {
+                    _currentTarget.TakeDamage(_data.damage);
+                }
+            }
+        }
+    }
+    
+    /// <summary>
+    /// Zamanlanmış hasarları işle.
+    /// </summary>
+    private void ProcessScheduledHits()
+    {
+        for (int i = _scheduledHits.Count - 1; i >= 0; i--)
+        {
+            ScheduledHit hit = _scheduledHits[i];
+            
+            // Zamanı geldi mi?
+            if (Time.time >= hit.hitTime)
+            {
+                // Hedef hala geçerli mi?
+                if (hit.target != null && !hit.target.IsDead)
+                {
+                    hit.target.TakeDamage(hit.damage);
+                }
+                
+                // Görseli yok et
+                if (hit.visualProjectile != null)
+                {
+                    Destroy(hit.visualProjectile);
+                }
+                
+                // Listeden kaldır
+                _scheduledHits.RemoveAt(i);
+            }
+            // Hedef öldüyse veya null ise iptal et
+            else if (hit.target == null || hit.target.IsDead)
+            {
+                // Görseli yok et
+                if (hit.visualProjectile != null)
+                {
+                    Destroy(hit.visualProjectile);
+                }
+                
+                _scheduledHits.RemoveAt(i);
             }
         }
     }
