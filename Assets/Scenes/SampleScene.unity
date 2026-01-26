@@ -365,7 +365,6 @@ GameObject:
   m_Component:
   - component: {fileID: 53207409}
   - component: {fileID: 53207408}
-  - component: {fileID: 53207410}
   m_Layer: 9
   m_Name: GridSystem
   m_TagString: Untagged
@@ -387,7 +386,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GridSystem
   gridSize: {x: 60, y: 50}
   cellSize: 1
-  gridOrigin: {x: -33, y: 0, z: -36.3}
+  gridOrigin: {x: -33, y: -1.01, z: -36.3}
   showGizmos: 1
   emptyColor: {r: 0, g: 1, b: 0, a: 0.3}
   occupiedColor: {r: 1, g: 0, b: 0, a: 0.3}
@@ -406,18 +405,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!156049354 &53207410
-Grid:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 53207407}
-  m_Enabled: 1
-  m_CellSize: {x: 1, y: 1, z: 1}
-  m_CellGap: {x: 0, y: 0, z: 0}
-  m_CellLayout: 0
-  m_CellSwizzle: 1
 --- !u!1 &55146582
 GameObject:
   m_ObjectHideFlags: 0
@@ -3451,6 +3438,7 @@ GameObject:
   - component: {fileID: 1371272573}
   - component: {fileID: 1371272574}
   - component: {fileID: 1371272575}
+  - component: {fileID: 1371272576}
   m_Layer: 0
   m_Name: player
   m_TagString: Player
@@ -3619,6 +3607,21 @@ MonoBehaviour:
   soul: 0
   level: 0
   currentXP: 0
+--- !u!114 &1371272576
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1371272567}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2699a717841a7a41b480abd413b09af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerAttackManager
+  initialAttacks:
+  - {fileID: 11400000, guid: b0b4766b4a55ba2439a64b6de6a77ab7, type: 2}
+  activeAttacks: []
 --- !u!1 &1376438026
 GameObject:
   m_ObjectHideFlags: 0
@@ -4075,6 +4078,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 512
   maxRayDistance: 100
+  buildRange: 2
   fusionRules:
   - {fileID: 11400000, guid: b418924189253844daeac8024c1b132b, type: 2}
   - {fileID: 11400000, guid: 872ca61135bfcd04e88c014cc548dff6, type: 2}
@@ -4521,6 +4525,50 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1520657111}
   m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1522213012
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1522213014}
+  - component: {fileID: 1522213013}
+  m_Layer: 0
+  m_Name: ObjectPool
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1522213013
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1522213012}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1f0f247cc2f11b4eae8a1faea21117f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SimpleObjectPool
+--- !u!4 &1522213014
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1522213012}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1557149367
 GameObject:
   m_ObjectHideFlags: 0
@@ -6091,8 +6139,28 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4002617258447115591, guid: 96777dde9c743be4fa868423b8bb79ac, type: 3}
+      propertyPath: scalingType
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4002617258447115591, guid: 96777dde9c743be4fa868423b8bb79ac, type: 3}
+      propertyPath: waveInterval
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 4002617258447115591, guid: 96777dde9c743be4fa868423b8bb79ac, type: 3}
       propertyPath: spawnInterval
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4002617258447115591, guid: 96777dde9c743be4fa868423b8bb79ac, type: 3}
+      propertyPath: enemiesPerWave
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 4002617258447115591, guid: 96777dde9c743be4fa868423b8bb79ac, type: 3}
+      propertyPath: polynomialPower
+      value: 1.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4002617258447115591, guid: 96777dde9c743be4fa868423b8bb79ac, type: 3}
+      propertyPath: maxEnemiesAtOnce
+      value: 50
       objectReference: {fileID: 0}
     - target: {fileID: 4002617258447115591, guid: 96777dde9c743be4fa868423b8bb79ac, type: 3}
       propertyPath: enemyTypes.Array.size
@@ -6100,7 +6168,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4002617258447115591, guid: 96777dde9c743be4fa868423b8bb79ac, type: 3}
       propertyPath: spawnPoints.Array.size
-      value: 1
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 4002617258447115591, guid: 96777dde9c743be4fa868423b8bb79ac, type: 3}
       propertyPath: 'enemyTypes.Array.data[0]'
@@ -6114,6 +6182,18 @@ PrefabInstance:
       propertyPath: 'spawnPoints.Array.data[0]'
       value: 
       objectReference: {fileID: 1989511897}
+    - target: {fileID: 4002617258447115591, guid: 96777dde9c743be4fa868423b8bb79ac, type: 3}
+      propertyPath: 'spawnPoints.Array.data[1]'
+      value: 
+      objectReference: {fileID: 420965012}
+    - target: {fileID: 4002617258447115591, guid: 96777dde9c743be4fa868423b8bb79ac, type: 3}
+      propertyPath: 'spawnPoints.Array.data[2]'
+      value: 
+      objectReference: {fileID: 745216642}
+    - target: {fileID: 4002617258447115591, guid: 96777dde9c743be4fa868423b8bb79ac, type: 3}
+      propertyPath: 'spawnPoints.Array.data[3]'
+      value: 
+      objectReference: {fileID: 345698399}
     - target: {fileID: 7468024077171458955, guid: 96777dde9c743be4fa868423b8bb79ac, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -6182,3 +6262,4 @@ SceneRoots:
   - {fileID: 745216642}
   - {fileID: 345698399}
   - {fileID: 1881814623}
+  - {fileID: 1522213014}

@@ -122,6 +122,11 @@ public class PlayerStats : MonoBehaviour
             if (currentHealth <= 0)
             {
                 OnPlayerDeath?.Invoke();
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
             }
         }
     }

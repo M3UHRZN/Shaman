@@ -14,7 +14,9 @@ public class EnemyPathManager : MonoBehaviour
     [SerializeField] private Transform[] waypoints;
     
     [Tooltip("Tüm düşmanlar bu yolu kullansın mı?")]
+#pragma warning disable 0414
     [SerializeField] private bool useGlobalPath = true;
+#pragma warning restore 0414
     
     [Header("Görsel")]
     [SerializeField] private bool showPathInEditor = true;

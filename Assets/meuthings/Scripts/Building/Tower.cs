@@ -48,6 +48,9 @@ public class Tower : MonoBehaviour
     [Header("Ayarlar")]
     [SerializeField] private float passiveDeathTime = 30f;
     [SerializeField] private float manaTransferRange = 3f;
+
+    [Header("Görsel")]
+    [SerializeField] private Transform firePoint;
     
     // Properties
     public TowerData Data => _data;
@@ -253,7 +256,7 @@ public class Tower : MonoBehaviour
         _currentTarget = null;
         float closestDistance = _data.range;
         
-        Enemy[] allEnemies = FindObjectsOfType<Enemy>();
+        Enemy[] allEnemies = FindObjectsByType<Enemy>(FindObjectsSortMode.None);
         
         foreach (Enemy enemy in allEnemies)
         {
@@ -308,7 +311,7 @@ public class Tower : MonoBehaviour
             {
                 float hitTime = Time.time + travelTime;
                 Vector3 targetPos = _currentTarget.transform.position;
-                Vector3 startPos = transform.position;
+                Vector3 startPos = (firePoint != null) ? firePoint.position : transform.position;
                 
                 // Görsel büyü/mermi spawn et
                 GameObject visualProjectile = null;

@@ -16,10 +16,28 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private float spawnInterval = 3f;
     [SerializeField] private int maxEnemiesAtOnce = 10;
     
+    public enum WaveScalingType { Linear, Polynomial, Exponential }
+
     [Header("Wave Ayarları")]
+    [Tooltip("Wave sistemini aktif et. Eğer kapalıysa sürekli spawn olur.")]
     [SerializeField] private bool useWaves = false;
+    [Tooltip("Bir wave bittikten sonra diğerinin başlaması için gereken bekleme süresi (saniye).")]
     [SerializeField] private float waveInterval = 10f;
-    [SerializeField] private int enemiesPerWave = 5;
+    [Tooltip("Kullanılacak zorluk artış formülü.")]
+    [SerializeField] private WaveScalingType scalingType = WaveScalingType.Linear;
+
+    [Header("Scaling Parametreleri")]
+    [Tooltip("İlk wave'de kaç düşman geleceğini belirler (Base Amount).")]
+    [SerializeField] private int baseEnemies = 5;
+    
+    [Tooltip("LINEAR: Her wave eklenecek düşman sayısı (+).")]
+    [SerializeField] private int linearIncrease = 2;
+    
+    [Tooltip("POLYNOMIAL: Kuvvet çarpanı (^). Örn: 1.5 veya 2.")]
+    [SerializeField] private float polynomialPower = 1.1f;
+    
+    [Tooltip("EXPONENTIAL: Çarpım katsayısı (*). Örn: 1.2 (%20 artış).")]
+    [SerializeField] private float exponentialFactor = 1.1f;
     
     [Header("Runtime")]
     [SerializeField] private List<Enemy> activeEnemies = new List<Enemy>();
@@ -54,22 +72,91 @@ public class EnemySpawner : MonoBehaviour
         nextSpawnTime = Time.time + spawnInterval;
     }
     
+    private bool _isSpawningWave = false;
+    private float _waveTimer = 0f;
+
     private void Update()
     {
         // Ölü düşmanları listeden temizle
         activeEnemies.RemoveAll(e => e == null || e.IsDead);
         
-        // Spawn kontrolü
-        if (Time.time >= nextSpawnTime)
+        if (useWaves)
         {
-            if (activeEnemies.Count < maxEnemiesAtOnce)
+            HandleWaveLogic();
+        }
+        else
+        {
+            // Standart sürekli spawn modu
+            if (Time.time >= nextSpawnTime)
             {
-                SpawnEnemy();
+                if (activeEnemies.Count < maxEnemiesAtOnce)
+                {
+                    SpawnEnemy();
+                }
+                
+                nextSpawnTime = Time.time + spawnInterval;
             }
-            
-            nextSpawnTime = Time.time + spawnInterval;
         }
     }
+
+    private void HandleWaveLogic()
+    {
+        // Wave spawnlanıyor mu veya düşmanlar hala hayatta mı?
+        if (_isSpawningWave || activeEnemies.Count > 0) return;
+
+        _waveTimer += Time.deltaTime;
+
+        if (_waveTimer >= waveInterval)
+        {
+            _waveTimer = 0f;
+            currentWave++;
+            
+            // Seçilen formüle göre düşman sayısını hesapla
+            int count = CalculateEnemyCount(currentWave);
+            
+            // Log'a yaz (hangi formül kullanıldı ve sonuç ne)
+            Debug.Log($"Wave {currentWave} Hesaplandı ({scalingType}): {count} düşman.");
+            
+            StartCoroutine(SpawnWave(currentWave, count));
+        }
+    }
+
+    /// <summary>
+    /// Wave numarasına göre düşman sayısını hesaplar.
+    /// </summary>
+    private int CalculateEnemyCount(int wave)
+    {
+        // Wave 1 her zaman baseEnemies kadardır
+        if (wave <= 1) return baseEnemies;
+
+        // Formüllerde (wave - 1) kullanıyoruz ki artış 2. wave'den başlasın
+        int waveIndex = wave - 1;
+        float result = baseEnemies;
+
+        switch (scalingType)
+        {
+            case WaveScalingType.Linear:
+                // Formül: Base + (Wave-1 * Increase)
+                // Örn Base 5, Inc 2: 5, 7, 9, 11...
+                result = baseEnemies + (waveIndex * linearIncrease);
+                break;
+
+            case WaveScalingType.Polynomial:
+                // Formül: Base + (Wave-1)^Power
+                // Örn Base 5, Power 1.5: 5, 6, 8, 10...
+                result = baseEnemies + Mathf.Pow(waveIndex, polynomialPower);
+                break;
+
+            case WaveScalingType.Exponential:
+                // Formül: Base * (Factor)^(Wave-1)
+                // Örn Base 5, Factor 1.2: 5, 6, 7, 8, 10... (Hızlı artar!)
+                result = baseEnemies * Mathf.Pow(exponentialFactor, waveIndex);
+                break;
+        }
+
+        return Mathf.Max(1, Mathf.RoundToInt(result));
+        }
+
     
     /// <summary>
     /// Düşman spawn et.
@@ -111,18 +198,26 @@ public class EnemySpawner : MonoBehaviour
     
     private IEnumerator SpawnWave(int waveNumber, int enemyCount)
     {
+        _isSpawningWave = true;
         currentWave = waveNumber;
         Debug.Log($"Wave {waveNumber} başladı! {enemyCount} düşman spawn edilecek.");
         
         for (int i = 0; i < enemyCount; i++)
         {
-            if (activeEnemies.Count < maxEnemiesAtOnce)
+            // Max düşman sınırını wave modunda esnetebiliriz veya bekletebiliriz,
+            // şimdilik sınıra takılmadan spawn etmesini veya beklemesini sağlayalım.
+            // Eğer max sınıra ulaştıysa bekle
+            while (activeEnemies.Count >= maxEnemiesAtOnce)
             {
-                SpawnEnemy();
+                yield return new WaitForSeconds(1f);
             }
-            
+
+            SpawnEnemy();
             yield return new WaitForSeconds(spawnInterval);
         }
+        
+        _isSpawningWave = false;
+        Debug.Log($"Wave {waveNumber} spawn işlemi tamamlandı.");
     }
     
     /// <summary>

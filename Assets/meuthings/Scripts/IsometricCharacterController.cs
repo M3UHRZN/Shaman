@@ -23,6 +23,12 @@ public class IsometricCharacterController : MonoBehaviour
     private Vector3 _velocity;
     private Vector2 _moveInput;
 
+    // Auto-movement variables
+    private bool _isAutoMoving;
+    private Vector3 _autoMoveTarget;
+    private float _autoMoveStopDistance;
+    private System.Action _onAutoMoveComplete;
+
     private void Awake()
     {
         _controller = GetComponent<CharacterController>();
@@ -49,20 +55,79 @@ public class IsometricCharacterController : MonoBehaviour
 
     private void HandleMovement()
     {
+        // 1. Manuel Giriş Kontrolü (WASD / Stick)
         Vector3 input = new Vector3(_moveInput.x, 0f, _moveInput.y).normalized;
         
+        // Eğer oyuncu manuel giriş yaparsa, otomatik hareketi iptal et
         if (input.magnitude >= 0.1f)
         {
+            if (_isAutoMoving)
+            {
+                CancelAutoMove();
+            }
+            
             float rad = movementAngleOffset * Mathf.Deg2Rad;
             float x = input.x * Mathf.Cos(rad) - input.z * Mathf.Sin(rad);
             float z = input.x * Mathf.Sin(rad) + input.z * Mathf.Cos(rad);
             
             Vector3 moveDir = new Vector3(x, 0f, z);
-            _controller.Move(moveDir * moveSpeed * Time.deltaTime);
+            MoveAndRotate(moveDir);
+        }
+        // 2. Otomatik Hareket
+        else if (_isAutoMoving)
+        {
+            Vector3 offset = _autoMoveTarget - transform.position;
+            offset.y = 0f;
+            float distance = offset.magnitude;
             
+            if (distance > _autoMoveStopDistance)
+            {
+                Vector3 moveDir = offset.normalized;
+                MoveAndRotate(moveDir);
+            }
+            else
+            {
+                // Hedefe ulaşıldı
+                _controller.Move(Vector3.zero); // Dur
+                CompleteAutoMove();
+            }
+        }
+    }
+
+    private void MoveAndRotate(Vector3 moveDir)
+    {
+         _controller.Move(moveDir * moveSpeed * Time.deltaTime);
+        
+        if (moveDir != Vector3.zero)
+        {
             Quaternion targetRot = Quaternion.LookRotation(moveDir);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, rotationSpeed * Time.deltaTime);
         }
+    }
+
+    /// <summary>
+    /// Karaktere belirli bir noktaya gitme emri verir.
+    /// </summary>
+    public void MoveToTarget(Vector3 targetPosition, float stopDistance, System.Action onComplete = null)
+    {
+        _isAutoMoving = true;
+        _autoMoveTarget = targetPosition;
+        _autoMoveStopDistance = stopDistance;
+        _onAutoMoveComplete = onComplete;
+    }
+
+    public void CancelAutoMove()
+    {
+        _isAutoMoving = false;
+        _onAutoMoveComplete = null;
+    }
+
+    private void CompleteAutoMove()
+    {
+        _isAutoMoving = false;
+        var callback = _onAutoMoveComplete;
+        _onAutoMoveComplete = null;
+        callback?.Invoke();
     }
 
     private void ApplyGravity()

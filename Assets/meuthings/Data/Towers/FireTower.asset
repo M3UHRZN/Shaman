@@ -22,6 +22,8 @@ MonoBehaviour:
   damage: 100
   range: 5
   attackSpeed: 3
+  projectileSpeed: 20
+  projectileVisualPrefab: {fileID: 8876108017485204409, guid: 2663a3f3b72c4d04fb9c33c3358a3aba, type: 3}
   isFusionResult: 0
   stackLevel: 1
   validPlacementColor: {r: 0, g: 1, b: 0, a: 0.5}

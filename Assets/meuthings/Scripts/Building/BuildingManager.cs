@@ -13,6 +13,7 @@ public class BuildingManager : MonoBehaviour
     [Header("Yerleştirme Ayarları")]
     [SerializeField] private LayerMask groundLayer;
     [SerializeField] private float maxRayDistance = 100f;
+    [SerializeField] private float buildRange = 4f; // İnşa mesafesi
     
     [Header("Fusion Kuralları")]
     [SerializeField] private List<TowerFusionData> fusionRules = new List<TowerFusionData>();
@@ -29,6 +30,7 @@ public class BuildingManager : MonoBehaviour
     
     private PlayerInput _playerInput;
     private PlayerStats _playerStats;
+    private IsometricCharacterController _playerController;
     
     private InputAction _buildAction;
     private InputAction _placeAction;
@@ -64,8 +66,11 @@ public class BuildingManager : MonoBehaviour
         _playerStats = PlayerStats.Instance;
         if (_playerStats == null)
         {
-            _playerStats = FindObjectOfType<PlayerStats>();
+            _playerStats = FindFirstObjectByType<PlayerStats>();
         }
+
+        // IsometricCharacterController'ı bul
+        _playerController = FindFirstObjectByType<IsometricCharacterController>();
         
         if (_playerStats == null)
         {
@@ -73,7 +78,7 @@ public class BuildingManager : MonoBehaviour
         }
         
         // PlayerInput'u otomatik bul
-        _playerInput = FindObjectOfType<PlayerInput>();
+        _playerInput = FindFirstObjectByType<PlayerInput>();
         
         if (_playerInput != null)
         {
@@ -138,8 +143,7 @@ public class BuildingManager : MonoBehaviour
     {
         if (_isBuilding && _canPlace)
         {
-            PlaceTower();
-            Debug.Log("Kule yerleştirildi");
+            HandlePlacementInput();
         }
     }
     
@@ -148,6 +152,7 @@ public class BuildingManager : MonoBehaviour
         if (_isBuilding)
         {
             CancelBuilding();
+            if (_playerController != null) _playerController.CancelAutoMove(); // İptal edilirse yürümeyi de durdur
             Debug.Log("Build iptal edildi");
         }
     }
@@ -323,9 +328,10 @@ public class BuildingManager : MonoBehaviour
         return _playerStats.CurrentMana >= _selectedTower.placementManaCost;
     }
     
-    private void PlaceTower()
+    private void PlaceTower(Vector2Int gridPos)
     {
         if (_selectedTower == null || GridSystem.Instance == null) return;
+        if (!GridSystem.Instance.IsValidPosition(gridPos)) return;
         
         // Mana kontrolü
         if (_playerStats != null)
@@ -337,22 +343,22 @@ public class BuildingManager : MonoBehaviour
             }
         }
         
-        Tower existingTower = GridSystem.Instance.GetTower(_targetGridPos);
+        Tower existingTower = GridSystem.Instance.GetTower(gridPos);
         
         if (existingTower != null)
         {
             TowerData fusionResult = GetFusionResult(existingTower.Data, _selectedTower);
             if (fusionResult != null)
             {
-                GridSystem.Instance.RemoveTower(_targetGridPos);
+                GridSystem.Instance.RemoveTower(gridPos);
                 Destroy(existingTower.gameObject);
-                SpawnTower(fusionResult, _targetGridPos);
+                SpawnTower(fusionResult, gridPos);
                 Debug.Log($"Fusion: {fusionResult.towerName} (Mana harcandı: {_selectedTower.placementManaCost})");
             }
         }
         else
         {
-            SpawnTower(_selectedTower, _targetGridPos);
+            SpawnTower(_selectedTower, gridPos);
             Debug.Log($"Kule yerleştirildi: {_selectedTower.towerName} (Mana harcandı: {_selectedTower.placementManaCost})");
         }
     }
@@ -388,5 +394,40 @@ public class BuildingManager : MonoBehaviour
             }
         }
         return null;
+    }
+    private void HandlePlacementInput()
+    {
+        // Tıklama anındaki pozisyonu kopyala (Capture)
+        Vector2Int targetGridPos = _targetGridPos;
+
+        if (_playerController == null)
+        {
+            // Kontrolcü yoksa direkt koy
+            PlaceTower(targetGridPos);
+            return;
+        }
+
+        Vector3 targetWorldPos = GridSystem.Instance.GridToWorld(targetGridPos);
+        float dist = Vector3.Distance(_playerController.transform.position, targetWorldPos);
+
+        if (dist <= buildRange)
+        {
+            // Menzildeyiz, hemen koy
+            PlaceTower(targetGridPos);
+        }
+        else
+        {
+            // Uzaktayız, oraya yürü
+            Debug.Log($"Menzil dışı ({dist:F1} > {buildRange}), oraya gidiliyor...");
+            _playerController.MoveToTarget(targetWorldPos, buildRange - 0.5f, () => 
+            {
+                // Hedefe varınca hala build modundaysak
+                if (_isBuilding)
+                {
+                    // Başta kilitlediğimiz pozisyona koy
+                    PlaceTower(targetGridPos);
+                }
+            });
+        }
     }
 }

@@ -10,7 +10,9 @@ using System.Collections.Generic;
 public class Enemy : MonoBehaviour
 {
     public static event Action<Enemy> OnEnemyDeath;
+#pragma warning disable 67
     public static event Action<Enemy> OnEnemyReachedEnd;
+#pragma warning restore 67
     
     [Header("Düşman Verisi")]
     [SerializeField] private EnemyData _data;
@@ -29,7 +31,9 @@ public class Enemy : MonoBehaviour
     [SerializeField] private bool useWaypoints = false;
     [Tooltip("Waypoint'ler (boşsa direkt EndPoint'e gider)")]
     [SerializeField] private Transform[] waypoints;
+#pragma warning disable 0414
     [SerializeField] private int currentWaypointIndex = 0;
+#pragma warning restore 0414
     
     [Header("Hedef")]
     [SerializeField] private Tower _targetTower;
