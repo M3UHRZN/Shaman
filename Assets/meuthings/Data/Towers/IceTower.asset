@@ -13,11 +13,12 @@ MonoBehaviour:
   m_Name: IceTower
   m_EditorClassIdentifier: Assembly-CSharp::TowerData
   towerName: Ice Tower
-  prefab: {fileID: 4282019437220938442, guid: 42884157ece0e014e9b3c4ff117b0f54, type: 3}
+  prefab: {fileID: 2362595116577268152, guid: a91579fa70f46e341abadcf80fa69dff, type: 3}
   icon: {fileID: -7347827468922994342, guid: 3d6be91968cb95546ac95aeff5e52f84, type: 3}
   baseHP: 120
   maxMana: 80
-  manaCostPerShot: 5
+  manaCostPerShot: 4
+  placementManaCost: 50
   damage: 10
   range: 5
   attackSpeed: 1

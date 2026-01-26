@@ -9,9 +9,10 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5851311535861028183}
-  m_Layer: 0
+  - component: {fileID: 4171133191367325835}
+  m_Layer: 8
   m_Name: MagmaTower
-  m_TagString: Untagged
+  m_TagString: Tower
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -32,6 +33,26 @@ Transform:
   - {fileID: 7740448759445383157}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4171133191367325835
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7403990332538031082}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 285503c1d0c2b6b47bc61e80324bd543, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Tower
+  _data: {fileID: 11400000, guid: e8944ce9ab0006345be48fe3a313641d, type: 2}
+  _currentHP: 0
+  _currentMana: 0
+  _isPassive: 0
+  _passiveTimer: 0
+  _gridPosition: {x: 0, y: 0}
+  passiveDeathTime: 30
+  manaTransferRange: 3
 --- !u!1 &8723200454758516744
 GameObject:
   m_ObjectHideFlags: 0
@@ -46,9 +67,9 @@ GameObject:
   - component: {fileID: 8008715142112953905}
   - component: {fileID: 8214563046007263354}
   - component: {fileID: 2081052317341540717}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: cyclinder
-  m_TagString: Untagged
+  m_TagString: Tower
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 1

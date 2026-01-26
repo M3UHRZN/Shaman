@@ -13,11 +13,12 @@ MonoBehaviour:
   m_Name: MagmaTower
   m_EditorClassIdentifier: Assembly-CSharp::TowerData
   towerName: Magma Tower
-  prefab: {fileID: 4282019437220938442, guid: 3c11ee95dce66ff44b5979cae58b417b, type: 3}
+  prefab: {fileID: 7403990332538031082, guid: ad4f21dd204f7fa4086c6183cfac36fb, type: 3}
   icon: {fileID: 0}
   baseHP: 150
   maxMana: 150
   manaCostPerShot: 5
+  placementManaCost: 0
   damage: 30
   range: 5
   attackSpeed: 1

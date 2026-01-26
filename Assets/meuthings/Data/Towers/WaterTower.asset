@@ -13,11 +13,12 @@ MonoBehaviour:
   m_Name: WaterTower
   m_EditorClassIdentifier: Assembly-CSharp::TowerData
   towerName: Water Tower
-  prefab: {fileID: 4282019437220938442, guid: 42884157ece0e014e9b3c4ff117b0f54, type: 3}
+  prefab: {fileID: 3319279152449990762, guid: 5b0c3934c1918de49b29935ce3dd9259, type: 3}
   icon: {fileID: 0}
   baseHP: 180
   maxMana: 120
   manaCostPerShot: 5
+  placementManaCost: 0
   damage: 20
   range: 5
   attackSpeed: 1

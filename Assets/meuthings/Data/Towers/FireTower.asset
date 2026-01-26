@@ -13,14 +13,15 @@ MonoBehaviour:
   m_Name: FireTower
   m_EditorClassIdentifier: Assembly-CSharp::TowerData
   towerName: Fire Tower
-  prefab: {fileID: 4282019437220938442, guid: 3c11ee95dce66ff44b5979cae58b417b, type: 3}
+  prefab: {fileID: 6536511102057725156, guid: fe6f7f9cf57e5654db184b5d1c5c5da7, type: 3}
   icon: {fileID: -5728686177044832811, guid: b1f24b3bc2e2f1d4b858657ad5c115a0, type: 3}
   baseHP: 100
   maxMana: 100
-  manaCostPerShot: 5
-  damage: 15
+  manaCostPerShot: 2
+  placementManaCost: 50
+  damage: 100
   range: 5
-  attackSpeed: 1
+  attackSpeed: 3
   isFusionResult: 0
   stackLevel: 1
   validPlacementColor: {r: 0, g: 1, b: 0, a: 0.5}
