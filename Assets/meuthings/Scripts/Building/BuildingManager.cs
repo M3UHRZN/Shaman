@@ -1,0 +1,337 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using System.Collections.Generic;
+
+/// <summary>
+/// Kule yerleştirme ve fusion sistemini yönetir.
+/// PlayerInput komponenti ile çalışır - ShamanInput Building map kullanır.
+/// </summary>
+public class BuildingManager : MonoBehaviour
+{
+    public static BuildingManager Instance { get; private set; }
+    
+    [Header("Yerleştirme Ayarları")]
+    [SerializeField] private LayerMask groundLayer;
+    [SerializeField] private float maxRayDistance = 100f;
+    
+    [Header("Fusion Kuralları")]
+    [SerializeField] private List<TowerFusionData> fusionRules = new List<TowerFusionData>();
+    
+    [Header("Mevcut Kuleler")]
+    [SerializeField] private List<TowerData> availableTowers = new List<TowerData>();
+    
+    [Header("Ghost Ayarları")]
+    [SerializeField] private Material ghostMaterial;
+    
+    private PlayerInput _playerInput;
+    
+    private InputAction _buildAction;
+    private InputAction _placeAction;
+    private InputAction _cancelAction;
+    private InputAction _selectTowerAction;
+    
+    private TowerData _selectedTower;
+    private GameObject _ghostObject;
+    private bool _isBuilding;
+    private bool _canPlace;
+    private Vector2Int _targetGridPos;
+    private Camera _mainCamera;
+    private int _currentTowerIndex = 0;
+    
+    public bool IsBuilding => _isBuilding;
+    public TowerData SelectedTower => _selectedTower;
+    
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+    }
+    
+    private void Start()
+    {
+        _mainCamera = Camera.main;
+        
+        // PlayerInput'u otomatik bul
+        _playerInput = FindObjectOfType<PlayerInput>();
+        
+        if (_playerInput != null)
+        {
+            // Building action map'inden action'ları al
+            var buildMap = _playerInput.actions.FindActionMap("Building");
+            if (buildMap != null)
+            {
+                _buildAction = buildMap.FindAction("Build");
+                _placeAction = buildMap.FindAction("Place");
+                _cancelAction = buildMap.FindAction("Cancel");
+                _selectTowerAction = buildMap.FindAction("SelectTower");
+                
+                // Event'leri bağla
+                if (_buildAction != null) _buildAction.performed += OnBuildPressed;
+                if (_placeAction != null) _placeAction.performed += OnPlacePressed;
+                if (_cancelAction != null) _cancelAction.performed += OnCancelPressed;
+                if (_selectTowerAction != null) _selectTowerAction.performed += OnSelectTower;
+                
+                // Build map'i aktif et
+                buildMap.Enable();
+                Debug.Log("Building action map aktif edildi");
+            }
+            else
+            {
+                Debug.LogWarning("Building action map bulunamadı!");
+            }
+        }
+        else
+        {
+            Debug.LogWarning("PlayerInput bulunamadı!");
+        }
+    }
+    
+    private void OnDestroy()
+    {
+        if (_buildAction != null) _buildAction.performed -= OnBuildPressed;
+        if (_placeAction != null) _placeAction.performed -= OnPlacePressed;
+        if (_cancelAction != null) _cancelAction.performed -= OnCancelPressed;
+        if (_selectTowerAction != null) _selectTowerAction.performed -= OnSelectTower;
+    }
+    
+    private void Update()
+    {
+        if (!_isBuilding) return;
+        UpdateGhostPosition();
+    }
+    
+    private void OnBuildPressed(InputAction.CallbackContext context)
+    {
+        if (_isBuilding)
+        {
+            CancelBuilding();
+        }
+        else if (availableTowers.Count > 0)
+        {
+            StartBuilding(availableTowers[_currentTowerIndex]);
+        }
+        Debug.Log($"Build tuşu - IsBuilding: {_isBuilding}");
+    }
+    
+    private void OnPlacePressed(InputAction.CallbackContext context)
+    {
+        if (_isBuilding && _canPlace)
+        {
+            PlaceTower();
+            Debug.Log("Kule yerleştirildi");
+        }
+    }
+    
+    private void OnCancelPressed(InputAction.CallbackContext context)
+    {
+        if (_isBuilding)
+        {
+            CancelBuilding();
+            Debug.Log("Build iptal edildi");
+        }
+    }
+    
+    private void OnSelectTower(InputAction.CallbackContext context)
+    {
+        // 1-9 tuşu -> 1-9 değeri döner, index için -1
+        int towerNumber = Mathf.RoundToInt(context.ReadValue<float>());
+        int index = towerNumber - 1;
+        
+        if (index >= 0 && index < availableTowers.Count)
+        {
+            _currentTowerIndex = index;
+            if (_isBuilding)
+            {
+                StartBuilding(availableTowers[index]);
+            }
+            Debug.Log($"Kule {towerNumber} seçildi: {availableTowers[index].towerName}");
+        }
+    }
+    
+    public void StartBuilding(TowerData tower)
+    {
+        if (tower == null || tower.prefab == null)
+        {
+            Debug.LogWarning("Tower veya prefab null!");
+            return;
+        }
+        
+        _selectedTower = tower;
+        _isBuilding = true;
+        CreateGhost();
+        Debug.Log($"Build mode başladı: {tower.towerName}");
+    }
+    
+    public void CancelBuilding()
+    {
+        _isBuilding = false;
+        _selectedTower = null;
+        
+        if (_ghostObject != null)
+        {
+            Destroy(_ghostObject);
+            _ghostObject = null;
+        }
+    }
+    
+    public void SelectTower(int index)
+    {
+        if (index >= 0 && index < availableTowers.Count)
+        {
+            _currentTowerIndex = index;
+            StartBuilding(availableTowers[index]);
+        }
+    }
+    
+    private void CreateGhost()
+    {
+        if (_ghostObject != null)
+        {
+            Destroy(_ghostObject);
+        }
+        
+        _ghostObject = Instantiate(_selectedTower.prefab);
+        _ghostObject.name = "TowerGhost";
+        
+        foreach (var col in _ghostObject.GetComponentsInChildren<Collider>())
+        {
+            col.enabled = false;
+        }
+        
+        var tower = _ghostObject.GetComponent<Tower>();
+        if (tower != null)
+        {
+            Destroy(tower);
+        }
+        
+        ApplyGhostMaterial(_ghostObject, _selectedTower.validPlacementColor);
+    }
+    
+    private void ApplyGhostMaterial(GameObject obj, Color color)
+    {
+        foreach (var renderer in obj.GetComponentsInChildren<Renderer>())
+        {
+            Material[] materials = new Material[renderer.materials.Length];
+            for (int i = 0; i < materials.Length; i++)
+            {
+                if (ghostMaterial != null)
+                {
+                    materials[i] = new Material(ghostMaterial);
+                }
+                else
+                {
+                    materials[i] = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                    materials[i].SetFloat("_Surface", 1);
+                    materials[i].SetFloat("_Blend", 0);
+                    materials[i].renderQueue = 3000;
+                }
+                materials[i].color = color;
+            }
+            renderer.materials = materials;
+        }
+    }
+    
+    private void UpdateGhostPosition()
+    {
+        if (_ghostObject == null || _mainCamera == null) return;
+        if (GridSystem.Instance == null)
+        {
+            Debug.LogWarning("GridSystem.Instance null!");
+            return;
+        }
+        
+        var mouse = Mouse.current;
+        if (mouse == null) return;
+        
+        Ray ray = _mainCamera.ScreenPointToRay(mouse.position.ReadValue());
+        
+        _canPlace = false;
+        
+        if (Physics.Raycast(ray, out RaycastHit hit, maxRayDistance, groundLayer))
+        {
+            _targetGridPos = GridSystem.Instance.WorldToGrid(hit.point);
+            
+            if (GridSystem.Instance.IsValidPosition(_targetGridPos))
+            {
+                Vector3 worldPos = GridSystem.Instance.GridToWorld(_targetGridPos);
+                _ghostObject.transform.position = worldPos;
+                
+                if (GridSystem.Instance.IsCellEmpty(_targetGridPos))
+                {
+                    _canPlace = true;
+                }
+                else
+                {
+                    Tower existingTower = GridSystem.Instance.GetTower(_targetGridPos);
+                    if (existingTower != null && CanFuse(existingTower.Data, _selectedTower))
+                    {
+                        _canPlace = true;
+                    }
+                }
+            }
+        }
+        
+        Color ghostColor = _canPlace ? _selectedTower.validPlacementColor : _selectedTower.invalidPlacementColor;
+        ApplyGhostMaterial(_ghostObject, ghostColor);
+    }
+    
+    private void PlaceTower()
+    {
+        if (_selectedTower == null || GridSystem.Instance == null) return;
+        
+        Tower existingTower = GridSystem.Instance.GetTower(_targetGridPos);
+        
+        if (existingTower != null)
+        {
+            TowerData fusionResult = GetFusionResult(existingTower.Data, _selectedTower);
+            if (fusionResult != null)
+            {
+                GridSystem.Instance.RemoveTower(_targetGridPos);
+                Destroy(existingTower.gameObject);
+                SpawnTower(fusionResult, _targetGridPos);
+                Debug.Log($"Fusion: {fusionResult.towerName}");
+            }
+        }
+        else
+        {
+            SpawnTower(_selectedTower, _targetGridPos);
+        }
+    }
+    
+    private void SpawnTower(TowerData data, Vector2Int gridPos)
+    {
+        Vector3 worldPos = GridSystem.Instance.GridToWorld(gridPos);
+        
+        GameObject newTowerObj = Instantiate(data.prefab, worldPos, Quaternion.identity);
+        Tower newTower = newTowerObj.GetComponent<Tower>();
+        
+        if (newTower == null)
+        {
+            newTower = newTowerObj.AddComponent<Tower>();
+        }
+        
+        newTower.Initialize(data, gridPos);
+        GridSystem.Instance.PlaceTower(gridPos, newTower);
+    }
+    
+    public bool CanFuse(TowerData tower1, TowerData tower2)
+    {
+        return GetFusionResult(tower1, tower2) != null;
+    }
+    
+    public TowerData GetFusionResult(TowerData tower1, TowerData tower2)
+    {
+        foreach (var rule in fusionRules)
+        {
+            if (rule.Matches(tower1, tower2))
+            {
+                return rule.resultTower;
+            }
+        }
+        return null;
+    }
+}
