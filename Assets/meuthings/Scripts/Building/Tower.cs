@@ -31,12 +31,14 @@ public class Tower : MonoBehaviour
     public float CurrentHP => _currentHP;
     public float CurrentMana => _currentMana;
     public bool IsPassive => _isPassive;
+    public bool IsDead => _isDead;
     public Vector2Int GridPosition => _gridPosition;
     public float HPPercent => _data != null ? _currentHP / _data.baseHP : 0f;
     public float ManaPercent => _data != null ? _currentMana / _data.maxMana : 0f;
     
     private float _lastAttackTime;
     private bool _isDead;
+    private Enemy _currentTarget;
     
     /// <summary>
     /// Kuleyi başlat.
@@ -59,6 +61,15 @@ public class Tower : MonoBehaviour
         if (_isPassive)
         {
             HandlePassiveMode();
+        }
+        else
+        {
+            // Hedef bul ve saldır
+            FindTarget();
+            if (CanAttack() && _currentTarget != null)
+            {
+                Attack();
+            }
         }
     }
     
@@ -188,16 +199,77 @@ public class Tower : MonoBehaviour
     }
     
     /// <summary>
+    /// Hedef bul (menzildeki en yakın düşman).
+    /// </summary>
+    private void FindTarget()
+    {
+        if (_data == null) return;
+        
+        // Mevcut hedef hala geçerli mi?
+        if (_currentTarget != null && !_currentTarget.IsDead)
+        {
+            float distance = Vector3.Distance(transform.position, _currentTarget.transform.position);
+            if (distance <= _data.range)
+            {
+                // Hedefe doğru dön
+                Vector3 direction = (_currentTarget.transform.position - transform.position).normalized;
+                direction.y = 0f;
+                if (direction != Vector3.zero)
+                {
+                    transform.rotation = Quaternion.LookRotation(direction);
+                }
+                return;
+            }
+        }
+        
+        // Yeni hedef bul
+        _currentTarget = null;
+        float closestDistance = _data.range;
+        
+        Enemy[] allEnemies = FindObjectsOfType<Enemy>();
+        
+        foreach (Enemy enemy in allEnemies)
+        {
+            if (enemy == null || enemy.IsDead) continue;
+            
+            float distance = Vector3.Distance(transform.position, enemy.transform.position);
+            
+            if (distance <= _data.range && distance < closestDistance)
+            {
+                closestDistance = distance;
+                _currentTarget = enemy;
+            }
+        }
+        
+        // Hedefe doğru dön
+        if (_currentTarget != null)
+        {
+            Vector3 direction = (_currentTarget.transform.position - transform.position).normalized;
+            direction.y = 0f;
+            if (direction != Vector3.zero)
+            {
+                transform.rotation = Quaternion.LookRotation(direction);
+            }
+        }
+    }
+    
+    /// <summary>
     /// Saldırı yap.
     /// </summary>
     public void Attack()
     {
         if (!CanAttack()) return;
+        if (_currentTarget == null || _currentTarget.IsDead) return;
         
         if (TryUseMana(_data.manaCostPerShot))
         {
             _lastAttackTime = Time.time;
-            // TODO: Mermi fırlat veya hasar ver
+            
+            // Düşmana hasar ver
+            if (_currentTarget != null && !_currentTarget.IsDead)
+            {
+                _currentTarget.TakeDamage(_data.damage);
+            }
         }
     }
     
@@ -208,5 +280,57 @@ public class Tower : MonoBehaviour
     {
         if (shaman == null) return false;
         return Vector3.Distance(transform.position, shaman.position) <= manaTransferRange;
+    }
+    
+    private void OnDrawGizmos()
+    {
+        if (_data == null) return;
+        
+        // Kule görselleştirme (mavi küre)
+        Gizmos.color = new Color(0f, 0f, 1f, 0.3f);
+        Gizmos.DrawWireSphere(transform.position, 0.5f);
+        
+        // Saldırı menzili (yeşil daire)
+        Gizmos.color = new Color(0f, 1f, 0f, 0.2f);
+        Gizmos.DrawWireSphere(transform.position, _data.range);
+        
+        // Pasif modda kırmızı göster
+        if (_isPassive)
+        {
+            Gizmos.color = new Color(1f, 0f, 0f, 0.5f);
+            Gizmos.DrawWireSphere(transform.position, 0.7f);
+        }
+    }
+    
+    private void OnDrawGizmosSelected()
+    {
+        if (_data == null) return;
+        
+        // Kule görselleştirme (daha belirgin)
+        Gizmos.color = Color.blue;
+        Gizmos.DrawWireSphere(transform.position, 0.5f);
+        
+        // Saldırı menzili (yeşil)
+        Gizmos.color = Color.green;
+        Gizmos.DrawWireSphere(transform.position, _data.range);
+        
+        // Mana transfer menzili (mavi)
+        Gizmos.color = Color.cyan;
+        Gizmos.DrawWireSphere(transform.position, manaTransferRange);
+        
+        // Pasif modda kırmızı göster
+        if (_isPassive)
+        {
+            Gizmos.color = Color.red;
+            Gizmos.DrawWireSphere(transform.position, 0.7f);
+        }
+        
+        // Hedef çizgisi
+        if (_currentTarget != null && !_currentTarget.IsDead)
+        {
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawLine(transform.position, _currentTarget.transform.position);
+            Gizmos.DrawWireSphere(_currentTarget.transform.position, 0.3f);
+        }
     }
 }

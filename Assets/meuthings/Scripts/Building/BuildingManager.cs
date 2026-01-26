@@ -23,7 +23,12 @@ public class BuildingManager : MonoBehaviour
     [Header("Ghost Ayarları")]
     [SerializeField] private Material ghostMaterial;
     
+    [Header("Mana Ayarları")]
+    [Tooltip("Yetersiz mana durumunda ghost rengi")]
+    [SerializeField] private Color insufficientManaColor = new Color(1f, 0f, 0f, 0.5f);
+    
     private PlayerInput _playerInput;
+    private PlayerStats _playerStats;
     
     private InputAction _buildAction;
     private InputAction _placeAction;
@@ -54,6 +59,18 @@ public class BuildingManager : MonoBehaviour
     private void Start()
     {
         _mainCamera = Camera.main;
+        
+        // PlayerStats'ı bul
+        _playerStats = PlayerStats.Instance;
+        if (_playerStats == null)
+        {
+            _playerStats = FindObjectOfType<PlayerStats>();
+        }
+        
+        if (_playerStats == null)
+        {
+            Debug.LogWarning("BuildingManager: PlayerStats bulunamadı! Mana kontrolü çalışmayacak.");
+        }
         
         // PlayerInput'u otomatik bul
         _playerInput = FindObjectOfType<PlayerInput>();
@@ -250,6 +267,7 @@ public class BuildingManager : MonoBehaviour
         Ray ray = _mainCamera.ScreenPointToRay(mouse.position.ReadValue());
         
         _canPlace = false;
+        bool hasEnoughMana = HasEnoughManaForPlacement();
         
         if (Physics.Raycast(ray, out RaycastHit hit, maxRayDistance, groundLayer))
         {
@@ -262,26 +280,62 @@ public class BuildingManager : MonoBehaviour
                 
                 if (GridSystem.Instance.IsCellEmpty(_targetGridPos))
                 {
-                    _canPlace = true;
+                    _canPlace = hasEnoughMana;
                 }
                 else
                 {
                     Tower existingTower = GridSystem.Instance.GetTower(_targetGridPos);
                     if (existingTower != null && CanFuse(existingTower.Data, _selectedTower))
                     {
-                        _canPlace = true;
+                        // Fusion için de mana kontrolü yap
+                        _canPlace = hasEnoughMana;
                     }
                 }
             }
         }
         
-        Color ghostColor = _canPlace ? _selectedTower.validPlacementColor : _selectedTower.invalidPlacementColor;
+        // Ghost rengini belirle
+        Color ghostColor;
+        if (!hasEnoughMana)
+        {
+            ghostColor = insufficientManaColor;
+        }
+        else if (_canPlace)
+        {
+            ghostColor = _selectedTower.validPlacementColor;
+        }
+        else
+        {
+            ghostColor = _selectedTower.invalidPlacementColor;
+        }
+        
         ApplyGhostMaterial(_ghostObject, ghostColor);
+    }
+    
+    /// <summary>
+    /// Yerleştirme için yeterli mana var mı?
+    /// </summary>
+    private bool HasEnoughManaForPlacement()
+    {
+        if (_selectedTower == null) return false;
+        if (_playerStats == null) return true; // PlayerStats yoksa kontrol etme
+        
+        return _playerStats.CurrentMana >= _selectedTower.placementManaCost;
     }
     
     private void PlaceTower()
     {
         if (_selectedTower == null || GridSystem.Instance == null) return;
+        
+        // Mana kontrolü
+        if (_playerStats != null)
+        {
+            if (!_playerStats.TrySpendMana(_selectedTower.placementManaCost))
+            {
+                Debug.LogWarning($"Yetersiz mana! Gerekli: {_selectedTower.placementManaCost}, Mevcut: {_playerStats.CurrentMana}");
+                return;
+            }
+        }
         
         Tower existingTower = GridSystem.Instance.GetTower(_targetGridPos);
         
@@ -293,12 +347,13 @@ public class BuildingManager : MonoBehaviour
                 GridSystem.Instance.RemoveTower(_targetGridPos);
                 Destroy(existingTower.gameObject);
                 SpawnTower(fusionResult, _targetGridPos);
-                Debug.Log($"Fusion: {fusionResult.towerName}");
+                Debug.Log($"Fusion: {fusionResult.towerName} (Mana harcandı: {_selectedTower.placementManaCost})");
             }
         }
         else
         {
             SpawnTower(_selectedTower, _targetGridPos);
+            Debug.Log($"Kule yerleştirildi: {_selectedTower.towerName} (Mana harcandı: {_selectedTower.placementManaCost})");
         }
     }
     

@@ -22,6 +22,9 @@ public class TowerData : ScriptableObject
     [Tooltip("Atış başına harcanan mana")]
     public float manaCostPerShot = 5f;
     
+    [Tooltip("Kule yerleştirme maliyeti (mana)")]
+    public float placementManaCost = 20f;
+    
     [Tooltip("Düşmanlara verilen hasar")]
     public float damage = 10f;
     
