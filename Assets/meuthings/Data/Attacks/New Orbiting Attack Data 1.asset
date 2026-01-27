@@ -20,6 +20,6 @@ MonoBehaviour:
   baseRange: 5
   damageMultiplierPerLevel: 0.1
   cooldownReductionPerLevel: 0.05
-  rotationSpeed: 90
-  orbCount: 1
+  rotationSpeed: 180
+  orbCount: 9
   orbitRadius: 2

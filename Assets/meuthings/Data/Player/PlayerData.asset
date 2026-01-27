@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ed3cb423d935813468f0554bc7694b0a, type: 3}
   m_Name: PlayerData
   m_EditorClassIdentifier: Assembly-CSharp::PlayerData
-  maxHealth: 100
-  healthRegen: 0
+  maxHealth: 1e+10
+  healthRegen: 10000000
   maxMana: 200
   manaRegen: 2
   startingGold: 0
@@ -22,5 +22,5 @@ MonoBehaviour:
   baseXPToNextLevel: 100
   xpMultiplierPerLevel: 1.2
   baseDamageMultiplier: 20
-  baseAttackSpeedMultiplier: 2
-  baseMoveSpeed: 5
+  baseAttackSpeedMultiplier: 1
+  baseMoveSpeed: 8

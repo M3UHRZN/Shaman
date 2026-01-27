@@ -1,6 +1,10 @@
 using System.Collections;
 using UnityEngine;
 
+/// <summary>
+/// Mermi saldırısını yöneten davranış.
+/// Tamamen ArcProjectileController ve ProjectileConfig üzerine kuruludur.
+/// </summary>
 public class ProjectileAttackBehaviour : AttackBehaviour
 {
     private ProjectileAttackData _data;
@@ -15,13 +19,17 @@ public class ProjectileAttackBehaviour : AttackBehaviour
 
     protected override void TryAttack()
     {
-        if (_data == null) return;
+        if (_data == null) 
+        {
+            Debug.LogWarning($"Projectile Data hatalı! ({gameObject.name})");
+            return;
+        }
 
         // Hedef bul
         Transform target = FindNearestEnemy(_data.baseRange);
         if (target == null) return;
 
-        // Saldırıyı başlat
+        // Saldırıyı başlat (Coroutine ile çoklu mermi yönetimi)
         StartCoroutine(PerformAttack(target));
         
         // Cooldown'u sıfırla
@@ -32,6 +40,7 @@ public class ProjectileAttackBehaviour : AttackBehaviour
     {
         for (int i = 0; i < _data.projectileCount; i++)
         {
+            // Hedef ölmüş veya yok olmuş olabilir, kontrol et
             if (target == null) break;
 
             FireProjectile(target);
@@ -46,46 +55,41 @@ public class ProjectileAttackBehaviour : AttackBehaviour
 
     private void FireProjectile(Transform target)
     {
-        Vector3 startPos = transform.position + Vector3.up * 1.5f; // Karakterin ortasından/üstünden çıksın
-        Vector3 targetPos = target.position + Vector3.up * 0.5f; // Düşmanın ortasına
+        Vector3 startPos = transform.position + Vector3.up * 1.5f; // Başlangıç yüksekliği
+        Vector3 targetPos = target.position + Vector3.up * 0.5f;   // Hedef merkezi
 
-        float distance = Vector3.Distance(startPos, targetPos);
-        float speed = _data.projectileSpeed;
-        float travelTime = distance / speed;
+        // 1. Görsel Mermiyi Havuzdan Çek
+        if (_data.visualPrefab == null) return;
+        if (SimpleObjectPool.Instance == null) return;
 
-        // 1. Görsel Mermiyi Fırlat (Pool'dan)
-        if (_data.visualPrefab != null)
+        GameObject visual = SimpleObjectPool.Instance.SpawnFromPool(_data.visualPrefab, startPos, Quaternion.identity);
+        
+        // 2. Arc Controller'ı Al
+        ArcProjectileController arcController = visual.GetComponent<ArcProjectileController>();
+        
+        if (arcController == null)
         {
-            if (SimpleObjectPool.Instance != null)
-            {
-                GameObject visual = SimpleObjectPool.Instance.SpawnFromPool(_data.visualPrefab, startPos, Quaternion.identity);
-                
-                // Görsel script ekle veya varsa ayarla (Sadece görsel hareket için)
-                // Basit bir MoveTo scripti ekleyelim.
-                DummyProjectile dummy = visual.GetComponent<DummyProjectile>();
-                if (dummy == null) dummy = visual.AddComponent<DummyProjectile>();
-                
-                dummy.Initialize(targetPos, speed, travelTime);
-            }
-            else
-            {
-                Debug.LogWarning("SimpleObjectPool eksik! Görsel mermi fırlatılamadı.");
-            }
+            Debug.LogError($"'{visual.name}' üzerinde 'ArcProjectileController' scripti yok! Lütfen Prefab'a ekleyin.");
+            SimpleObjectPool.Instance.ReturnToPool(visual);
+            return;
         }
 
-        // 2. Hasarı Gecikmeli Ver
-        StartCoroutine(ApplyDamageAfterDelay(target.GetComponent<Enemy>(), travelTime));
-    }
-
-    private IEnumerator ApplyDamageAfterDelay(Enemy enemy, float delay)
-    {
-        yield return new WaitForSeconds(delay);
-
-        if (enemy != null && !enemy.IsDead)
+        // 3. Callback Tanımla (Mermi hedefe varınca ne olacak?)
+        System.Action onImpact = () => 
         {
-            enemy.TakeDamage(_data.baseDamage);
-        }
+            // Hedef hala geçerli mi?
+            if (target != null)
+            {
+                Enemy enemy = target.GetComponent<Enemy>();
+                if (enemy != null && !enemy.IsDead)
+                {
+                    enemy.TakeDamage(_data.baseDamage);
+                    // İleride burada patlama efekti de oluşturabiliriz
+                }
+            }
+        };
+
+        // 4. Mermiyi Ateşle (Hız, Yörünge ve Callback Config'den yönetilir)
+        arcController.Fire(startPos, targetPos, _data, onImpact);
     }
 }
-    
-
