@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: PlayerData
   m_EditorClassIdentifier: Assembly-CSharp::PlayerData
   maxHealth: 1e+10
-  healthRegen: 10000000
-  maxMana: 200
-  manaRegen: 2
+  healthRegen: 0
+  maxMana: 1e+26
+  manaRegen: 20
   startingGold: 0
   startingSoul: 0
   startingLevel: 1

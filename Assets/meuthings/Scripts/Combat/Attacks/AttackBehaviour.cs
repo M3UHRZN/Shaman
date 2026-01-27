@@ -29,7 +29,18 @@ public abstract class AttackBehaviour : MonoBehaviour
 
     protected Transform FindNearestEnemy(float range)
     {
-        // En yakın düşmanı bul (OverlapSphere kullanarak)
+        // 1. Spatial Grid (Optimized - O(1))
+        if (SpatialGrid.Instance != null)
+        {
+            Enemy gridEnemy = SpatialGrid.Instance.GetNearestEnemy(transform.position, range);
+            if (gridEnemy != null)
+            {
+                return gridEnemy.transform;
+            }
+            return null;
+        }
+
+        // 2. Physics Fallback (Slow & Requires Colliders)
         Collider[] hits = Physics.OverlapSphere(transform.position, range);
         Transform bestTarget = null;
         float closestDistSqr = Mathf.Infinity;

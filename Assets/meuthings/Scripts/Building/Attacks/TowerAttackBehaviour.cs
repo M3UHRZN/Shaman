@@ -60,7 +60,7 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
     }
 
     private Transform _currentTarget;
-    private const int MAX_COLLIDERS = 20;
+    private const int MAX_COLLIDERS = 512; // 350+ düşman için garanti limit (RAM etkisi minimal)
     private Collider[] _hitBuffer = new Collider[MAX_COLLIDERS];
     
     protected LayerMask TargetLayerMask 
@@ -90,6 +90,29 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
             return _currentTarget;
         }
         
+        // 1. Spatial Grid varsa onu kullan (En hızlı yöntem)
+        if (SpatialGrid.Instance != null)
+        {
+            // Tag validasyonu açık mı?
+            bool validateTag = false;
+            string tag = "";
+            if (CombatManager.Instance != null && CombatManager.Instance.validateEnemyTag)
+            {
+                validateTag = true;
+                tag = CombatManager.Instance.enemyTag;
+            }
+
+            Enemy bestEnemy = SpatialGrid.Instance.GetNearestEnemy(transform.position, range, (int)TargetLayerMask, validateTag, tag);
+            
+            if (bestEnemy != null)
+            {
+                _currentTarget = bestEnemy.transform;
+                return _currentTarget;
+            }
+            return null;
+        }
+
+        // 2. Grid yoksa eski fizik yöntemine fallback (Yavaş ama güvenli)
         // Garbage Collector dostu NonAlloc kullanımı
         int hitCount = Physics.OverlapSphereNonAlloc(transform.position, range, _hitBuffer, (int)TargetLayerMask);
         

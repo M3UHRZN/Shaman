@@ -13,7 +13,7 @@ public class CombatManager : MonoBehaviour
             if (_instance == null)
             {
                 // Sahne içinde ara
-                _instance = FindObjectOfType<CombatManager>();
+                _instance = FindFirstObjectByType<CombatManager>();
                 
                 // Yoksa oluştur
                 if (_instance == null)

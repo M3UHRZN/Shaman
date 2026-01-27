@@ -10,9 +10,15 @@ public class EnemySpawner : MonoBehaviour
 {
     public static EnemySpawner Instance { get; private set; }
     
+
     [Header("Spawn Ayarları")]
     [SerializeField] private EnemyData[] enemyTypes;
-    [SerializeField] private Transform[] spawnPoints;
+    
+    [Header("Harita Sınırları (Random Map Spawn)")]
+    // Spawn noktaları yerine tüm haritayı kullan
+    [SerializeField] private Vector2 mapCenter = Vector2.zero;
+    [SerializeField] private Vector2 mapSize = new Vector2(100f, 100f); 
+    
     [SerializeField] private float spawnInterval = 3f;
     [SerializeField] private int maxEnemiesAtOnce = 10;
     
@@ -61,12 +67,6 @@ public class EnemySpawner : MonoBehaviour
             Debug.LogWarning("EnemySpawner: Enemy türü atanmamış!");
             enabled = false;
             return;
-        }
-        
-        if (spawnPoints == null || spawnPoints.Length == 0)
-        {
-            // Spawn point yoksa, spawner pozisyonunu kullan
-            spawnPoints = new Transform[] { transform };
         }
         
         nextSpawnTime = Time.time + spawnInterval;
@@ -142,9 +142,13 @@ public class EnemySpawner : MonoBehaviour
                 break;
 
             case WaveScalingType.Polynomial:
-                // Formül: Base + (Wave-1)^Power
-                // Örn Base 5, Power 1.5: 5, 6, 8, 10...
-                result = baseEnemies + Mathf.Pow(waveIndex, polynomialPower);
+                // Formül: Base + ((Wave-1)^Power * (Base / 5))
+                // Açıklama: Artış miktarı, Base düşman sayısına oranlı olsun.
+                // Örn Base 20, Power 2, Wave 5 (Index 4):
+                // Eski: 20 + 16 = 36 (Zayıf)
+                // Yeni: 20 + (16 * 4) = 84 (Güçlü)
+                float multiplier = Mathf.Max(1f, baseEnemies / 5f);
+                result = baseEnemies + (Mathf.Pow(waveIndex, polynomialPower) * multiplier);
                 break;
 
             case WaveScalingType.Exponential:
@@ -164,18 +168,19 @@ public class EnemySpawner : MonoBehaviour
     public void SpawnEnemy()
     {
         if (enemyTypes == null || enemyTypes.Length == 0) return;
-        if (spawnPoints == null || spawnPoints.Length == 0) return;
         
         // Rastgele düşman türü seç
         EnemyData enemyData = enemyTypes[Random.Range(0, enemyTypes.Length)];
         
-        // Rastgele spawn point seç
-        Transform spawnPoint = spawnPoints[Random.Range(0, spawnPoints.Length)];
+        // Harita sınırları içinde tamamen rastgele bir nokta seç
+        float randomX = Random.Range(mapCenter.x - mapSize.x / 2f, mapCenter.x + mapSize.x / 2f);
+        float randomZ = Random.Range(mapCenter.y - mapSize.y / 2f, mapCenter.y + mapSize.y / 2f);
+        Vector3 spawnPos = new Vector3(randomX, 0f, randomZ);
         
         // Düşman oluştur
-        if (enemyData.prefab != null)
+        if (enemyData.prefab != null && SimpleObjectPool.Instance != null)
         {
-            GameObject enemyObj = Instantiate(enemyData.prefab, spawnPoint.position, spawnPoint.rotation);
+            GameObject enemyObj = SimpleObjectPool.Instance.SpawnFromPool(enemyData.prefab, spawnPos, Quaternion.identity);
             Enemy enemy = enemyObj.GetComponent<Enemy>();
             
             if (enemy == null)
@@ -186,6 +191,7 @@ public class EnemySpawner : MonoBehaviour
             enemy.Initialize(enemyData);
             activeEnemies.Add(enemy);
         }
+            
     }
     
     /// <summary>
@@ -229,7 +235,14 @@ public class EnemySpawner : MonoBehaviour
         {
             if (enemy != null)
             {
-                Destroy(enemy.gameObject);
+                if (SimpleObjectPool.Instance != null)
+                {
+                    SimpleObjectPool.Instance.ReturnToPool(enemy.gameObject);
+                }
+                else
+                {
+                    Destroy(enemy.gameObject);
+                }
             }
         }
         activeEnemies.Clear();
@@ -237,4 +250,12 @@ public class EnemySpawner : MonoBehaviour
     
     public int ActiveEnemyCount => activeEnemies.Count;
     public int CurrentWave => currentWave;
+
+    private void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.green;
+        Vector3 center = new Vector3(mapCenter.x, 0f, mapCenter.y);
+        Vector3 size = new Vector3(mapSize.x, 1f, mapSize.y);
+        Gizmos.DrawWireCube(center, size);
+    }
 }

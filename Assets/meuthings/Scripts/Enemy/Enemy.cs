@@ -6,13 +6,9 @@ using System.Collections.Generic;
 /// Basit düşman sistemi.
 /// HP, hareket, ölüm ve ödül yönetimi.
 /// </summary>
-[RequireComponent(typeof(CharacterController))]
 public class Enemy : MonoBehaviour
 {
     public static event Action<Enemy> OnEnemyDeath;
-#pragma warning disable 67
-    public static event Action<Enemy> OnEnemyReachedEnd;
-#pragma warning restore 67
     
     [Header("Düşman Verisi")]
     [SerializeField] private EnemyData _data;
@@ -25,15 +21,8 @@ public class Enemy : MonoBehaviour
     [SerializeField] private Transform _target;
     [SerializeField] private Vector3 _moveDirection;
     [SerializeField] private float _currentSpeed;
-    
-    [Header("Pathfinding")]
-    [Tooltip("Waypoint sistemi kullan (yoksa direkt EndPoint'e gider)")]
-    [SerializeField] private bool useWaypoints = false;
-    [Tooltip("Waypoint'ler (boşsa direkt EndPoint'e gider)")]
-    [SerializeField] private Transform[] waypoints;
-#pragma warning disable 0414
-    [SerializeField] private int currentWaypointIndex = 0;
-#pragma warning restore 0414
+    [SerializeField] private LayerMask _obstacleLayer; // Default, Building vb. layerları seçin
+    [SerializeField] private float _groundYLevel = 0f; // Sabit zemin yüksekliği
     
     [Header("Hedef")]
     [SerializeField] private Tower _targetTower;
@@ -41,8 +30,15 @@ public class Enemy : MonoBehaviour
     [SerializeField] private bool _isAttackingTower = false;
     [SerializeField] private float _lastAttackTime = 0f;
     
-    private CharacterController _controller;
-    private Vector3 _velocity;
+    private CapsuleCollider _collider;
+    
+    // Separation Buffers
+    private List<Enemy> _separationNeighbors = new List<Enemy>(10);
+    
+    // Spatial Grid için son pozisyon takibi
+    private Vector3 _lastGridPosition;
+    private bool _isInGrid = false;
+    private float _nextTargetSearchTime;
     
     // Properties
     public EnemyData Data => _data;
@@ -53,7 +49,22 @@ public class Enemy : MonoBehaviour
     
     private void Awake()
     {
-        _controller = GetComponent<CharacterController>();
+        // Physics Engine yerine Trigger kullanıyoruz (FPS Optimized)
+        _collider = GetComponent<CapsuleCollider>();
+        if (_collider == null)
+        {
+            _collider = gameObject.AddComponent<CapsuleCollider>();
+            _collider.radius = 0.4f;
+            _collider.height = 2f;
+            _collider.center = Vector3.up; 
+        }
+        _collider.isTrigger = true; // Fizik simülasyonu YOK -> Yüksek FPS
+        
+        // Eğer layer seçilmediyse Default layer ata
+        if (_obstacleLayer == 0)
+        {
+            _obstacleLayer = 1 << 0; // Default layer
+        }
     }
     
     private void Start()
@@ -62,7 +73,7 @@ public class Enemy : MonoBehaviour
         // (Prefab'dan spawn edildiğinde EnemySpawner Initialize() çağıracak)
         if (_data != null && _currentHP <= 0)
         {
-            Initialize();
+            Initialize(_data);
         }
         else if (_data == null)
         {
@@ -74,65 +85,116 @@ public class Enemy : MonoBehaviour
     /// <summary>
     /// Düşmanı başlat.
     /// </summary>
-    public void Initialize(EnemyData data = null)
+
+        
+    private void OnEnable()
     {
-        if (data != null)
+        // Havuzdan çıktığında veya ilk oluştuğunda çalışır
+        // Grid kaydı Initialize içinde yapılacak çünkü Data o zaman geliyor
+    }
+
+    private void OnDisable()
+    {
+        // Havuza döndüğünde çalışır
+        if (SpatialGrid.Instance != null && _isInGrid)
         {
-            _data = data;
+            SpatialGrid.Instance.Remove(this);
+            _isInGrid = false;
         }
         
-        if (_data == null)
+        _target = null;
+        _targetTower = null;
+        _isAttackingTower = false;
+        _separationNeighbors.Clear();
+    }
+
+    public void Initialize(EnemyData data)
+    {
+        if (data == null)
         {
-            Debug.LogError("EnemyData null!");
+            Debug.LogError("EnemyData null in Initialize!");
             return;
         }
-        
+
+        _data = data;
         _currentHP = _data.maxHP;
         _currentSpeed = _data.moveSpeed;
         _isDead = false;
-        _velocity = Vector3.zero;
-        currentWaypointIndex = 0;
+        _isDead = false;
         
-        // Global path manager varsa waypoint'leri al
-        if (useWaypoints && EnemyPathManager.Instance != null)
-        {
-            waypoints = EnemyPathManager.Instance.GetWaypoints();
-            if (waypoints != null && waypoints.Length > 0)
-            {
-                Debug.Log($"Enemy {gameObject.name}: {waypoints.Length} waypoint bulundu");
-            }
-        }
-        
-        // Hedef bul (basit: oyunun son noktası veya belirli bir transform)
+        // Hedef bul
         FindTarget();
+
+        // Grid'e kayıt ol (Her doğuşta tekrar yapılmalı)
+        if (SpatialGrid.Instance != null)
+        {
+            SpatialGrid.Instance.Register(this);
+            _lastGridPosition = transform.position;
+            _isInGrid = true;
+        }
     }
+    
+    private float _nextLogicUpdateTime;
+    private const float LOGIC_UPDATE_INTERVAL = 0.1f;
     
     private void Update()
     {
         if (_isDead) return;
         if (_data == null) return;
         
-        // Hedef kontrolü - hedef yok edildiyse yeni hedef bul
-        if (_target == null || (_targetTower != null && _targetTower.IsDead) || 
-            (_targetPlayer != null && PlayerStats.Instance != null && PlayerStats.Instance.IsDead))
+        // 1. Logic Update (Throttled - 10 FPS)
+        // Karar verme mekanizması (hedef seçimi, saldırı kararı vb.)
+        if (Time.time >= _nextLogicUpdateTime)
         {
-            FindTarget();
+            _nextLogicUpdateTime = Time.time + LOGIC_UPDATE_INTERVAL + UnityEngine.Random.Range(0f, 0.05f); // Dağıtık update
+            
+            // Hedef kontrolü
+            if (_target == null || (_targetTower != null && _targetTower.IsDead) || 
+                (_targetPlayer != null && PlayerStats.Instance != null && PlayerStats.Instance.IsDead))
+            {
+                FindTarget();
+            }
+            
+            if (_data.behaviorType == EnemyBehaviorType.Smart)
+            {
+                UpdateSmartTarget();
+            }
+            
+            // Attack logic (Menzil kontrolü vb.)
+            HandleAttack();
+            
+            // Grid Update (Her logic update'te bir kontrol etse yeter)
+            if (SpatialGrid.Instance != null && _isInGrid)
+            {
+                if (Vector3.SqrMagnitude(transform.position - _lastGridPosition) > 1f)
+                {
+                    SpatialGrid.Instance.Move(this, _lastGridPosition);
+                    _lastGridPosition = transform.position;
+                }
+            }
         }
         
-        // Smart düşmanlar için hedef güncelleme (kule spawn olursa)
-        if (_data.behaviorType == EnemyBehaviorType.Smart)
-        {
-            UpdateSmartTarget();
-        }
-        
+        // 2. Movement Update (Every Frame - 60+ FPS)
+        // Hareketin akıcı olması için her frame çalışmalı (Interpolation)
         HandleMovement();
-        HandleAttack();
-        ApplyGravity();
+        // ApplyGravity(); // Kaldırıldı
     }
     
     /// <summary>
     /// Hareket yönetimi.
     /// </summary>
+    /// <summary>
+    /// Hareket yönetimi.
+    /// </summary>
+    private float _nextCollisionCheckTime;
+    private const float COLLISION_CHECK_INTERVAL = 0.15f; // ~6-7 FPS
+    private Vector3 _cachedSafeMoveDir;
+    private float _cachedTargetY; // Yerçekimi hedefi
+    
+    private float _nextSeparationCheckTime;
+    private const float SEPARATION_CHECK_INTERVAL = 0.2f; // ~5 FPS
+    private Vector3 _cachedSeparationVec;
+
     private void HandleMovement()
     {
         if (_target == null)
@@ -141,37 +203,127 @@ public class Enemy : MonoBehaviour
             return;
         }
         
-        // Hedefe doğru hareket et
+        // 1. Direction Calculation
         Vector3 direction = (_target.position - transform.position);
-        direction.y = 0f; // Y ekseninde hareket yok
-        float distance = direction.magnitude;
+        direction.y = 0f;
+        float distSqr = direction.sqrMagnitude; // Optimization: Distance yerine SqrMagnitude
+        Vector3 finalMoveDir = direction.normalized;
+
+        // 2. Separation Logic (Throttled)
+        if (Time.time >= _nextSeparationCheckTime)
+        {
+            _nextSeparationCheckTime = Time.time + SEPARATION_CHECK_INTERVAL + UnityEngine.Random.Range(0f, 0.05f);
+            
+            if (SpatialGrid.Instance != null && _data.separationRadius > 0 && _data.separationForce > 0)
+            {
+                if (SpatialGrid.Instance.GetNeighbors(transform.position, _data.separationRadius, _separationNeighbors) > 0)
+                {
+                    Vector3 separationAccum = Vector3.zero;
+                    foreach (var neighbor in _separationNeighbors)
+                    {
+                        if (neighbor == this) continue;
+                        
+                        Vector3 pushDir = transform.position - neighbor.transform.position;
+                        pushDir.y = 0;
+                        
+                        float pushDistSqr = pushDir.sqrMagnitude;
+                        if (pushDistSqr > 0.0001f) // 0.01^2
+                        {
+                            // Optimized: Sqrt işleminden kaçınmak için pushDistSqr kullanıyoruz ama 
+                            // formül (1 - dist/radius) olduğu için gerçek dist lazım :(
+                            // Mecburen sqrt alacağız ama sadece yakın komşular için
+                            float dist = Mathf.Sqrt(pushDistSqr);
+                            separationAccum += (pushDir / dist) * (1f - (dist / _data.separationRadius));
+                        }
+                    }
+                    _cachedSeparationVec = separationAccum * _data.separationForce;
+                }
+                else
+                {
+                    _cachedSeparationVec = Vector3.zero;
+                }
+            }
+        }
         
-        // Ranged saldırı için menzil kontrolü
+        // Apply Cached Separation
+        if (_cachedSeparationVec != Vector3.zero)
+        {
+            finalMoveDir += _cachedSeparationVec;
+            finalMoveDir.Normalize();
+        }
+
+        // 3. Range Check (Optimized)
+        float rangeSqr = _data.attackRange * _data.attackRange;
         if (_data != null && (_data.attackType == EnemyAttackType.Ranged || _data.attackType == EnemyAttackType.Both))
         {
-            if (_isAttackingTower && distance <= _data.attackRange)
+            if ((_isAttackingTower || _targetPlayer != null) && distSqr <= rangeSqr)
             {
-                // Menzilde, hareket etme
-                _moveDirection = Vector3.zero;
-                return;
-            }
-            else if (!_isAttackingTower && _targetPlayer != null && distance <= _data.attackRange)
-            {
-                // Oyuncu menzilde, hareket etme
                 _moveDirection = Vector3.zero;
                 return;
             }
         }
         
-        // Melee saldırı veya menzil dışındaysa hareket et
-        _moveDirection = direction.normalized;
-        _controller.Move(_moveDirection * _currentSpeed * Time.deltaTime);
-        
-        // Hedefe doğru dön
-        if (_moveDirection != Vector3.zero)
+        // 4. Collision/Obstacle Avoidance (Throttled Manual Physics)
+        if (Time.time >= _nextCollisionCheckTime)
         {
-            Quaternion targetRotation = Quaternion.LookRotation(_moveDirection);
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, 5f * Time.deltaTime);
+            _nextCollisionCheckTime = Time.time + COLLISION_CHECK_INTERVAL + UnityEngine.Random.Range(0f, 0.05f);
+            
+            // A. Obstacle Check (SphereCast vs Towers/Walls)
+            float checkRadius = 0.4f; // Enemy genişliği
+            float checkDistance = (_currentSpeed * COLLISION_CHECK_INTERVAL * 3.5f) + checkRadius; 
+            
+            if (Physics.SphereCast(transform.position + Vector3.up * 1f, checkRadius * 0.8f, finalMoveDir, out RaycastHit hit, checkDistance, _obstacleLayer))
+            {
+                // Engel var!
+                // 1. Durdur veya Kaydır
+                _cachedSafeMoveDir = Vector3.ProjectOnPlane(finalMoveDir, hit.normal).normalized;
+                
+                // Eğer kaydırılan yönde de engel varsa tamamen dur (Köşe sıkışması)
+                if (Physics.Raycast(transform.position + Vector3.up * 1f, _cachedSafeMoveDir, checkRadius + 0.2f, _obstacleLayer))
+                {
+                    _cachedSafeMoveDir = Vector3.zero;
+                }
+            }
+            else
+            {
+                _cachedSafeMoveDir = finalMoveDir;
+            }
+            
+            // B. Ground Check (Optimized: Y-Clamp)
+            _cachedTargetY = _groundYLevel;
+        }
+        
+        _moveDirection = _cachedSafeMoveDir;
+        
+        // 5. Apply Movement (Transform)
+        if (_moveDirection.sqrMagnitude > 0.001f)
+        {
+            Vector3 currentPos = transform.position;
+            Vector3 moveStep = _moveDirection * _currentSpeed * Time.deltaTime;
+            
+            // Y eksenini yumuşatarak uygula (Snap Gravity)
+            float newY = Mathf.Lerp(currentPos.y, _cachedTargetY, 10f * Time.deltaTime);
+            
+            // Transform ile hareket (High FPS)
+            transform.position = new Vector3(currentPos.x + moveStep.x, newY, currentPos.z + moveStep.z);
+        
+            // 6. Rotation Optimization - DISABLED by User Request
+            /*
+            if (Vector3.Dot(transform.forward, _moveDirection) < 0.996f) 
+            {
+                transform.forward = Vector3.Lerp(transform.forward, _moveDirection, 12f * Time.deltaTime);
+            }
+            */
+        }
+        else
+        {
+            // Hareket etmese bile yere oturt
+            Vector3 currentPos = transform.position;
+            if (Mathf.Abs(currentPos.y - _cachedTargetY) > 0.01f)
+            {
+                 float newY = Mathf.Lerp(currentPos.y, _cachedTargetY, 5f * Time.deltaTime);
+                 transform.position = new Vector3(currentPos.x, newY, currentPos.z);
+            }
         }
     }
     
@@ -247,19 +399,7 @@ public class Enemy : MonoBehaviour
     /// <summary>
     /// Yerçekimi uygula.
     /// </summary>
-    private void ApplyGravity()
-    {
-        if (_controller.isGrounded)
-        {
-            _velocity.y = -2f;
-        }
-        else
-        {
-            _velocity.y += Physics.gravity.y * Time.deltaTime;
-        }
-        
-        _controller.Move(_velocity * Time.deltaTime);
-    }
+    // ApplyGravity kaldırıldı (Transform movement kullanılıyor)
     
     /// <summary>
     /// Hedef bul - BehaviorType'a göre.
@@ -293,18 +433,20 @@ public class Enemy : MonoBehaviour
     /// <summary>
     /// Oyuncu hedefini bul.
     /// </summary>
+    /// <summary>
+    /// Oyuncu hedefini bul.
+    /// </summary>
     private void FindPlayerTarget()
     {
-        GameObject player = GameObject.FindGameObjectWithTag("Player");
-        if (player != null)
+        // Optimization: GameObject.Find yerine Singleton kullanımı
+        if (PlayerStats.Instance != null && !PlayerStats.Instance.IsDead)
         {
-            _target = player.transform;
-            _targetPlayer = player.transform;
+            _target = PlayerStats.Instance.transform;
+            _targetPlayer = PlayerStats.Instance.transform;
             _isAttackingTower = false;
         }
         else
         {
-            Debug.LogWarning($"Enemy {gameObject.name}: Player bulunamadı!");
             _target = null;
         }
     }
@@ -314,6 +456,8 @@ public class Enemy : MonoBehaviour
     /// </summary>
     private void FindSmartTarget()
     {
+        // Throttling kontrolü (UpdateSmartTarget zaten kontrol ediyor ama burada da bulunsun)
+        
         // Önce aktif kuleleri kontrol et
         Tower nearestActiveTower = FindNearestActiveTower();
         
@@ -332,10 +476,21 @@ public class Enemy : MonoBehaviour
     /// <summary>
     /// En yakın aktif kuleyi bul (pasif kuleleri görmezden gel).
     /// </summary>
+    /// <summary>
+    /// En yakın aktif kuleyi bul (pasif kuleleri görmezden gel).
+    /// </summary>
     private Tower FindNearestActiveTower()
     {
-        if (GridSystem.Instance == null) return null;
         if (_data == null) return null;
+        
+        // 1. Spatial Grid varsa onu kullan (En hızlı - O(1))
+        if (SpatialGrid.Instance != null)
+        {
+            return SpatialGrid.Instance.GetNearestTower(transform.position, _data.towerDetectionRange);
+        }
+
+        // 2. Fallback: Eski liste yöntemi (Grid yoksa)
+        if (GridSystem.Instance == null) return null;
         
         List<Tower> allTowers = GridSystem.Instance.GetAllTowers();
         Tower nearestTower = null;
@@ -344,7 +499,7 @@ public class Enemy : MonoBehaviour
         foreach (Tower tower in allTowers)
         {
             if (tower == null) continue;
-            if (tower.IsPassive) continue; // Pasif kuleleri görmezden gel
+            if (tower.IsPassive) continue;
             
             float distance = Vector3.Distance(transform.position, tower.transform.position);
             
@@ -363,6 +518,10 @@ public class Enemy : MonoBehaviour
     /// </summary>
     private void UpdateSmartTarget()
     {
+        // Throttling: Her karenin çalışmasına gerek yok (Performans)
+        if (Time.time < _nextTargetSearchTime) return;
+        _nextTargetSearchTime = Time.time + 0.2f + UnityEngine.Random.Range(0f, 0.1f); // 0.2-0.3s arası rastgele
+        
         // Şu an oyuncuya gidiyorsa, yakında aktif kule var mı kontrol et
         if (!_isAttackingTower && _targetPlayer != null)
         {
@@ -432,8 +591,21 @@ public class Enemy : MonoBehaviour
         
         OnEnemyDeath?.Invoke(this);
         
-        // Kısa bir delay sonra yok et (animasyon için)
-        Destroy(gameObject, 0.1f);
+        // Kısa bir delay sonra havuza gönder (animasyon için)
+        StartCoroutine(ReturnToPoolDelay(0.1f));
+    }
+    
+    private System.Collections.IEnumerator ReturnToPoolDelay(float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        if (SimpleObjectPool.Instance != null)
+        {
+            SimpleObjectPool.Instance.ReturnToPool(gameObject);
+        }
+        else
+        {
+            Destroy(gameObject);
+        }
     }
     
     
@@ -490,23 +662,6 @@ public class Enemy : MonoBehaviour
             }
             Gizmos.DrawLine(transform.position, _target.position);
             Gizmos.DrawWireSphere(_target.position, 0.3f);
-        }
-        
-        // Waypoint'leri çiz
-        if (useWaypoints && waypoints != null)
-        {
-            Gizmos.color = Color.cyan;
-            for (int i = 0; i < waypoints.Length; i++)
-            {
-                if (waypoints[i] != null)
-                {
-                    Gizmos.DrawWireSphere(waypoints[i].position, 0.5f);
-                    if (i < waypoints.Length - 1 && waypoints[i + 1] != null)
-                    {
-                        Gizmos.DrawLine(waypoints[i].position, waypoints[i + 1].position);
-                    }
-                }
-            }
         }
     }
 }

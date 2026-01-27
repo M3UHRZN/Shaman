@@ -65,6 +65,23 @@ public class Tower : MonoBehaviour
     private bool _isDead;
     private System.Collections.Generic.List<TowerAttackBehaviour> _attackBehaviours = new System.Collections.Generic.List<TowerAttackBehaviour>();
     
+    private void Start()
+    {
+        // Spatial Grid kaydı
+        if (SpatialGrid.Instance != null)
+        {
+            SpatialGrid.Instance.RegisterTower(this);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (SpatialGrid.Instance != null)
+        {
+            SpatialGrid.Instance.RemoveTower(this);
+        }
+    }
+    
     /// <summary>
     /// Kuleyi başlat.
     /// </summary>

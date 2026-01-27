@@ -45,6 +45,12 @@ public class EnemyData : ScriptableObject
     [Tooltip("Saldırı tipi")]
     public EnemyAttackType attackType = EnemyAttackType.Melee;
     
+    [Header("Ayrılma (Separation)")]
+    [Tooltip("Düşmanların birbirini itme yarıçapı")]
+    public float separationRadius = 1.2f;
+    [Tooltip("İtme kuvveti")]
+    public float separationForce = 3f;
+    
     [Header("Menzil")]
     [Tooltip("Kule tespit menzili (düşmanın kuleleri görebileceği mesafe)")]
     public float towerDetectionRange = 10f;

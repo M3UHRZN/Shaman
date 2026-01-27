@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 730dc3074791fd44cb59ea5096ae2a0b, type: 3}
+  m_Name: kursun
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectileAttackData
+  attackName: aaaa
+  icon: {fileID: 0}
+  visualPrefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
+  baseDamage: 100
+  baseCooldown: 0.1
+  baseRange: 10
+  damageMultiplierPerLevel: 0.1
+  cooldownReductionPerLevel: 0.05
+  projectileCount: 1
+  delayBetweenShots: 0.1
+  baseSpeed: 20
+  trajectoryCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 2.2542777
+      outSlope: 2.2542777
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0.11948414
+    - serializedVersion: 3
+      time: 0.094729334
+      value: 3
+      inSlope: 1.0092502
+      outSlope: 1.0092502
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33667323
+      outWeight: 0.03870355
+    - serializedVersion: 3
+      time: 0.2930994
+      value: 3.0001738
+      inSlope: -0.3492502
+      outSlope: -0.3492502
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.11002422
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: -2.2590985
+      outSlope: -2.2590985
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.08427457
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  arcHeight: 1
+  scaleArcWithDistance: 1
+  speedCurve:
+    serializedVersion: 2
+    m_Curve: []
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4

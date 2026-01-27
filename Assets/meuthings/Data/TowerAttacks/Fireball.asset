@@ -15,12 +15,15 @@ MonoBehaviour:
   attackName: Fireball
   icon: {fileID: 0}
   visualPrefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
-  baseDamage: 25
-  baseCooldown: 0.5
-  baseRange: 15
+  baseDamage: 50
+  baseCooldown: 0.2
+  baseRange: 20
+  targetLayer:
+    serializedVersion: 2
+    m_Bits: 1024
   manaCost: 2
   damagePerLevel: 2
-  baseSpeed: 15
+  baseSpeed: 20
   speedCurve:
     serializedVersion: 2
     m_Curve:
@@ -51,15 +54,15 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 0.003821656
       value: 0
-      inSlope: 6.7285657
-      outSlope: 6.7285657
+      inSlope: 3.3287745
+      outSlope: 3.3287745
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
-      outWeight: 0.17009577
+      outWeight: 0.15822998
     - serializedVersion: 3
-      time: 0.49979752
-      value: 2
+      time: 0.5010665
+      value: 0.82380795
       inSlope: 0.0022747365
       outSlope: 0.0022747365
       tangentMode: 0
@@ -69,11 +72,11 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 1
       value: 0
-      inSlope: -7.6172466
-      outSlope: -7.6172466
+      inSlope: -3.2905982
+      outSlope: -3.2905982
       tangentMode: 0
       weightedMode: 0
-      inWeight: 0.1155558
+      inWeight: 0.16532482
       outWeight: 0
     m_PreInfinity: 2
     m_PostInfinity: 2
@@ -81,4 +84,4 @@ MonoBehaviour:
   arcHeight: 2
   scaleArcWithDistance: 1
   projectileCount: 1
-  delayBetweenShots: 0.1
+  delayBetweenShots: 0.2
