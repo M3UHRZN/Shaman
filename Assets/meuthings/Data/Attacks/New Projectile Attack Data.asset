@@ -17,7 +17,7 @@ MonoBehaviour:
   visualPrefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
   baseDamage: 20
   baseCooldown: 0.64
-  baseRange: 15
+  baseRange: 8
   damageMultiplierPerLevel: 0.1
   cooldownReductionPerLevel: 0.05
   projectileCount: 1

@@ -8,6 +8,15 @@ public class SimpleObjectPool : MonoBehaviour
 {
     private Dictionary<string, Queue<GameObject>> poolDictionary = new Dictionary<string, Queue<GameObject>>();
 
+    [System.Serializable]
+    public struct PoolItem
+    {
+        public GameObject prefab;
+        public int amount;
+    }
+
+    public List<PoolItem> prewarmItems;
+
     public static SimpleObjectPool Instance { get; private set; }
 
     private void Awake()
@@ -18,6 +27,38 @@ public class SimpleObjectPool : MonoBehaviour
             return;
         }
         Instance = this;
+
+        PrewarmPool();
+    }
+
+    private void PrewarmPool()
+    {
+        if (prewarmItems == null) return;
+
+        foreach (var item in prewarmItems)
+        {
+            if (item.prefab == null) continue;
+
+            string key = item.prefab.name;
+            if (!poolDictionary.ContainsKey(key))
+            {
+                poolDictionary.Add(key, new Queue<GameObject>());
+            }
+
+            for (int i = 0; i < item.amount; i++)
+            {
+                CreateNewObject(item.prefab, key);
+            }
+        }
+    }
+
+    private GameObject CreateNewObject(GameObject prefab, string key)
+    {
+        GameObject obj = Instantiate(prefab, transform); // Keep hierarchy clean
+        obj.name = prefab.name;
+        obj.SetActive(false);
+        poolDictionary[key].Enqueue(obj);
+        return obj;
     }
 
     /// <summary>
@@ -36,19 +77,15 @@ public class SimpleObjectPool : MonoBehaviour
 
         GameObject objectToSpawn;
 
-        if (poolDictionary[key].Count > 0)
+        if (poolDictionary[key].Count == 0)
         {
-            objectToSpawn = poolDictionary[key].Dequeue();
-            objectToSpawn.SetActive(true);
-            objectToSpawn.transform.position = position;
-            objectToSpawn.transform.rotation = rotation;
+            CreateNewObject(prefab, key);
         }
-        else
-        {
-            // Havuz boşsa yeni yarat
-            objectToSpawn = Instantiate(prefab, position, rotation);
-            objectToSpawn.name = prefab.name; // "(Clone)" ekini önlemek veya yönetmek için
-        }
+
+        objectToSpawn = poolDictionary[key].Dequeue();
+        objectToSpawn.SetActive(true);
+        objectToSpawn.transform.position = position;
+        objectToSpawn.transform.rotation = rotation;
 
         return objectToSpawn;
     }

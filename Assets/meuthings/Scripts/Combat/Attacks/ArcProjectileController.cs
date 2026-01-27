@@ -6,7 +6,17 @@ using UnityEngine;
 /// </summary>
 public class ArcProjectileController : MonoBehaviour
 {
-    private ProjectileAttackData _data;
+    [System.Serializable]
+    public struct ArcConfig
+    {
+        public float baseSpeed;
+        public AnimationCurve speedCurve;
+        public AnimationCurve trajectoryCurve;
+        public float arcHeight;
+        public bool scaleArcWithDistance;
+    }
+
+    private ArcConfig _config;
     [SerializeField] private Transform shadowTransform; // Gölge objesi
     [SerializeField] private Transform visualTransform; // Görsel obje (Model)
 
@@ -23,18 +33,34 @@ public class ArcProjectileController : MonoBehaviour
     }
 
     /// <summary>
-    /// Mermiyi başlatır.
+    /// Player System Overload (Backward Compatibility)
     /// </summary>
     public void Fire(Vector3 start, Vector3 end, ProjectileAttackData data, System.Action onComplete)
     {
+        ArcConfig config = new ArcConfig
+        {
+            baseSpeed = data.baseSpeed,
+            speedCurve = data.speedCurve,
+            trajectoryCurve = data.trajectoryCurve,
+            arcHeight = data.arcHeight,
+            scaleArcWithDistance = data.scaleArcWithDistance
+        };
+        Fire(start, end, config, onComplete);
+    }
+
+    /// <summary>
+    /// Generic Fire Method (Tower & Player)
+    /// </summary>
+    public void Fire(Vector3 start, Vector3 end, ArcConfig config, System.Action onComplete)
+    {
         this.startPosition = start;
         this.targetPosition = end;
-        this._data = data;
+        this._config = config;
         this.onCompleteCallback = onComplete;
         
         // Hız ve Süre Hesabı
         float distance = Vector3.Distance(start, end);
-        float speed = Mathf.Max(_data.baseSpeed, 0.1f); 
+        float speed = Mathf.Max(_config.baseSpeed, 0.1f); 
         
         this.totalDuration = distance / speed;
 
@@ -55,9 +81,9 @@ public class ArcProjectileController : MonoBehaviour
 
         // Easing / Hız Eğrisi Uygulaması
         float curveT = linearT;
-        if (_data.speedCurve != null && _data.speedCurve.length > 0)
+        if (_config.speedCurve != null && _config.speedCurve.length > 0)
         {
-            curveT = _data.speedCurve.Evaluate(linearT);
+            curveT = _config.speedCurve.Evaluate(linearT);
         }
 
         // Hedefe vardı mı?
@@ -78,13 +104,13 @@ public class ArcProjectileController : MonoBehaviour
 
         // 2. Kavis Yüksekliği
         float heightOffset = 0f;
-        if (_data.trajectoryCurve != null)
+        if (_config.trajectoryCurve != null && _config.trajectoryCurve.length > 0) // Curve check updated
         {
-            float arcScale = _data.scaleArcWithDistance 
+            float arcScale = _config.scaleArcWithDistance 
                 ? Vector3.Distance(startPosition, targetPosition) * 0.3f 
-                : _data.arcHeight;
+                : _config.arcHeight;
 
-            heightOffset = _data.trajectoryCurve.Evaluate(t) * arcScale;
+            heightOffset = _config.trajectoryCurve.Evaluate(t) * arcScale;
         }
 
         // 3. Final Pozisyon
@@ -100,12 +126,12 @@ public class ArcProjectileController : MonoBehaviour
         Vector3 futureBase = Vector3.Lerp(startPosition, targetPosition, futureT);
         float futureHeight = 0f;
         
-        if (_data.trajectoryCurve != null)
+        if (_config.trajectoryCurve != null && _config.trajectoryCurve.length > 0)
         {
-             float arcScale = _data.scaleArcWithDistance 
+             float arcScale = _config.scaleArcWithDistance 
                 ? Vector3.Distance(startPosition, targetPosition) * 0.3f 
-                : _data.arcHeight;
-             futureHeight = _data.trajectoryCurve.Evaluate(futureT) * arcScale;
+                : _config.arcHeight;
+             futureHeight = _config.trajectoryCurve.Evaluate(futureT) * arcScale;
         }
 
         Vector3 futurePos = futureBase;

@@ -12,9 +12,9 @@ GameObject:
   - component: {fileID: 1075265822845410398}
   - component: {fileID: 1611923467201408448}
   - component: {fileID: 991211592712397627}
-  m_Layer: 0
+  m_Layer: 10
   m_Name: EnemyVisual
-  m_TagString: Untagged
+  m_TagString: Enemy
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -123,9 +123,9 @@ GameObject:
   - component: {fileID: 8487315339153014569}
   - component: {fileID: 2752962139466582127}
   - component: {fileID: 6842999671656485426}
-  m_Layer: 0
+  m_Layer: 10
   m_Name: Enemy
-  m_TagString: Untagged
+  m_TagString: Enemy
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -189,3 +189,10 @@ MonoBehaviour:
   _target: {fileID: 0}
   _moveDirection: {x: 0, y: 0, z: 0}
   _currentSpeed: 0
+  useWaypoints: 0
+  waypoints: []
+  currentWaypointIndex: 0
+  _targetTower: {fileID: 0}
+  _targetPlayer: {fileID: 0}
+  _isAttackingTower: 0
+  _lastAttackTime: 0

@@ -15,15 +15,11 @@ MonoBehaviour:
   towerName: Fire Tower
   prefab: {fileID: 6536511102057725156, guid: fe6f7f9cf57e5654db184b5d1c5c5da7, type: 3}
   icon: {fileID: -5728686177044832811, guid: b1f24b3bc2e2f1d4b858657ad5c115a0, type: 3}
+  attacks:
+  - {fileID: 11400000, guid: 912856420300a654b86c8594bf581efd, type: 2}
   baseHP: 100
-  maxMana: 100
-  manaCostPerShot: 2
+  maxMana: 500
   placementManaCost: 50
-  damage: 100
-  range: 5
-  attackSpeed: 3
-  projectileSpeed: 20
-  projectileVisualPrefab: {fileID: 8876108017485204409, guid: 2663a3f3b72c4d04fb9c33c3358a3aba, type: 3}
   isFusionResult: 0
   stackLevel: 1
   validPlacementColor: {r: 0, g: 1, b: 0, a: 0.5}

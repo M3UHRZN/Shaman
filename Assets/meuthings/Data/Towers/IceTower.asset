@@ -15,13 +15,11 @@ MonoBehaviour:
   towerName: Ice Tower
   prefab: {fileID: 2362595116577268152, guid: a91579fa70f46e341abadcf80fa69dff, type: 3}
   icon: {fileID: -7347827468922994342, guid: 3d6be91968cb95546ac95aeff5e52f84, type: 3}
+  attacks:
+  - {fileID: 11400000, guid: 8fa8175b1361ddf4b8ae09873010e507, type: 2}
   baseHP: 120
-  maxMana: 80
-  manaCostPerShot: 4
+  maxMana: 500
   placementManaCost: 50
-  damage: 10
-  range: 5
-  attackSpeed: 1
   isFusionResult: 0
   stackLevel: 1
   validPlacementColor: {r: 0, g: 1, b: 0, a: 0.5}

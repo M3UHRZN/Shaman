@@ -62,10 +62,8 @@ public class Tower : MonoBehaviour
     public float HPPercent => _data != null ? _currentHP / _data.baseHP : 0f;
     public float ManaPercent => _data != null ? _currentMana / _data.maxMana : 0f;
     
-    private float _lastAttackTime;
     private bool _isDead;
-    private Enemy _currentTarget;
-    private List<ScheduledHit> _scheduledHits = new List<ScheduledHit>();
+    private System.Collections.Generic.List<TowerAttackBehaviour> _attackBehaviours = new System.Collections.Generic.List<TowerAttackBehaviour>();
     
     /// <summary>
     /// Kuleyi başlat.
@@ -77,16 +75,45 @@ public class Tower : MonoBehaviour
         _currentHP = data.baseHP;
         _currentMana = data.maxMana;
         _isPassive = false;
-        _passiveTimer = 0f;
         _isDead = false;
+
+        // Dynamic Attack Setup
+        ConfigureAttackBehaviours();
+    }
+
+    private void ConfigureAttackBehaviours()
+    {
+        // Temizle (Eğer önceden varsa veya pooling kullanılıyorsa)
+        var oldBehaviours = GetComponents<TowerAttackBehaviour>();
+        foreach (var b in oldBehaviours) Destroy(b);
+        _attackBehaviours.Clear();
+
+        if (_data.attacks == null || _data.attacks.Count == 0)
+        {
+            // Debug.LogWarning($"Tower Data ({_data.towerName}) has no Attacks assigned!");
+            return;
+        }
+
+        foreach (var attackData in _data.attacks)
+        {
+            if (attackData == null) continue;
+
+            if (attackData is TowerProjectileData projectileData)
+            {
+                var component = gameObject.AddComponent<TowerProjectileAttack>();
+                component.Initialize(projectileData);
+                _attackBehaviours.Add(component);
+            }
+            else
+            {
+                Debug.LogError($"Unknown TowerAttackData type: {attackData.GetType().Name}");
+            }
+        }
     }
     
     private void Update()
     {
         if (_isDead) return;
-        
-        // Scheduled hit'leri kontrol et
-        ProcessScheduledHits();
         
         if (_isPassive)
         {
@@ -94,11 +121,13 @@ public class Tower : MonoBehaviour
         }
         else
         {
-            // Hedef bul ve saldır
-            FindTarget();
-            if (CanAttack() && _currentTarget != null)
+            // Tüm saldırı davranışlarını güncelle
+            for (int i = 0; i < _attackBehaviours.Count; i++)
             {
-                Attack();
+                if (_attackBehaviours[i] != null)
+                {
+                    _attackBehaviours[i].Tick();
+                }
             }
         }
     }
@@ -117,7 +146,7 @@ public class Tower : MonoBehaviour
     }
     
     /// <summary>
-    /// Mana harca (ateş ederken).
+    /// Mana harca (AttackBehaviour tarafından çağrılır).
     /// </summary>
     public bool TryUseMana(float amount)
     {
@@ -215,172 +244,6 @@ public class Tower : MonoBehaviour
     }
     
     /// <summary>
-    /// Saldırı yapabilir mi?
-    /// </summary>
-    public bool CanAttack()
-    {
-        if (_isPassive) return false;
-        if (_currentMana < _data.manaCostPerShot) return false;
-        
-        float timeSinceLastAttack = Time.time - _lastAttackTime;
-        float attackInterval = 1f / _data.attackSpeed;
-        
-        return timeSinceLastAttack >= attackInterval;
-    }
-    
-    /// <summary>
-    /// Hedef bul (menzildeki en yakın düşman).
-    /// </summary>
-    private void FindTarget()
-    {
-        if (_data == null) return;
-        
-        // Mevcut hedef hala geçerli mi?
-        if (_currentTarget != null && !_currentTarget.IsDead)
-        {
-            float distance = Vector3.Distance(transform.position, _currentTarget.transform.position);
-            if (distance <= _data.range)
-            {
-                // Hedefe doğru dön
-                Vector3 direction = (_currentTarget.transform.position - transform.position).normalized;
-                direction.y = 0f;
-                if (direction != Vector3.zero)
-                {
-                    transform.rotation = Quaternion.LookRotation(direction);
-                }
-                return;
-            }
-        }
-        
-        // Yeni hedef bul
-        _currentTarget = null;
-        float closestDistance = _data.range;
-        
-        Enemy[] allEnemies = FindObjectsByType<Enemy>(FindObjectsSortMode.None);
-        
-        foreach (Enemy enemy in allEnemies)
-        {
-            if (enemy == null || enemy.IsDead) continue;
-            
-            float distance = Vector3.Distance(transform.position, enemy.transform.position);
-            
-            if (distance <= _data.range && distance < closestDistance)
-            {
-                closestDistance = distance;
-                _currentTarget = enemy;
-            }
-        }
-        
-        // Hedefe doğru dön
-        if (_currentTarget != null)
-        {
-            Vector3 direction = (_currentTarget.transform.position - transform.position).normalized;
-            direction.y = 0f;
-            if (direction != Vector3.zero)
-            {
-                transform.rotation = Quaternion.LookRotation(direction);
-            }
-        }
-    }
-    
-    /// <summary>
-    /// Saldırı yap.
-    /// </summary>
-    public void Attack()
-    {
-        if (!CanAttack()) return;
-        if (_currentTarget == null || _currentTarget.IsDead) return;
-        if (_data == null) return;
-        
-        if (TryUseMana(_data.manaCostPerShot))
-        {
-            _lastAttackTime = Time.time;
-            
-            // Mesafeyi hesapla
-            float distance = Vector3.Distance(transform.position, _currentTarget.transform.position);
-            
-            // Travel time hesapla: mesafe / hız
-            float travelTime = 0f;
-            if (_data.projectileSpeed > 0f)
-            {
-                travelTime = distance / _data.projectileSpeed;
-            }
-            
-            // Eğer travel time varsa schedule et
-            if (travelTime > 0f)
-            {
-                float hitTime = Time.time + travelTime;
-                Vector3 targetPos = _currentTarget.transform.position;
-                Vector3 startPos = (firePoint != null) ? firePoint.position : transform.position;
-                
-                // Görsel büyü/mermi spawn et
-                GameObject visualProjectile = null;
-                if (_data.projectileVisualPrefab != null)
-                {
-                    visualProjectile = Instantiate(_data.projectileVisualPrefab, startPos, Quaternion.identity);
-                    ProjectileVisual projVisual = visualProjectile.GetComponent<ProjectileVisual>();
-                    if (projVisual == null)
-                    {
-                        projVisual = visualProjectile.AddComponent<ProjectileVisual>();
-                    }
-                    projVisual.Initialize(startPos, targetPos, travelTime);
-                }
-                
-                _scheduledHits.Add(new ScheduledHit(_currentTarget, _data.damage, hitTime, targetPos, visualProjectile));
-            }
-            else
-            {
-                // Anında hasar (projectileSpeed = 0)
-                if (_currentTarget != null && !_currentTarget.IsDead)
-                {
-                    _currentTarget.TakeDamage(_data.damage);
-                }
-            }
-        }
-    }
-    
-    /// <summary>
-    /// Zamanlanmış hasarları işle.
-    /// </summary>
-    private void ProcessScheduledHits()
-    {
-        for (int i = _scheduledHits.Count - 1; i >= 0; i--)
-        {
-            ScheduledHit hit = _scheduledHits[i];
-            
-            // Zamanı geldi mi?
-            if (Time.time >= hit.hitTime)
-            {
-                // Hedef hala geçerli mi?
-                if (hit.target != null && !hit.target.IsDead)
-                {
-                    hit.target.TakeDamage(hit.damage);
-                }
-                
-                // Görseli yok et
-                if (hit.visualProjectile != null)
-                {
-                    Destroy(hit.visualProjectile);
-                }
-                
-                // Listeden kaldır
-                _scheduledHits.RemoveAt(i);
-            }
-            // Hedef öldüyse veya null ise iptal et
-            else if (hit.target == null || hit.target.IsDead)
-            {
-                // Görseli yok et
-                if (hit.visualProjectile != null)
-                {
-                    Destroy(hit.visualProjectile);
-                }
-                
-                _scheduledHits.RemoveAt(i);
-            }
-        }
-    }
-    
-    /// <summary>
     /// Shaman menzilde mi?
     /// </summary>
     public bool IsShamanInRange(Transform shaman)
@@ -397,9 +260,9 @@ public class Tower : MonoBehaviour
         Gizmos.color = new Color(0f, 0f, 1f, 0.3f);
         Gizmos.DrawWireSphere(transform.position, 0.5f);
         
-        // Saldırı menzili (yeşil daire)
+        // Saldırı menzili (AttackBehaviour'dan okumak ideal olurdu ama şuan data üzerinden devam)
         Gizmos.color = new Color(0f, 1f, 0f, 0.2f);
-        Gizmos.DrawWireSphere(transform.position, _data.range);
+        // Gizmos.DrawWireSphere(transform.position, _data.range); // Eski referans kaldırıldı
         
         // Pasif modda kırmızı göster
         if (_isPassive)
@@ -417,10 +280,6 @@ public class Tower : MonoBehaviour
         Gizmos.color = Color.blue;
         Gizmos.DrawWireSphere(transform.position, 0.5f);
         
-        // Saldırı menzili (yeşil)
-        Gizmos.color = Color.green;
-        Gizmos.DrawWireSphere(transform.position, _data.range);
-        
         // Mana transfer menzili (mavi)
         Gizmos.color = Color.cyan;
         Gizmos.DrawWireSphere(transform.position, manaTransferRange);
@@ -430,14 +289,6 @@ public class Tower : MonoBehaviour
         {
             Gizmos.color = Color.red;
             Gizmos.DrawWireSphere(transform.position, 0.7f);
-        }
-        
-        // Hedef çizgisi
-        if (_currentTarget != null && !_currentTarget.IsDead)
-        {
-            Gizmos.color = Color.yellow;
-            Gizmos.DrawLine(transform.position, _currentTarget.transform.position);
-            Gizmos.DrawWireSphere(_currentTarget.transform.position, 0.3f);
         }
     }
 }

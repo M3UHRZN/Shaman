@@ -2272,7 +2272,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAttackManager
   initialAttacks:
   - {fileID: 11400000, guid: b0b4766b4a55ba2439a64b6de6a77ab7, type: 2}
-  - {fileID: 11400000, guid: 448ae3b6174bb1b4ba507fbe273fa023, type: 2}
   activeAttacks: []
 --- !u!1 &1377142478
 GameObject:
@@ -2605,6 +2604,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1f0f247cc2f11b4eae8a1faea21117f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SimpleObjectPool
+  prewarmItems:
+  - prefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
+    amount: 15
+  - prefab: {fileID: 1906560575672793730, guid: 709e5f6ca0edcb94d9d7bb45f424f7e5, type: 3}
+    amount: 15
 --- !u!4 &1522213014
 Transform:
   m_ObjectHideFlags: 0
