@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 137b459547680f842bb871accea37c63, type: 3}
+  m_Name: PlayerAttackUpgrade
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerAttackUpgradeData
+  upgradeName: "\xE7ok h\u0131lz\u0131 vuru\u015F"
+  tier: 1
+  description: 
+  targetAttackName: Enemy
+  requiredPlayerLevel: 1
+  requiredPreviousTier: 0
+  goldCost: 100
+  soulCost: 0
+  damageMultiplier: 1
+  cooldownMultiplier: 5000
+  rangeBonus: 250
+  projectileCountBonus: 5
+  unlockPierce: 1
+  pierceCount: 5
+  unlockSplash: 1
+  splashRadius: 5
+  splashDamagePercent: 0.5
+  unlockChain: 1
+  chainCount: 2
+  chainRange: 3

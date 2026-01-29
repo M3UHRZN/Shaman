@@ -52,6 +52,11 @@ public class Enemy : MonoBehaviour
     public bool IsDead => _isDead;
     public Transform Target => _target;
     
+    /// <summary>
+    /// Düşmanın anlık hız vektörü (Predictive Targeting için).
+    /// </summary>
+    public Vector3 Velocity => _moveDirection * _currentSpeed;
+    
     private void Awake()
     {
         // Physics Engine yerine Trigger kullanıyoruz (FPS Optimized)
@@ -625,7 +630,7 @@ public class Enemy : MonoBehaviour
     private void OnDrawGizmos()
     {
         if (_data == null) return;
-        
+        /*
         // Düşman görselleştirme (küçük kırmızı küre)
         Gizmos.color = new Color(1f, 0f, 0f, 0.3f);
         Gizmos.DrawWireSphere(transform.position, 0.5f);
@@ -633,27 +638,20 @@ public class Enemy : MonoBehaviour
         // Kule tespit menzili (sarı daire)
         Gizmos.color = new Color(1f, 1f, 0f, 0.2f);
         Gizmos.DrawWireSphere(transform.position, _data.towerDetectionRange);
+        */
     }
     
     private void OnDrawGizmosSelected()
     {
         if (_data == null) return;
         
-        // Düşman görselleştirme (daha belirgin)
-        Gizmos.color = Color.red;
-        Gizmos.DrawWireSphere(transform.position, 0.5f);
-        
-        // Kule tespit menzili (sarı)
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, _data.towerDetectionRange);
-        
-        // Saldırı menzili (ranged için - magenta)
+        /*// Saldırı menzili (ranged için - magenta)
         if (_data.attackType == EnemyAttackType.Ranged || _data.attackType == EnemyAttackType.Both)
         {
             Gizmos.color = Color.magenta;
             Gizmos.DrawWireSphere(transform.position, _data.attackRange);
         }
-        
+        */
         // Hedef çizgisi
         if (_target != null)
         {

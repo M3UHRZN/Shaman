@@ -28,4 +28,12 @@ public class ProjectileAttackData : AttackData
     [Header("Speed Modulation")]
     [Tooltip("Zaman içinde hız değişimi (0'dan 1'e). Boş bırakılırsa sabit hız.")]
     public AnimationCurve speedCurve;
+
+    [Header("Homing")]
+    [Tooltip("Mermi hareketli hedefleri takip etsin mi?")]
+    public bool enableHoming = false;
+    
+    [Tooltip("Takip şiddeti. 0 = takip yok, 1 = agresif takip.")]
+    [Range(0f, 1f)]
+    public float homingStrength = 0.5f;
 }

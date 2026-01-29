@@ -55,20 +55,34 @@ public class SpatialGrid : MonoBehaviour
         }
 
         // Fallback: Tüm bucket'larda ara (nadiren olmalı)
+        Vector2Int? cellToRemove = null;
         foreach (var kvp in _rows)
         {
             if (kvp.Value.Remove(enemy))
             {
                 if (kvp.Value.Count == 0)
                 {
-                    _rows.Remove(kvp.Key);
+                    cellToRemove = kvp.Key;
                 }
-                return;
+                break;
             }
         }
 
+        // Dictionary modifikasyonu foreach dışında
+        if (cellToRemove.HasValue)
+        {
+            _rows.Remove(cellToRemove.Value);
+            return; // Bulundu ve silindi
+        }
+
+        // Bu noktaya geldiyse enemy grid'de hiç yoktu
+        // Not: Bu normal olabilir (prefab instance OnDisable'da Initialize() önce gelebilir)
         #if UNITY_EDITOR
-        Debug.LogWarning($"[SpatialGrid] Enemy '{enemy.name}' bulunamadı!");
+        // Sadece debug build'de log, production'da sessiz
+        if (Application.isPlaying && enemy != null && enemy.gameObject.activeInHierarchy)
+        {
+            Debug.LogWarning($"[SpatialGrid] Enemy '{enemy.name}' grid'de bulunamadı! (Muhtemelen Initialize() çağrılmadı)");
+        }
         #endif
     }
 
@@ -174,14 +188,15 @@ public class SpatialGrid : MonoBehaviour
 
     /// <summary>
     /// Returns a list of enemies within the given range.
-    /// Used for separation logic (boids).
+    /// Used for separation logic (boids) and tower targeting.
     /// </summary>
-    public int GetNeighbors(Vector3 center, float range, List<Enemy> results)
+    /// <param name="maxCount">Optional limit. Use -1 for no limit (tower targeting), 10 for separation.</param>
+    public int GetNeighbors(Vector3 center, float range, List<Enemy> results, int maxCount = -1)
     {
         results.Clear();
         int count = 0;
         float rangeSqr = range * range;
-        
+
         int minX = Mathf.FloorToInt((center.x - range) / cellSize);
         int maxX = Mathf.FloorToInt((center.x + range) / cellSize);
         int minY = Mathf.FloorToInt((center.z - range) / cellSize);
@@ -202,13 +217,55 @@ public class SpatialGrid : MonoBehaviour
                         {
                             results.Add(e);
                             count++;
-                            if (count >= 10) return count; // Limit to 10 neighbors for performance
+                            
+                            // Limit varsa ve aşıldıysa çık
+                            if (maxCount > 0 && count >= maxCount) return count;
                         }
                     }
                 }
             }
         }
         return count;
+    }
+
+    /// <summary>
+    /// ULTRA-OPTIMIZED: Radius içindeki tüm düşmanları döndür (Area Denial için).
+    /// GC-friendly: Cached static list kullanır.
+    /// </summary>
+    private static List<Enemy> _cachedEnemyList = new List<Enemy>(64);
+
+    public List<Enemy> GetEnemiesInRadius(Vector3 center, float radius)
+    {
+        _cachedEnemyList.Clear();
+        float radiusSqr = radius * radius;
+
+        int minX = Mathf.FloorToInt((center.x - radius) / cellSize);
+        int maxX = Mathf.FloorToInt((center.x + radius) / cellSize);
+        int minY = Mathf.FloorToInt((center.z - radius) / cellSize);
+        int maxY = Mathf.FloorToInt((center.z + radius) / cellSize);
+
+        for (int x = minX; x <= maxX; x++)
+        {
+            for (int y = minY; y <= maxY; y++)
+            {
+                if (_rows.TryGetValue(new Vector2Int(x, y), out var bucket))
+                {
+                    for (int i = 0; i < bucket.Count; i++)
+                    {
+                        Enemy e = bucket[i];
+                        if (e == null || e.IsDead || !e.gameObject.activeInHierarchy) continue;
+
+                        float distSqr = (e.transform.position - center).sqrMagnitude;
+                        if (distSqr <= radiusSqr)
+                        {
+                            _cachedEnemyList.Add(e);
+                        }
+                    }
+                }
+            }
+        }
+
+        return _cachedEnemyList;
     }
 
     // The grid for Towers

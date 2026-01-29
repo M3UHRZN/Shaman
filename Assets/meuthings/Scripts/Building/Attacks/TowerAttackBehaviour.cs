@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 /// <summary>
 /// Kule saldırılarının temel davranışı.
@@ -40,8 +41,8 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
         // Pasif mod kontrolü Tower tarafından yapılır ama burada da double-check edebiliriz
         if (ownerTower.IsPassive) return false;
         
-        // Mana kontrolü
-        if (ownerTower.CurrentMana < BaseData.manaCost) return false;
+        // Mana kontrolü (efficiency multiplier dahil)
+        if (ownerTower.CurrentMana < GetEffectiveManaCost()) return false;
 
         return true;
     }
@@ -59,9 +60,85 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
         }
     }
 
+    #region Effective Stats (with Upgrade Multipliers)
+
+    /// <summary>
+    /// Upgrade multiplier'ları dahil efektif hasar.
+    /// </summary>
+    protected float GetEffectiveDamage()
+    {
+        float baseDmg = BaseData.baseDamage;
+        if (ownerTower != null)
+        {
+            baseDmg *= ownerTower.DamageMultiplier;
+
+            // Critical strike kontrolü
+            if (ownerTower.HasCritical && Random.value < ownerTower.CriticalChance)
+            {
+                baseDmg *= ownerTower.CriticalMultiplier;
+                // TODO: Critical visual effect spawn edebiliriz
+            }
+        }
+        return baseDmg;
+    }
+
+    /// <summary>
+    /// Upgrade multiplier'ları dahil efektif cooldown.
+    /// </summary>
+    protected float GetEffectiveCooldown()
+    {
+        float cd = BaseData.baseCooldown;
+        if (ownerTower != null)
+        {
+            cd *= ownerTower.CooldownMultiplier;
+        }
+        return cd;
+    }
+
+    /// <summary>
+    /// Upgrade multiplier'ları dahil efektif mana maliyeti.
+    /// </summary>
+    protected float GetEffectiveManaCost()
+    {
+        float cost = BaseData.manaCost;
+        if (ownerTower != null)
+        {
+            cost *= ownerTower.ManaEfficiencyMultiplier;
+        }
+        return cost;
+    }
+
+    /// <summary>
+    /// Upgrade bonus dahil efektif menzil.
+    /// </summary>
+    protected float GetEffectiveRange()
+    {
+        float range = BaseData.baseRange;
+        if (ownerTower != null)
+        {
+            range += ownerTower.RangeBonus;
+        }
+        return range;
+    }
+
+    #endregion
+
+    #region Upgrade Callbacks
+
+    /// <summary>
+    /// Tower upgrade edildiğinde çağrılır. Subclass'lar override edebilir.
+    /// </summary>
+    public virtual void OnTowerUpgraded(TowerUpgradeData upgrade)
+    {
+        // Subclass'lar override edebilir
+        // Örneğin pierce, splash gibi special effect'leri etkinleştir
+    }
+
+    #endregion
+
+    #region Target Finding
+
     private Transform _currentTarget;
-    private const int MAX_COLLIDERS = 512; // 350+ düşman için garanti limit (RAM etkisi minimal)
-    private Collider[] _hitBuffer = new Collider[MAX_COLLIDERS];
     
     protected LayerMask TargetLayerMask 
     {
@@ -84,16 +161,10 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
 
     protected Transform FindNearestEnemy(float range)
     {
-        // Hedefimiz zaten varsa ve hala geçerliyse (menzilde ve yaşıyor), tekrar arama
-        if (IsTargetValid(_currentTarget, range))
+        // Coordinator varsa: Her zaman en iyi hedefi ara (unclaimed öncelikli)
+        if (TowerDamageCoordinator.Instance != null && SpatialGrid.Instance != null)
         {
-            return _currentTarget;
-        }
-        
-        // 1. Spatial Grid varsa onu kullan (En hızlı yöntem)
-        if (SpatialGrid.Instance != null)
-        {
-            // Tag validasyonu açık mı?
+            // Tag validasyonu
             bool validateTag = false;
             string tag = "";
             if (CombatManager.Instance != null && CombatManager.Instance.validateEnemyTag)
@@ -102,47 +173,139 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
                 tag = CombatManager.Instance.enemyTag;
             }
 
-            Enemy bestEnemy = SpatialGrid.Instance.GetNearestEnemy(transform.position, range, (int)TargetLayerMask, validateTag, tag);
+            Enemy bestEnemy = FindBestEnemyWithCoordinator(range, (int)TargetLayerMask, validateTag, tag);
             
             if (bestEnemy != null)
             {
                 _currentTarget = bestEnemy.transform;
                 return _currentTarget;
             }
+            
+            _currentTarget = null;
             return null;
         }
 
-        // 2. Grid yoksa eski fizik yöntemine fallback (Yavaş ama güvenli)
-        // Garbage Collector dostu NonAlloc kullanımı
-        int hitCount = Physics.OverlapSphereNonAlloc(transform.position, range, _hitBuffer, (int)TargetLayerMask);
-        
-        Transform bestTarget = null;
-        float closestDistSqr = Mathf.Infinity;
-
-        for (int i = 0; i < hitCount; i++)
+        // Coordinator yoksa eski davranış: hedef geçerliyse değiştirme
+        if (IsTargetValid(_currentTarget, range))
         {
-            var hit = _hitBuffer[i];
-            
-            // Tag Kontrolü (Opsiyonel)
-            if (CombatManager.Instance != null && CombatManager.Instance.validateEnemyTag)
-            {
-                if (!hit.CompareTag(CombatManager.Instance.enemyTag)) continue;
-            }
+            return _currentTarget;
+        }
+        
+        // SpatialGrid ZORUNLU - Physics fallback kaldırıldı
+        if (SpatialGrid.Instance == null)
+        {
+            Debug.LogWarning("SpatialGrid.Instance null! Kule hedef bulamıyor.");
+            return null;
+        }
 
-            Enemy enemy = hit.GetComponent<Enemy>();
-            if (enemy != null && !enemy.IsDead)
+        // Tag validasyonu açık mı?
+        bool validateTagFallback = false;
+        string tagFallback = "";
+        if (CombatManager.Instance != null && CombatManager.Instance.validateEnemyTag)
+        {
+            validateTagFallback = true;
+            tagFallback = CombatManager.Instance.enemyTag;
+        }
+
+        // Coordinator yoksa eski davranış
+        Enemy nearestEnemy = SpatialGrid.Instance.GetNearestEnemy(transform.position, range, (int)TargetLayerMask, validateTagFallback, tagFallback);
+        
+        if (nearestEnemy != null)
+        {
+            _currentTarget = nearestEnemy.transform;
+            return _currentTarget;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Coordinator ile en iyi düşmanı bul (saldırmaya değer ve en yakın).
+    /// Eğer saldırmaya değer düşman bulunamazsa, claimlenmiş en yakın düşmanı döndür (fallback).
+    /// </summary>
+    private Enemy FindBestEnemyWithCoordinator(float range, int layerMask, bool validateTag, string tag)
+    {
+        // SpatialGrid'den range içindeki düşmanları al
+        List<Enemy> neighbors = new List<Enemy>();
+        SpatialGrid.Instance.GetNeighbors(transform.position, range, neighbors);
+
+        Enemy bestEnemy = null;
+        float bestDistSqr = float.MaxValue;
+        
+        // Fallback için: claim limiti aşılmış ama yaşayan en yakın düşman
+        Enemy fallbackEnemy = null;
+        float fallbackDistSqr = float.MaxValue;
+
+        foreach (var enemy in neighbors)
+        {
+            if (enemy == null || enemy.IsDead) continue;
+
+            // Layer kontrolü
+            if ((layerMask & (1 << enemy.gameObject.layer)) == 0) continue;
+
+            // Tag kontrolü
+            if (validateTag && !enemy.CompareTag(tag)) continue;
+
+            float distSqr = (enemy.transform.position - transform.position).sqrMagnitude;
+
+            // Coordinator kontrolü: saldırmaya değer mi?
+            if (TowerDamageCoordinator.Instance.IsWorthAttacking(enemy))
             {
-                float distSqr = (hit.transform.position - transform.position).sqrMagnitude;
-                if (distSqr < closestDistSqr)
+                // Saldırmaya değer düşman bulundu
+                if (distSqr < bestDistSqr)
                 {
-                    closestDistSqr = distSqr;
-                    bestTarget = enemy.transform;
+                    bestDistSqr = distSqr;
+                    bestEnemy = enemy;
+                }
+            }
+            else
+            {
+                // Claim limiti aşılmış ama fallback için kaydet
+                if (distSqr < fallbackDistSqr)
+                {
+                    fallbackDistSqr = distSqr;
+                    fallbackEnemy = enemy;
                 }
             }
         }
+
+        // Saldırmaya değer düşman varsa onu döndür, yoksa fallback
+        return bestEnemy ?? fallbackEnemy;
+    }
+
+    /// <summary>
+    /// Prediktif hedefleme: Düşmanın gelecek pozisyonunu hesaplar.
+    /// Mermi uçuş süresine göre düşmanın nerede olacağını tahmin eder.
+    /// </summary>
+    /// <param name="target">Hedef düşman</param>
+    /// <param name="projectileSpeed">Mermi hızı</param>
+    /// <returns>Tahmin edilen çarpışma noktası</returns>
+    protected Vector3 GetPredictedPosition(Transform target, float projectileSpeed)
+    {
+        if (target == null) return Vector3.zero;
         
-        _currentTarget = bestTarget;
-        return _currentTarget;
+        Enemy enemy = target.GetComponent<Enemy>();
+        if (enemy == null || enemy.IsDead)
+        {
+            return target.position; // Fallback: mevcut pozisyon
+        }
+
+        Vector3 enemyPos = target.position;
+        Vector3 enemyVelocity = enemy.Velocity;
+        
+        // Düşman hareket etmiyorsa doğrudan pozisyonunu döndür
+        if (enemyVelocity.sqrMagnitude < 0.01f)
+        {
+            return enemyPos;
+        }
+
+        // Mesafe ve uçuş süresi hesabı
+        float distance = Vector3.Distance(transform.position, enemyPos);
+        float flightTime = distance / Mathf.Max(projectileSpeed, 1f);
+        
+        // Tahmin edilen pozisyon: pos + velocity * time
+        Vector3 predictedPos = enemyPos + enemyVelocity * flightTime;
+        
+        return predictedPos;
     }
 
     private bool IsTargetValid(Transform target, float range)
@@ -168,4 +331,6 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
 
         return true;
     }
+
+    #endregion
 }

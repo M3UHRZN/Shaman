@@ -1,0 +1,300 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// Ultra-optimized Area Denial attack behaviour.
+/// 2000+ düşman için tasarlandı: SpatialGrid + Object Pooling + Throttled ticks.
+/// </summary>
+public class AreaDenialAttackBehaviour : AttackBehaviour
+{
+    private AreaDenialAttackData _data;
+    private List<DangerPatch> _activePatches = new List<DangerPatch>();
+
+    public override AttackData BaseData => _data;
+
+    public void SetData(AreaDenialAttackData data)
+    {
+        _data = data;
+        Initialize(data);
+    }
+
+    protected override void TryAttack()
+    {
+        if (_data == null) return;
+
+        // Pattern'e göre spawn
+        switch (_data.spawnPattern)
+        {
+            case AreaDenialAttackData.SpawnPattern.Random:
+                // Random: Tek patch spawn et, cooldown'da tekrar
+                if (_activePatches.Count >= _data.maxActivePatchCount)
+                {
+                    RemoveOldestPatch();
+                }
+                SpawnPatch();
+                break;
+
+            case AreaDenialAttackData.SpawnPattern.Circle:
+            case AreaDenialAttackData.SpawnPattern.Line:
+                // Circle/Line: Tüm patch'leri tek seferde spawn et
+                ClearAllPatches(); // Eski pattern'i temizle
+                SpawnPatternBurst();
+                break;
+        }
+
+        // Cooldown
+        currentCooldown = GetEffectiveCooldown();
+    }
+
+    /// <summary>
+    /// Circle veya Line pattern için tüm patch'leri spawn et.
+    /// Line için delay'li, Circle için instant.
+    /// </summary>
+    private void SpawnPatternBurst()
+    {
+        if (_data.spawnPattern == AreaDenialAttackData.SpawnPattern.Line)
+        {
+            // Line: Delay'li spawn (görsel efekt)
+            StartCoroutine(SpawnLineWithDelay());
+        }
+        else
+        {
+            // Circle: Instant spawn
+            int patchCount = _data.maxActivePatchCount;
+            Vector3 playerPos = transform.position;
+
+            for (int i = 0; i < patchCount; i++)
+            {
+                Vector3 spawnPos = GetBurstSpawnPosition(i, patchCount, playerPos);
+                SpawnPatchAt(spawnPos);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Line pattern için delay'li spawn (görsel efekt).
+    /// </summary>
+    private System.Collections.IEnumerator SpawnLineWithDelay()
+    {
+        int patchCount = _data.maxActivePatchCount;
+        Vector3 playerPos = transform.position;
+
+        for (int i = 0; i < patchCount; i++)
+        {
+            Vector3 spawnPos = GetBurstSpawnPosition(i, patchCount, playerPos);
+            SpawnPatchAt(spawnPos);
+
+            // Patch'ler arası kısa delay (görsel efekt)
+            if (i < patchCount - 1)
+            {
+                yield return new WaitForSeconds(0.2f);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Burst spawn için pozisyon hesapla.
+    /// </summary>
+    private Vector3 GetBurstSpawnPosition(int index, int totalCount, Vector3 center)
+    {
+        switch (_data.spawnPattern)
+        {
+            case AreaDenialAttackData.SpawnPattern.Circle:
+                // Daire üzerinde eşit aralıklı
+                float angle = (index * 360f / totalCount) * Mathf.Deg2Rad;
+                float x = Mathf.Cos(angle) * _data.circleRadius;
+                float z = Mathf.Sin(angle) * _data.circleRadius;
+                return center + new Vector3(x, 0, z);
+
+            case AreaDenialAttackData.SpawnPattern.Line:
+                // Player'ın baktığı yönde çizgi (player'dan biraz ileride başla)
+                Vector3 forward = transform.forward;
+                float startOffset = _data.patchRadius * 3f; // İlk patch player'dan 1.5x radius ileride
+                float distance = startOffset + (index * _data.patchRadius * 2.2f);
+                return center + forward * distance;
+
+            default:
+                return center;
+        }
+    }
+
+    /// <summary>
+    /// Tüm aktif patch'leri temizle.
+    /// </summary>
+    private void ClearAllPatches()
+    {
+        foreach (var patch in _activePatches)
+        {
+            RemovePatch(patch);
+        }
+        _activePatches.Clear();
+    }
+
+    /// <summary>
+    /// Random pattern için tek patch spawn et.
+    /// </summary>
+    private void SpawnPatch()
+    {
+        Vector3 spawnPos = GetRandomSpawnPosition();
+        SpawnPatchAt(spawnPos);
+    }
+
+    /// <summary>
+    /// Belirli pozisyonda patch spawn et (hem Random hem Burst için).
+    /// </summary>
+    private void SpawnPatchAt(Vector3 spawnPos)
+    {
+        // Visual spawn et (pool'dan)
+        GameObject visual = null;
+        if (_data.patchVisualPrefab != null && SimpleObjectPool.Instance != null)
+        {
+            visual = SimpleObjectPool.Instance.SpawnFromPool(_data.patchVisualPrefab, spawnPos, Quaternion.identity);
+        }
+
+        // Spawn efekti (opsiyonel)
+        if (_data.spawnEffectPrefab != null && SimpleObjectPool.Instance != null)
+        {
+            GameObject spawnFx = SimpleObjectPool.Instance.SpawnFromPool(_data.spawnEffectPrefab, spawnPos, Quaternion.identity);
+            // Auto-return after 2 seconds
+            StartCoroutine(ReturnToPoolAfterDelay(spawnFx, 2f));
+        }
+
+        // DangerPatch oluştur
+        DangerPatch patch = new DangerPatch
+        {
+            position = spawnPos,
+            radius = _data.patchRadius,
+            damagePerTick = GetEffectiveDamage() * _data.damagePerTick / _data.baseDamage, // Upgrade multiplier dahil
+            tickRate = _data.damageTickRate,
+            duration = _data.patchDuration,
+            visualObject = visual,
+            nextTickTime = Time.time + _data.damageTickRate,
+            endTime = Time.time + _data.patchDuration
+        };
+
+        _activePatches.Add(patch);
+    }
+
+    /// <summary>
+    /// Random spawn pozisyonu.
+    /// </summary>
+    private Vector3 GetRandomSpawnPosition()
+    {
+        Vector3 playerPos = transform.position;
+        Vector2 randomCircle = Random.insideUnitCircle * _data.spawnRadius;
+        return playerPos + new Vector3(randomCircle.x, 0, randomCircle.y);
+    }
+
+    private void RemoveOldestPatch()
+    {
+        if (_activePatches.Count == 0) return;
+
+        DangerPatch oldest = _activePatches[0];
+        RemovePatch(oldest);
+        _activePatches.RemoveAt(0);
+    }
+
+    private void RemovePatch(DangerPatch patch)
+    {
+        if (patch.visualObject != null && SimpleObjectPool.Instance != null)
+        {
+            SimpleObjectPool.Instance.ReturnToPool(patch.visualObject);
+        }
+    }
+
+    public override void Tick()
+    {
+        base.Tick(); // Cooldown management
+
+        // Patch'leri güncelle (backwards iteration for safe removal)
+        for (int i = _activePatches.Count - 1; i >= 0; i--)
+        {
+            DangerPatch patch = _activePatches[i];
+
+            // Süre doldu mu?
+            if (Time.time >= patch.endTime)
+            {
+                RemovePatch(patch);
+                _activePatches.RemoveAt(i);
+                continue;
+            }
+
+            // Hasar tick zamanı mı?
+            if (Time.time >= patch.nextTickTime)
+            {
+                ApplyPatchDamage(patch);
+                patch.nextTickTime = Time.time + patch.tickRate;
+            }
+        }
+    }
+
+    /// <summary>
+    /// ULTRA-OPTIMIZED: SpatialGrid kullanarak patch içindeki düşmanlara hasar ver.
+    /// Physics.OverlapSphere yerine O(1) spatial query.
+    /// </summary>
+    private void ApplyPatchDamage(DangerPatch patch)
+    {
+        if (SpatialGrid.Instance == null)
+        {
+            // Fallback: Physics (yavaş ama çalışır)
+            ApplyPatchDamagePhysics(patch);
+            return;
+        }
+
+        // SpatialGrid'den patch içindeki tüm düşmanları al
+        List<Enemy> enemies = SpatialGrid.Instance.GetEnemiesInRadius(patch.position, patch.radius);
+
+        if (enemies == null || enemies.Count == 0) return;
+
+        // Hasar uygula (GC-friendly)
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            Enemy enemy = enemies[i];
+            if (enemy != null && !enemy.IsDead)
+            {
+                enemy.TakeDamage(patch.damagePerTick);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Fallback: SpatialGrid yoksa Physics kullan (daha yavaş).
+    /// </summary>
+    private void ApplyPatchDamagePhysics(DangerPatch patch)
+    {
+        Collider[] hits = Physics.OverlapSphere(patch.position, patch.radius, LayerMask.GetMask("Enemy"));
+
+        foreach (var hit in hits)
+        {
+            Enemy enemy = hit.GetComponent<Enemy>();
+            if (enemy != null && !enemy.IsDead)
+            {
+                enemy.TakeDamage(patch.damagePerTick);
+            }
+        }
+    }
+
+    private System.Collections.IEnumerator ReturnToPoolAfterDelay(GameObject obj, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        if (obj != null && SimpleObjectPool.Instance != null)
+        {
+            SimpleObjectPool.Instance.ReturnToPool(obj);
+        }
+    }
+
+    /// <summary>
+    /// Danger Patch data structure (value type for performance).
+    /// </summary>
+    private class DangerPatch
+    {
+        public Vector3 position;
+        public float radius;
+        public float damagePerTick;
+        public float tickRate;
+        public float duration;
+        public GameObject visualObject;
+        public float nextTickTime;
+        public float endTime;
+    }
+}

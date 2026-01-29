@@ -60,4 +60,82 @@ public abstract class AttackBehaviour : MonoBehaviour
         }
         return bestTarget;
     }
+
+    /// <summary>
+    /// Global upgrade uygulandığında çağrılır. Alt sınıflar override edebilir.
+    /// </summary>
+    public virtual void OnGlobalUpgradeApplied(PlayerAttackUpgradeData upgrade)
+    {
+        // Alt sınıflar override edebilir
+    }
+
+    #region Effective Stats (with Global Upgrade Multipliers)
+
+    /// <summary>
+    /// Global upgrade multiplier'ları dahil efektif hasar.
+    /// </summary>
+    protected float GetEffectiveDamage()
+    {
+        float baseDmg = BaseData.baseDamage;
+
+        if (PlayerAttackManager.Instance != null)
+        {
+            baseDmg *= PlayerAttackManager.Instance.GlobalDamageMultiplier;
+        }
+
+        return baseDmg;
+    }
+
+    /// <summary>
+    /// Global upgrade multiplier'ları dahil efektif cooldown.
+    /// </summary>
+    protected float GetEffectiveCooldown()
+    {
+        float cd = BaseData.baseCooldown;
+
+        if (PlayerAttackManager.Instance != null)
+        {
+            cd *= PlayerAttackManager.Instance.GlobalCooldownMultiplier;
+        }
+
+        return cd;
+    }
+
+    /// <summary>
+    /// Global upgrade bonus dahil efektif menzil.
+    /// </summary>
+    protected float GetEffectiveRange()
+    {
+        float range = BaseData.baseRange;
+
+        if (PlayerAttackManager.Instance != null)
+        {
+            range += PlayerAttackManager.Instance.GlobalRangeBonus;
+        }
+
+        return range;
+    }
+
+    /// <summary>
+    /// Global upgrade bonus dahil efektif mermi sayısı.
+    /// </summary>
+    protected int GetEffectiveProjectileCount()
+    {
+        // ProjectileAttackData için
+        if (BaseData is ProjectileAttackData projData)
+        {
+            int count = projData.projectileCount;
+
+            if (PlayerAttackManager.Instance != null)
+            {
+                count += PlayerAttackManager.Instance.GlobalProjectileBonus;
+            }
+
+            return Mathf.Max(1, count);
+        }
+
+        return 1;
+    }
+
+    #endregion
 }

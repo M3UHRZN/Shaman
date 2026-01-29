@@ -15,9 +15,13 @@ MonoBehaviour:
   towerName: Water Tower
   prefab: {fileID: 3319279152449990762, guid: 5b0c3934c1918de49b29935ce3dd9259, type: 3}
   icon: {fileID: 0}
-  attacks: []
+  attacks:
+  - {fileID: 11400000, guid: 8fa8175b1361ddf4b8ae09873010e507, type: 2}
+  - {fileID: 11400000, guid: 8fa8175b1361ddf4b8ae09873010e507, type: 2}
+  - {fileID: 11400000, guid: 8fa8175b1361ddf4b8ae09873010e507, type: 2}
+  - {fileID: 11400000, guid: 8fa8175b1361ddf4b8ae09873010e507, type: 2}
   baseHP: 180
-  maxMana: 120
+  maxMana: 1000
   placementManaCost: 0
   isFusionResult: 1
   stackLevel: 2

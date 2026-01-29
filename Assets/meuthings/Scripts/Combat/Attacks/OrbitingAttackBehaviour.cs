@@ -61,8 +61,11 @@ public class OrbitingAttackBehaviour : AttackBehaviour
             // Orb'a hasar verici script ekle
             OrbDamageDealer dealer = orb.GetComponent<OrbDamageDealer>();
             if (dealer == null) dealer = orb.AddComponent<OrbDamageDealer>();
-            dealer.Initialize(_data.baseDamage);
-            
+
+            // Upgrade multiplier dahil hasar
+            float effectiveDamage = GetEffectiveDamage();
+            dealer.Initialize(effectiveDamage);
+
             _activeOrbs.Add(orb);
         }
     }
@@ -100,6 +103,28 @@ public class OrbitingAttackBehaviour : AttackBehaviour
     {
         // Burada özel bir şey yapmaya gerek yok, hasar çarpışma ile verilecek.
         // Ancak belki hasar resetlemek için kullanılabilir.
+    }
+
+    /// <summary>
+    /// Global upgrade uygulandığında orbları yenile (hasar güncellemesi için).
+    /// </summary>
+    public override void OnGlobalUpgradeApplied(PlayerAttackUpgradeData upgrade)
+    {
+        base.OnGlobalUpgradeApplied(upgrade);
+
+        // Orbların hasarını güncelle
+        float effectiveDamage = GetEffectiveDamage();
+
+        foreach (var orb in _activeOrbs)
+        {
+            if (orb == null) continue;
+
+            OrbDamageDealer dealer = orb.GetComponent<OrbDamageDealer>();
+            if (dealer != null)
+            {
+                dealer.Initialize(effectiveDamage);
+            }
+        }
     }
 }
     

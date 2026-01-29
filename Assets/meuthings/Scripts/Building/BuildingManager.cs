@@ -47,6 +47,7 @@ public class BuildingManager : MonoBehaviour
     private int _currentTowerIndex = 0;
     
     public bool IsBuilding => _isBuilding;
+    public bool IsBuildingModeActive => _isBuilding; // For TowerUpgradeManager compatibility
     public TowerData SelectedTower => _selectedTower;
     
     private void Awake()
@@ -360,18 +361,23 @@ public class BuildingManager : MonoBehaviour
         }
         
         Tower existingTower = GridSystem.Instance.GetTower(gridPos);
-        
+
         if (existingTower != null)
         {
             TowerData fusionResult = GetFusionResult(existingTower.Data, _selectedTower);
             if (fusionResult != null)
             {
+                // Eski tower'ın upgrade'lerini sakla
+                var upgradesToTransfer = existingTower.GetAppliedUpgrades();
+
                 GridSystem.Instance.RemoveTower(gridPos);
                 Destroy(existingTower.gameObject);
-                SpawnTower(fusionResult, gridPos);
+
+                // Yeni tower'ı spawn et ve upgrade'leri transfer et
+                Tower newTower = SpawnTowerWithUpgrades(fusionResult, gridPos, upgradesToTransfer);
 
                 #if UNITY_EDITOR
-                Debug.Log($"Fusion: {fusionResult.towerName} (Mana harcandı: {_selectedTower.placementManaCost})");
+                Debug.Log($"Fusion: {fusionResult.towerName} (Upgrade'ler transfer edildi: {upgradesToTransfer?.Count ?? 0})");
                 #endif
             }
         }
@@ -388,17 +394,54 @@ public class BuildingManager : MonoBehaviour
     private void SpawnTower(TowerData data, Vector2Int gridPos)
     {
         Vector3 worldPos = GridSystem.Instance.GridToWorld(gridPos);
-        
+
         GameObject newTowerObj = Instantiate(data.prefab, worldPos, Quaternion.identity);
         Tower newTower = newTowerObj.GetComponent<Tower>();
-        
+
         if (newTower == null)
         {
             newTower = newTowerObj.AddComponent<Tower>();
         }
-        
+
         newTower.Initialize(data, gridPos);
         GridSystem.Instance.PlaceTower(gridPos, newTower);
+    }
+
+    /// <summary>
+    /// Upgrade'leri transfer ederek yeni tower spawn et.
+    /// </summary>
+    private Tower SpawnTowerWithUpgrades(TowerData data, Vector2Int gridPos, List<TowerUpgradeData> upgradesToTransfer)
+    {
+        Vector3 worldPos = GridSystem.Instance.GridToWorld(gridPos);
+
+        GameObject newTowerObj = Instantiate(data.prefab, worldPos, Quaternion.identity);
+        Tower newTower = newTowerObj.GetComponent<Tower>();
+
+        if (newTower == null)
+        {
+            newTower = newTowerObj.AddComponent<Tower>();
+        }
+
+        newTower.Initialize(data, gridPos);
+        GridSystem.Instance.PlaceTower(gridPos, newTower);
+
+        // Upgrade'leri transfer et
+        if (upgradesToTransfer != null && upgradesToTransfer.Count > 0)
+        {
+            foreach (var upgrade in upgradesToTransfer)
+            {
+                if (upgrade != null)
+                {
+                    newTower.ApplyUpgrade(upgrade);
+                }
+            }
+
+            #if UNITY_EDITOR
+            Debug.Log($"<color=cyan>{upgradesToTransfer.Count} upgrade transfer edildi: {data.towerName}</color>");
+            #endif
+        }
+
+        return newTower;
     }
     
     public bool CanFuse(TowerData tower1, TowerData tower2)
