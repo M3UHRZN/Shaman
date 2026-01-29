@@ -93,14 +93,28 @@ Tower.OnTowerDestroyed, Tower.OnTowerPassive
 ```
 AttackData (abstract ScriptableObject)
 ├── ProjectileAttackData
-└── OrbitingAttackData
+├── OrbitingAttackData
+└── AreaDenialAttackData (NEW: Fire Patch, Poison Pool, Ice Spikes)
 
 AttackBehaviour (abstract MonoBehaviour)
 ├── ProjectileAttackBehaviour
-└── OrbitingAttackBehaviour
+├── OrbitingAttackBehaviour
+└── AreaDenialAttackBehaviour (NEW)
 ```
 
 Attack behaviors are dynamically attached to entities at runtime based on their data configuration.
+
+**Player Attack System** (`PlayerAttackManager.cs`):
+- Global upgrade system with damage/cooldown/range multipliers
+- Special effects: Pierce, Splash, Chain
+- Global bonuses apply to ALL active attacks
+- `GetEffectiveDamage()`, `GetEffectiveCooldown()`, `GetEffectiveRange()` methods for upgrade integration
+
+**Area Denial Attack** (`AreaDenialAttackBehaviour.cs`):
+- 3 spawn patterns: Random, Circle, Line
+- SpatialGrid-optimized damage (2000+ enemies)
+- Object pooling for VFX
+- Throttled tick damage (0.2s intervals)
 
 ### Building/Tower System (`Assets/meuthings/Scripts/Building/`)
 
@@ -111,8 +125,9 @@ Attack behaviors are dynamically attached to entities at runtime based on their 
 **BuildingManager.cs** - Tower placement UI and logic
 - Ghost preview system
 - Range-based placement (player must be within `buildRange`)
-- Tower fusion system
+- Tower fusion system with **upgrade transfer** (fused towers preserve upgrades)
 - Mana cost validation
+- `SpawnTowerWithUpgrades()` method for fusion upgrade transfer
 
 **Tower.cs** - Individual tower runtime behavior
 - HP and Mana management
@@ -245,11 +260,27 @@ if (distSqr < range * range) { ... }
 2. Set `tower1`, `tower2`, and `resultTower`
 3. Add to `BuildingManager.fusionRules` list
 
-### New Attack Type
+### New Player Attack Type
 1. Extend `AttackData` (ScriptableObject) for data
 2. Extend `AttackBehaviour` (MonoBehaviour) for logic
-3. Register in `Tower.ConfigureAttackBehaviours()` for tower attacks
-4. Register in `PlayerAttackManager` for player attacks
+3. Add case to `PlayerAttackManager.AddAttack()`:
+   ```csharp
+   else if (data is YourAttackData yourData)
+   {
+       var comp = gameObject.AddComponent<YourAttackBehaviour>();
+       comp.SetData(yourData);
+       newBehaviour = comp;
+   }
+   ```
+4. Use `GetEffectiveDamage()`, `GetEffectiveCooldown()`, `GetEffectiveRange()` for upgrade support
+5. Use `SpatialGrid.Instance.GetEnemiesInRadius()` instead of `Physics.OverlapSphere`
+6. Use `SimpleObjectPool` for all VFX spawning
+
+**Example: Area Denial Attack**
+- Data: `AreaDenialAttackData.cs` with spawn patterns (Random/Circle/Line)
+- Behaviour: `AreaDenialAttackBehaviour.cs` with pattern burst logic
+- Registration: Added to `PlayerAttackManager.AddAttack()` case statement
+- Performance: SpatialGrid for damage, throttled ticks, pooled VFX
 
 ---
 
@@ -300,8 +331,154 @@ if (distSqr < range * range) { ... }
 | System | Primary Files |
 |--------|--------------|
 | Player | `PlayerStats.cs`, `PlayerData.cs` |
-| Combat | `CombatManager.cs`, `AttackBehaviour.cs`, `AttackData.cs` |
+| Combat | `CombatManager.cs`, `AttackBehaviour.cs`, `AttackData.cs`, `PlayerAttackManager.cs` |
+| Player Attacks | `ProjectileAttackBehaviour.cs`, `OrbitingAttackBehaviour.cs`, `AreaDenialAttackBehaviour.cs` |
 | Building | `BuildingManager.cs`, `Tower.cs`, `TowerData.cs`, `GridSystem.cs` |
 | Enemies | `Enemy.cs`, `EnemyData.cs`, `EnemySpawner.cs` |
 | Input | `ShamanInput.inputactions`, `IsometricCharacterController.cs` |
 | Utilities | `SpatialGrid.cs`, `SimpleObjectPool.cs` |
+
+---
+
+## Recent Implementations (2024)
+
+### ✅ Area Denial Attack System
+**Status**: Completed and tested
+
+**Files**:
+- `Assets/meuthings/Scripts/Combat/Attacks/AreaDenialAttackData.cs` - ScriptableObject config
+- `Assets/meuthings/Scripts/Combat/Attacks/AreaDenialAttackBehaviour.cs` - Behaviour implementation
+
+**Features**:
+- 3 spawn patterns:
+  - **Random**: Continuous random patches around player
+  - **Circle**: Ring formation around player (instant spawn)
+  - **Line**: Forward line (0.2s delayed spawn for visual effect)
+- DangerPatch system with duration, tick damage, radius
+- SpatialGrid optimization for 2000+ enemies
+- Object pooling for VFX (visual + spawn effects)
+- Pattern burst logic with `ClearAllPatches()` / `SpawnPatternBurst()`
+
+**Key Implementation Details**:
+```csharp
+// Line pattern spawning (fixed in latest version)
+float startOffset = _data.patchRadius * 3f; // Start ahead of player
+float distance = startOffset + (index * _data.patchRadius * 2.2f);
+// Delayed spawn with coroutine (0.2s between patches)
+yield return new WaitForSeconds(0.2f);
+```
+
+**Performance**:
+- Throttled tick updates (0.2s minimum)
+- SpatialGrid for damage queries (not Physics.OverlapSphere)
+- Pooled visuals with auto-return (2s delay)
+
+---
+
+### ✅ Player Attack Global Upgrade System
+**Status**: Implemented in `PlayerAttackManager.cs`
+
+**Features**:
+- Global damage multiplier (affects ALL attacks)
+- Global cooldown multiplier (attack speed)
+- Global range bonus
+- Global projectile count bonus
+- Special effects: Pierce, Splash, Chain
+
+**Properties**:
+```csharp
+public float GlobalDamageMultiplier => _globalDamageMultiplier;
+public float GlobalCooldownMultiplier => _globalCooldownMultiplier;
+public float GlobalRangeBonus => _globalRangeBonus;
+public int GlobalProjectileBonus => _globalProjectileBonus;
+
+// Special effects
+public bool HasPierce => _hasPierce;
+public int PierceCount => _pierceCount;
+public bool HasSplash => _hasSplash;
+public float SplashRadius => _splashRadius;
+public bool HasChain => _hasChain;
+public int ChainCount => _chainCount;
+```
+
+**Integration**:
+All `AttackBehaviour` subclasses use:
+- `GetEffectiveDamage()` - Base damage × global multiplier
+- `GetEffectiveCooldown()` - Base cooldown × global multiplier
+- `GetEffectiveRange()` - Base range + global bonus
+- `GetEffectiveProjectileCount()` - Base count + global bonus
+
+**Example Usage**:
+```csharp
+// In ProjectileAttackBehaviour.cs
+protected override void TryAttack()
+{
+    float effectiveRange = GetEffectiveRange(); // Upgrade bonus applied
+    Transform target = FindNearestEnemy(effectiveRange);
+
+    // ...
+
+    currentCooldown = GetEffectiveCooldown(); // Upgrade multiplier applied
+}
+```
+
+---
+
+### ✅ Tower Fusion Upgrade Transfer
+**Status**: Implemented in `BuildingManager.cs`
+
+**Feature**: When towers are fused, upgrades from the consumed tower are preserved and transferred to the fusion result.
+
+**Implementation**:
+```csharp
+// In PlaceTower() method
+Tower existingTower = GridSystem.Instance.GetTower(gridPos);
+
+if (existingTower != null)
+{
+    TowerData fusionResult = GetFusionResult(existingTower.Data, _selectedTower);
+    if (fusionResult != null)
+    {
+        // Eski tower'ın upgrade'lerini sakla
+        var upgradesToTransfer = existingTower.GetAppliedUpgrades();
+
+        GridSystem.Instance.RemoveTower(gridPos);
+        Destroy(existingTower.gameObject);
+
+        // Yeni tower'ı spawn et ve upgrade'leri transfer et
+        Tower newTower = SpawnTowerWithUpgrades(fusionResult, gridPos, upgradesToTransfer);
+    }
+}
+```
+
+**New Method**:
+```csharp
+private Tower SpawnTowerWithUpgrades(TowerData data, Vector2Int gridPos, List<TowerUpgradeData> upgradesToTransfer)
+{
+    // Spawn tower
+    // Initialize
+    // Apply each upgrade
+    // Return tower
+}
+```
+
+**Benefit**: Players don't lose upgrade investments when fusing towers.
+
+---
+
+### 🔜 Next: New Player Attack Types (Phase 2.5)
+
+**Planned Attacks** (see `CLAUDE_ATTACK_TYPES.md` for details):
+1. ⭐ **Explosive Projectile** - Projectile + splash explosion + knockback
+2. ⭐ **Multi-Shot Spread** - Fan/Shotgun spread patterns
+3. ⭐ **Nova Attack** - Periodic AoE pulse around player
+4. **Chain/Bounce Attack** - Chain lightning, bouncing fireball, plague spread
+5. **Passive AoE** - Burning aura, Frost field, Electric field
+
+**Performance Requirements**:
+- 2000+ enemies support
+- SpatialGrid for all proximity queries
+- Object pooling for all VFX
+- Throttled updates (0.2s minimum tick rate)
+
+**Reference File**: `C:\Users\metin\Documents\unity\Shaman\CLAUDE_ATTACK_TYPES.md`
