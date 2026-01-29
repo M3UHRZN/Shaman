@@ -5,6 +5,7 @@ using System;
 /// Oyuncu runtime değerleri.
 /// Health, Mana, Gold, Soul, Level, XP yönetimi.
 /// </summary>
+[DefaultExecutionOrder(-100)] // Diğer sistemlerden önce başlat
 public class PlayerStats : MonoBehaviour
 {
     public static PlayerStats Instance { get; private set; }
@@ -247,7 +248,10 @@ public class PlayerStats : MonoBehaviour
     {
         level++;
         OnLevelUp?.Invoke(level);
+
+        #if UNITY_EDITOR
         Debug.Log($"Level Up! Yeni level: {level}");
+        #endif
     }
     
     #endregion

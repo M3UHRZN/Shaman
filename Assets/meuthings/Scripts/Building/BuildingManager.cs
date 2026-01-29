@@ -6,6 +6,7 @@ using System.Collections.Generic;
 /// Kule yerleştirme ve fusion sistemini yönetir.
 /// PlayerInput komponenti ile çalışır - ShamanInput Building map kullanır.
 /// </summary>
+[DefaultExecutionOrder(-50)] // Core sistemlerden sonra başlat
 public class BuildingManager : MonoBehaviour
 {
     public static BuildingManager Instance { get; private set; }
@@ -99,7 +100,10 @@ public class BuildingManager : MonoBehaviour
                 
                 // Build map'i aktif et
                 buildMap.Enable();
+
+                #if UNITY_EDITOR
                 Debug.Log("Building action map aktif edildi");
+                #endif
             }
             else
             {
@@ -136,7 +140,10 @@ public class BuildingManager : MonoBehaviour
         {
             StartBuilding(availableTowers[_currentTowerIndex]);
         }
+
+        #if UNITY_EDITOR
         Debug.Log($"Build tuşu - IsBuilding: {_isBuilding}");
+        #endif
     }
     
     private void OnPlacePressed(InputAction.CallbackContext context)
@@ -153,7 +160,10 @@ public class BuildingManager : MonoBehaviour
         {
             CancelBuilding();
             if (_playerController != null) _playerController.CancelAutoMove(); // İptal edilirse yürümeyi de durdur
+
+            #if UNITY_EDITOR
             Debug.Log("Build iptal edildi");
+            #endif
         }
     }
     
@@ -170,7 +180,10 @@ public class BuildingManager : MonoBehaviour
             {
                 StartBuilding(availableTowers[index]);
             }
+
+            #if UNITY_EDITOR
             Debug.Log($"Kule {towerNumber} seçildi: {availableTowers[index].towerName}");
+            #endif
         }
     }
     
@@ -185,7 +198,10 @@ public class BuildingManager : MonoBehaviour
         _selectedTower = tower;
         _isBuilding = true;
         CreateGhost();
+
+        #if UNITY_EDITOR
         Debug.Log($"Build mode başladı: {tower.towerName}");
+        #endif
     }
     
     public void CancelBuilding()
@@ -353,13 +369,19 @@ public class BuildingManager : MonoBehaviour
                 GridSystem.Instance.RemoveTower(gridPos);
                 Destroy(existingTower.gameObject);
                 SpawnTower(fusionResult, gridPos);
+
+                #if UNITY_EDITOR
                 Debug.Log($"Fusion: {fusionResult.towerName} (Mana harcandı: {_selectedTower.placementManaCost})");
+                #endif
             }
         }
         else
         {
             SpawnTower(_selectedTower, gridPos);
+
+            #if UNITY_EDITOR
             Debug.Log($"Kule yerleştirildi: {_selectedTower.towerName} (Mana harcandı: {_selectedTower.placementManaCost})");
+            #endif
         }
     }
     
@@ -418,7 +440,10 @@ public class BuildingManager : MonoBehaviour
         else
         {
             // Uzaktayız, oraya yürü
+            #if UNITY_EDITOR
             Debug.Log($"Menzil dışı ({dist:F1} > {buildRange}), oraya gidiliyor...");
+            #endif
+
             _playerController.MoveToTarget(targetWorldPos, buildRange - 0.5f, () => 
             {
                 // Hedefe varınca hala build modundaysak

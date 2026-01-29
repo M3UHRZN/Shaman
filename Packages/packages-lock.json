@@ -8,13 +8,13 @@
       "url": "https://packages.unity.com"
     },
     "com.coplaydev.unity-mcp": {
-      "version": "https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity",
+      "version": "https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#main",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.unity.nuget.newtonsoft-json": "3.0.2"
       },
-      "hash": "3ef2d3779055fb0575eec6e185fc7f14f2197192"
+      "hash": "6b1c2c97c436feaa61acf030bc03c1e6afe680ba"
     },
     "com.unity.2d.animation": {
       "version": "13.0.3",

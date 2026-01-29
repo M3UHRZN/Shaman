@@ -8,6 +8,11 @@ using System.Collections.Generic;
 /// </summary>
 public class Enemy : MonoBehaviour
 {
+    /// <summary>
+    /// Düşman öldüğünde tetiklenir.
+    /// UYARI: Static event - memory leak önlemek için OnDisable'da unsubscribe yapın!
+    /// Örnek: Enemy.OnEnemyDeath -= HandleEnemyDeath;
+    /// </summary>
     public static event Action<Enemy> OnEnemyDeath;
     
     [Header("Düşman Verisi")]

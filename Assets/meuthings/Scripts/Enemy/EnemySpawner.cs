@@ -114,9 +114,10 @@ public class EnemySpawner : MonoBehaviour
             // Seçilen formüle göre düşman sayısını hesapla
             int count = CalculateEnemyCount(currentWave);
             
-            // Log'a yaz (hangi formül kullanıldı ve sonuç ne)
+            #if UNITY_EDITOR
             Debug.Log($"Wave {currentWave} Hesaplandı ({scalingType}): {count} düşman.");
-            
+            #endif
+
             StartCoroutine(SpawnWave(currentWave, count));
         }
     }
@@ -206,7 +207,10 @@ public class EnemySpawner : MonoBehaviour
     {
         _isSpawningWave = true;
         currentWave = waveNumber;
+
+        #if UNITY_EDITOR
         Debug.Log($"Wave {waveNumber} başladı! {enemyCount} düşman spawn edilecek.");
+        #endif
         
         for (int i = 0; i < enemyCount; i++)
         {
@@ -223,7 +227,10 @@ public class EnemySpawner : MonoBehaviour
         }
         
         _isSpawningWave = false;
+
+        #if UNITY_EDITOR
         Debug.Log($"Wave {waveNumber} spawn işlemi tamamlandı.");
+        #endif
     }
     
     /// <summary>

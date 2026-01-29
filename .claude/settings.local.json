@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir:*)",
+      "Bash(wc -l \"C:\\\\Users\\\\metin\\\\Documents\\\\unity\\\\Shaman\\\\Assets\\\\meuthings\\\\Scripts\"/**/*.cs)",
+      "Bash(where claude)",
+      "mcp__UnityMCP__manage_scene",
+      "Bash(claude mcp add:*)",
+      "Bash(claude mcp:*)",
+      "mcp__UnityMCP__manage_gameobject",
+      "mcp__UnityMCP__read_console"
+    ]
+  }
+}

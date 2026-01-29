@@ -3,6 +3,7 @@ using UnityEngine;
 /// <summary>
 /// Global combat settings and helper methods.
 /// </summary>
+[DefaultExecutionOrder(-100)] // Diğer sistemlerden önce başlat
 public class CombatManager : MonoBehaviour
 {
     private static CombatManager _instance;

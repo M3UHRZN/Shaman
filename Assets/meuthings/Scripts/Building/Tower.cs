@@ -30,7 +30,18 @@ public class ScheduledHit
 /// </summary>
 public class Tower : MonoBehaviour
 {
+    /// <summary>
+    /// Kule yok edildiğinde tetiklenir.
+    /// UYARI: Static event - memory leak önlemek için OnDisable'da unsubscribe yapın!
+    /// Örnek: Tower.OnTowerDestroyed -= HandleTowerDestroyed;
+    /// </summary>
     public static event Action<Tower> OnTowerDestroyed;
+
+    /// <summary>
+    /// Kule pasif moda girdiğinde tetiklenir.
+    /// UYARI: Static event - memory leak önlemek için OnDisable'da unsubscribe yapın!
+    /// Örnek: Tower.OnTowerPassive -= HandleTowerPassive;
+    /// </summary>
     public static event Action<Tower> OnTowerPassive;
     
     [Header("Kule Verisi")]
@@ -76,9 +87,15 @@ public class Tower : MonoBehaviour
 
     private void OnDestroy()
     {
+        // Her iki grid sistemini de güncelle
         if (SpatialGrid.Instance != null)
         {
             SpatialGrid.Instance.RemoveTower(this);
+        }
+
+        if (GridSystem.Instance != null)
+        {
+            GridSystem.Instance.RemoveTower(_gridPosition);
         }
     }
     

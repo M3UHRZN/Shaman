@@ -4,6 +4,7 @@ using UnityEngine;
 /// <summary>
 /// Basit, jenerik olmayan bir GameObject havuzu.
 /// </summary>
+[DefaultExecutionOrder(-100)] // Diğer sistemlerden önce başlat
 public class SimpleObjectPool : MonoBehaviour
 {
     private Dictionary<string, Queue<GameObject>> poolDictionary = new Dictionary<string, Queue<GameObject>>();
@@ -39,7 +40,7 @@ public class SimpleObjectPool : MonoBehaviour
         {
             if (item.prefab == null) continue;
 
-            string key = item.prefab.name;
+            string key = GetPoolKey(item.prefab.name);
             if (!poolDictionary.ContainsKey(key))
             {
                 poolDictionary.Add(key, new Queue<GameObject>());
@@ -68,7 +69,7 @@ public class SimpleObjectPool : MonoBehaviour
     {
         if (prefab == null) return null;
 
-        string key = prefab.name;
+        string key = GetPoolKey(prefab.name);
 
         if (!poolDictionary.ContainsKey(key))
         {
@@ -98,8 +99,10 @@ public class SimpleObjectPool : MonoBehaviour
         if (objectToReturn == null) return;
 
         objectToReturn.SetActive(false);
-        
-        string key = objectToReturn.name;
+
+        // "(Clone)" suffix'ini temizle - güvenli key oluştur
+        string key = GetPoolKey(objectToReturn.name);
+        objectToReturn.name = key; // İsmi de düzelt
 
         if (!poolDictionary.ContainsKey(key))
         {
@@ -107,5 +110,19 @@ public class SimpleObjectPool : MonoBehaviour
         }
 
         poolDictionary[key].Enqueue(objectToReturn);
+    }
+
+    /// <summary>
+    /// Güvenli pool key oluşturur - "(Clone)" suffix'lerini temizler.
+    /// </summary>
+    private string GetPoolKey(string name)
+    {
+        // "(Clone)" veya " (Clone)" suffix'lerini kaldır
+        const string cloneSuffix = "(Clone)";
+        while (name.EndsWith(cloneSuffix))
+        {
+            name = name.Substring(0, name.Length - cloneSuffix.Length).TrimEnd();
+        }
+        return name;
     }
 }

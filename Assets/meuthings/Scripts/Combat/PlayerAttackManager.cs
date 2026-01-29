@@ -60,8 +60,10 @@ public class PlayerAttackManager : MonoBehaviour
         var existing = activeAttacks.FirstOrDefault(a => a.BaseData.attackName == data.attackName);
         if (existing != null)
         {
-            // Upgrade Logic buraya eklenebilir veya sadece log basarız
+            // Upgrade Logic buraya eklenebilir
+            #if UNITY_EDITOR
             Debug.Log($"Attack zaten var: {data.attackName}. Upgrade sistemi henüz aktif değil.");
+            #endif
             return;
         }
 
@@ -83,7 +85,10 @@ public class PlayerAttackManager : MonoBehaviour
         if (newBehaviour != null)
         {
             activeAttacks.Add(newBehaviour);
+
+            #if UNITY_EDITOR
             Debug.Log($"Saldırı Eklendi: {data.attackName}");
+            #endif
         }
     }
 
@@ -93,6 +98,8 @@ public class PlayerAttackManager : MonoBehaviour
     public void UpgradeAttack(string attackName)
     {
         // Şimdilik placeholder. İleride AttackBehaviour içine level/multiplier ekleyip burada artıracağız.
+        #if UNITY_EDITOR
         Debug.Log($"Upgrade istendi: {attackName}");
+        #endif
     }
 }
