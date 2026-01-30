@@ -14,19 +14,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AreaDenialAttackData
   attackName: Ice Spikes
   icon: {fileID: 0}
-  visualPrefab: {fileID: 5321514838797853326, guid: bbd13ee2563799141a58be1d53154f20, type: 3}
-  baseDamage: 15
-  baseCooldown: 10
+  visualPrefab: {fileID: 4924508274929071776, guid: 0edef91621bb6b34384ccc9dbb98729c, type: 3}
+  baseDamage: 100
+  baseCooldown: 3
   baseRange: 20
-  damageMultiplierPerLevel: 0.1
-  cooldownReductionPerLevel: 0.05
-  patchRadius: 2
-  patchDuration: 4
+  patchRadius: 3
+  patchDuration: 2
   damageTickRate: 0.2
-  damagePerTick: 20
-  maxActivePatchCount: 3
+  damagePerTick: 50
+  maxActivePatchCount: 5
   spawnPattern: 2
-  spawnRadius: 8
-  circleRadius: 5
-  patchVisualPrefab: {fileID: 5321514838797853326, guid: bbd13ee2563799141a58be1d53154f20, type: 3}
-  spawnEffectPrefab: {fileID: 5321514838797853326, guid: bbd13ee2563799141a58be1d53154f20, type: 3}
+  spawnRadius: 10
+  circleRadius: 6
+  lineStartOffset: 2
+  lineSpacing: 1
+  lineSpawnDelay: 0.1
+  patchVisualPrefab: {fileID: 995011959790324524, guid: 1262ccca13c670242b55527110141c16, type: 3}
+  patchVFXScale: {x: 0.5, y: 0.5, z: 0.5}
+  spawnEffectPrefab: {fileID: 558944773022420436, guid: 41c81e31807435a4a8f50099dcf38fd4, type: 3}
+  spawnVFXScale: {x: 1, y: 1, z: 1}

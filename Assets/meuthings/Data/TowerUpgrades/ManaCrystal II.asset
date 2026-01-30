@@ -54,7 +54,7 @@ MonoBehaviour:
   criticalMultiplier: 2
   enableHealthRegen: 0
   healthRegenPerSecond: 0
-  enableManaRegen: 0
+  enableManaRegen: 1
   manaRegenPerSecond: 100
   upgradeParticleEffect: {fileID: 0}
   towerGlowColor: {r: 1, g: 1, b: 1, a: 1}

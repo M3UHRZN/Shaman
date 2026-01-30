@@ -32,8 +32,21 @@ public class ProjectileAttackData : AttackData
     [Header("Homing")]
     [Tooltip("Mermi hareketli hedefleri takip etsin mi?")]
     public bool enableHoming = false;
-    
+
     [Tooltip("Takip şiddeti. 0 = takip yok, 1 = agresif takip.")]
     [Range(0f, 1f)]
     public float homingStrength = 0.5f;
+
+    [Header("Impact VFX")]
+    [Tooltip("Mermi hedefe çarptığında gösterilecek VFX")]
+    public GameObject impactVFXPrefab;
+
+    [Tooltip("Impact VFX ölçeği")]
+    public Vector3 impactVFXScale = Vector3.one;
+
+    [Tooltip("Impact VFX süresi (saniye)")]
+    public float impactVFXDuration = 1.5f;
+
+    // NOT: Spread/Shotgun saldırıları için SpreadAttackData kullanın.
+    // Bu sınıf sadece tek hedefli veya çoklu ardışık mermi için.
 }

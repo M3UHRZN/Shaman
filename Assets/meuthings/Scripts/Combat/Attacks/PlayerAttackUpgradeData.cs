@@ -24,12 +24,20 @@ public class PlayerAttackUpgradeData : ScriptableObject
     [Header("Special Effects (Unlock)")]
     public bool unlockPierce = false;
     public int pierceCount = 0;
+    [Tooltip("Pierce hasar yüzdesi (0.75 = %75)")]
+    [Range(0.1f, 1f)]
+    public float pierceDamagePercent = 0.75f;
 
     public bool unlockSplash = false;
     public float splashRadius = 0f;
+    [Tooltip("Splash hasar yüzdesi (0.5 = %50)")]
+    [Range(0.1f, 1f)]
     public float splashDamagePercent = 0.5f;
 
     public bool unlockChain = false;
     public int chainCount = 0;
     public float chainRange = 3f;
+    [Tooltip("Chain hasar yüzdesi (0.5 = %50)")]
+    [Range(0.1f, 1f)]
+    public float chainDamagePercent = 0.5f;
 }

@@ -20,7 +20,7 @@ MonoBehaviour:
   baseRange: 5
   targetLayer:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 1024
   manaCost: 10
   damagePerLevel: 2
   baseSpeed: 10

@@ -32,7 +32,7 @@ MonoBehaviour:
   enablePierce: 0
   pierceCount: 0
   pierceDamageMultiplier: 0.8
-  enableSplash: 0
+  enableSplash: 1
   splashRadius: 0
   splashDamageMultiplier: 0.5
   enableMultiTarget: 0

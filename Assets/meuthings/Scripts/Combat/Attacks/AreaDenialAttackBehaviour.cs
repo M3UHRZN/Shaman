@@ -84,10 +84,10 @@ public class AreaDenialAttackBehaviour : AttackBehaviour
             Vector3 spawnPos = GetBurstSpawnPosition(i, patchCount, playerPos);
             SpawnPatchAt(spawnPos);
 
-            // Patch'ler arası kısa delay (görsel efekt)
-            if (i < patchCount - 1)
+            // Patch'ler arası delay (ScriptableObject'ten)
+            if (i < patchCount - 1 && _data.lineSpawnDelay > 0)
             {
-                yield return new WaitForSeconds(0.2f);
+                yield return new WaitForSeconds(_data.lineSpawnDelay);
             }
         }
     }
@@ -107,10 +107,10 @@ public class AreaDenialAttackBehaviour : AttackBehaviour
                 return center + new Vector3(x, 0, z);
 
             case AreaDenialAttackData.SpawnPattern.Line:
-                // Player'ın baktığı yönde çizgi (player'dan biraz ileride başla)
+                // Player'ın baktığı yönde çizgi (ScriptableObject ayarları)
                 Vector3 forward = transform.forward;
-                float startOffset = _data.patchRadius * 3f; // İlk patch player'dan 1.5x radius ileride
-                float distance = startOffset + (index * _data.patchRadius * 2.2f);
+                float startOffset = _data.lineStartOffset;
+                float distance = startOffset + (index * _data.patchRadius * _data.lineSpacing);
                 return center + forward * distance;
 
             default:
@@ -149,12 +149,14 @@ public class AreaDenialAttackBehaviour : AttackBehaviour
         if (_data.patchVisualPrefab != null && SimpleObjectPool.Instance != null)
         {
             visual = SimpleObjectPool.Instance.SpawnFromPool(_data.patchVisualPrefab, spawnPos, Quaternion.identity);
+            visual.transform.localScale = _data.patchVFXScale; // VFX scale'i Data'dan al
         }
 
         // Spawn efekti (opsiyonel)
         if (_data.spawnEffectPrefab != null && SimpleObjectPool.Instance != null)
         {
             GameObject spawnFx = SimpleObjectPool.Instance.SpawnFromPool(_data.spawnEffectPrefab, spawnPos, Quaternion.identity);
+            spawnFx.transform.localScale = _data.spawnVFXScale; // VFX scale'i Data'dan al
             // Auto-return after 2 seconds
             StartCoroutine(ReturnToPoolAfterDelay(spawnFx, 2f));
         }
@@ -198,6 +200,7 @@ public class AreaDenialAttackBehaviour : AttackBehaviour
     {
         if (patch.visualObject != null && SimpleObjectPool.Instance != null)
         {
+            patch.visualObject.transform.localScale = Vector3.one; // Scale sıfırla
             SimpleObjectPool.Instance.ReturnToPool(patch.visualObject);
         }
     }
@@ -297,4 +300,57 @@ public class AreaDenialAttackBehaviour : AttackBehaviour
         public float nextTickTime;
         public float endTime;
     }
+
+    #region Gizmos
+
+    private void OnDrawGizmosSelected()
+    {
+        if (_data == null) return;
+
+        // Pattern'e göre önizleme
+        Gizmos.color = new Color(1f, 0f, 0f, 0.3f);
+
+        switch (_data.spawnPattern)
+        {
+            case AreaDenialAttackData.SpawnPattern.Random:
+                // Spawn alanını göster
+                Gizmos.DrawWireSphere(transform.position, _data.spawnRadius);
+                break;
+
+            case AreaDenialAttackData.SpawnPattern.Circle:
+                // Circle pattern'i önizle
+                for (int i = 0; i < _data.maxActivePatchCount; i++)
+                {
+                    float angle = (i * 360f / _data.maxActivePatchCount) * Mathf.Deg2Rad;
+                    float x = Mathf.Cos(angle) * _data.circleRadius;
+                    float z = Mathf.Sin(angle) * _data.circleRadius;
+                    Vector3 patchPos = transform.position + new Vector3(x, 0, z);
+                    Gizmos.DrawWireSphere(patchPos, _data.patchRadius);
+                }
+                break;
+
+            case AreaDenialAttackData.SpawnPattern.Line:
+                // Line pattern'i önizle (ScriptableObject ayarları)
+                for (int i = 0; i < _data.maxActivePatchCount; i++)
+                {
+                    float startOffset = _data.lineStartOffset;
+                    float distance = startOffset + (i * _data.patchRadius * _data.lineSpacing);
+                    Vector3 patchPos = transform.position + transform.forward * distance;
+                    Gizmos.DrawWireSphere(patchPos, _data.patchRadius);
+                }
+                break;
+        }
+
+        // Aktif patch'leri göster (runtime)
+        if (Application.isPlaying)
+        {
+            Gizmos.color = new Color(1f, 0.5f, 0f, 0.5f);
+            foreach (var patch in _activePatches)
+            {
+                Gizmos.DrawSphere(patch.position, patch.radius);
+            }
+        }
+    }
+
+    #endregion
 }

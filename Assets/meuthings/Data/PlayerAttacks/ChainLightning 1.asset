@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 298058ebe064c474cadb26204eb20dcc, type: 3}
+  m_Name: ChainLightning 1
+  m_EditorClassIdentifier: Assembly-CSharp::ChainAttackData
+  attackName: Chain Lightning
+  icon: {fileID: 0}
+  visualPrefab: {fileID: 1906560575672793730, guid: 75ef59d61c77804408e86dcc77ba89de, type: 3}
+  baseDamage: 20
+  baseCooldown: 1
+  baseRange: 1
+  chainCount: 10
+  chainRange: 5
+  damageDecayPerChain: 1
+  chainDelay: 0.2
+  initialRange: 6
+  chainVFXPrefab: {fileID: 1697703675278837443, guid: 00a88348a23396a4f973418086ff935c, type: 3}
+  playerVFXOffset: {x: 0, y: 1.35, z: 0}
+  enemyVFXOffset: {x: 0, y: 0.5, z: 0}
+  vfxScale: {x: 1, y: 1, z: 1}
+  vfxDuration: 0.5

@@ -32,12 +32,28 @@ public class AreaDenialAttackData : AttackData
     [Tooltip("Circle pattern için daire yarıçapı")]
     public float circleRadius = 5f;
 
+    [Header("Line Pattern Settings")]
+    [Tooltip("Line pattern için başlangıç ofseti (player'dan ne kadar ileride başlar)")]
+    public float lineStartOffset = 3f;
+
+    [Tooltip("Line pattern için patch'ler arası mesafe çarpanı (patchRadius * bu değer)")]
+    public float lineSpacing = 2.2f;
+
+    [Tooltip("Line pattern için patch'ler arası spawn gecikmesi (saniye)")]
+    public float lineSpawnDelay = 0.15f;
+
     [Header("Visual")]
     [Tooltip("Tehlike bölgesi görsel prefabı (VFX, decal, vs.)")]
     public GameObject patchVisualPrefab;
 
+    [Tooltip("Patch VFX ölçeği (Inspector'dan manuel ayarla)")]
+    public Vector3 patchVFXScale = Vector3.one;
+
     [Tooltip("Spawn anı efekti (opsiyonel)")]
     public GameObject spawnEffectPrefab;
+
+    [Tooltip("Spawn VFX ölçeği")]
+    public Vector3 spawnVFXScale = Vector3.one;
 
     public enum SpawnPattern
     {

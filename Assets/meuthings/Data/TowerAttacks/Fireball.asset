@@ -17,7 +17,7 @@ MonoBehaviour:
   visualPrefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
   baseDamage: 10
   baseCooldown: 0.2
-  baseRange: 20
+  baseRange: 15
   targetLayer:
     serializedVersion: 2
     m_Bits: 1024

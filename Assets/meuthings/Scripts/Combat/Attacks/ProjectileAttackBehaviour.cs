@@ -39,17 +39,16 @@ public class ProjectileAttackBehaviour : AttackBehaviour
 
     private IEnumerator PerformAttack(Transform target)
     {
-        // Upgrade ile artan projectile sayısı
+        // Normal çoklu atış (tek yönde, ard arda)
+        // NOT: Spread/Shotgun için SpreadAttackBehaviour kullanın
         int effectiveProjectileCount = GetEffectiveProjectileCount();
 
         for (int i = 0; i < effectiveProjectileCount; i++)
         {
-            // Hedef ölmüş veya yok olmuş olabilir, kontrol et
             if (target == null) break;
 
             FireProjectile(target);
 
-            // Çoklu atış arası bekleme
             if (effectiveProjectileCount > 1)
             {
                 yield return new WaitForSeconds(_data.delayBetweenShots);
@@ -81,6 +80,11 @@ public class ProjectileAttackBehaviour : AttackBehaviour
         // 3. Callback Tanımla (Mermi hedefe varınca ne olacak?)
         System.Action onImpact = () =>
         {
+            Vector3 impactPos = target != null ? target.position : targetPos;
+
+            // Impact VFX spawn
+            SpawnImpactVFX(impactPos);
+
             // Hedef hala geçerli mi?
             if (target != null)
             {
@@ -125,7 +129,7 @@ public class ProjectileAttackBehaviour : AttackBehaviour
         // Chain: Yakındaki düşmanlara zincir
         if (PlayerAttackManager.Instance.HasChain)
         {
-            ApplyChainDamage(impactPosition, damage * 0.5f, PlayerAttackManager.Instance.ChainCount, PlayerAttackManager.Instance.ChainRange);
+            ApplyChainDamage(impactPosition, damage * PlayerAttackManager.Instance.ChainDamagePercent, PlayerAttackManager.Instance.ChainCount, PlayerAttackManager.Instance.ChainRange);
         }
     }
 
@@ -133,17 +137,19 @@ public class ProjectileAttackBehaviour : AttackBehaviour
     {
         if (pierceCount <= 0) return;
 
-        Collider[] colliders = Physics.OverlapSphere(origin, 3f, LayerMask.GetMask("Enemy"));
+        // SpatialGrid kullan (Physics.OverlapSphere yerine - performans için)
+        var enemies = SpatialGrid.Instance?.GetEnemiesInRadius(origin, 3f);
+        if (enemies == null) return;
+
         int hitCount = 0;
 
-        foreach (var col in colliders)
+        foreach (var enemy in enemies)
         {
             if (hitCount >= pierceCount) break;
 
-            Enemy enemy = col.GetComponent<Enemy>();
             if (enemy != null && !enemy.IsDead)
             {
-                enemy.TakeDamage(damage * 0.75f); // Pierce 75% hasar
+                enemy.TakeDamage(damage * PlayerAttackManager.Instance.PierceDamagePercent);
                 hitCount++;
             }
         }
@@ -153,15 +159,16 @@ public class ProjectileAttackBehaviour : AttackBehaviour
     {
         if (radius <= 0) return;
 
-        Collider[] colliders = Physics.OverlapSphere(center, radius, LayerMask.GetMask("Enemy"));
+        // SpatialGrid kullan (Physics.OverlapSphere yerine - performans için)
+        var enemies = SpatialGrid.Instance?.GetEnemiesInRadius(center, radius);
+        if (enemies == null) return;
 
-        foreach (var col in colliders)
+        foreach (var enemy in enemies)
         {
-            Enemy enemy = col.GetComponent<Enemy>();
             if (enemy != null && !enemy.IsDead)
             {
                 // Mesafeye göre azalan hasar
-                float dist = Vector3.Distance(center, col.transform.position);
+                float dist = Vector3.Distance(center, enemy.transform.position);
                 float falloff = 1f - (dist / radius) * 0.5f; // Max %50 azalma
                 enemy.TakeDamage(damage * falloff);
             }
@@ -172,14 +179,16 @@ public class ProjectileAttackBehaviour : AttackBehaviour
     {
         if (chainCount <= 0) return;
 
-        Collider[] colliders = Physics.OverlapSphere(origin, chainRange, LayerMask.GetMask("Enemy"));
+        // SpatialGrid kullan (Physics.OverlapSphere yerine - performans için)
+        var enemies = SpatialGrid.Instance?.GetEnemiesInRadius(origin, chainRange);
+        if (enemies == null) return;
+
         int hitCount = 0;
 
-        foreach (var col in colliders)
+        foreach (var enemy in enemies)
         {
             if (hitCount >= chainCount) break;
 
-            Enemy enemy = col.GetComponent<Enemy>();
             if (enemy != null && !enemy.IsDead)
             {
                 enemy.TakeDamage(damage);
@@ -188,6 +197,52 @@ public class ProjectileAttackBehaviour : AttackBehaviour
                 // TODO: Chain lightning visual effect
             }
         }
+    }
+
+    #endregion
+
+    #region Impact VFX
+
+    private void SpawnImpactVFX(Vector3 position)
+    {
+        if (_data.impactVFXPrefab == null) return;
+        if (SimpleObjectPool.Instance == null) return;
+
+        GameObject vfx = SimpleObjectPool.Instance.SpawnFromPool(
+            _data.impactVFXPrefab,
+            position,
+            Quaternion.identity
+        );
+
+        if (vfx != null)
+        {
+            vfx.transform.localScale = _data.impactVFXScale;
+            StartCoroutine(ReturnVFXToPool(vfx, _data.impactVFXDuration));
+        }
+    }
+
+    private IEnumerator ReturnVFXToPool(GameObject vfx, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+
+        if (vfx != null && SimpleObjectPool.Instance != null)
+        {
+            vfx.transform.localScale = Vector3.one;
+            SimpleObjectPool.Instance.ReturnToPool(vfx);
+        }
+    }
+
+    #endregion
+
+    #region Gizmos
+
+    private void OnDrawGizmosSelected()
+    {
+        if (_data == null) return;
+
+        // Saldırı menzilini göster
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireSphere(transform.position, _data.baseRange);
     }
 
     #endregion

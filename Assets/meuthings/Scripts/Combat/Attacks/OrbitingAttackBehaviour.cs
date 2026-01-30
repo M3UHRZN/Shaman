@@ -64,7 +64,7 @@ public class OrbitingAttackBehaviour : AttackBehaviour
 
             // Upgrade multiplier dahil hasar
             float effectiveDamage = GetEffectiveDamage();
-            dealer.Initialize(effectiveDamage);
+            dealer.Initialize(effectiveDamage, _data.hitCooldown);
 
             _activeOrbs.Add(orb);
         }
@@ -122,10 +122,55 @@ public class OrbitingAttackBehaviour : AttackBehaviour
             OrbDamageDealer dealer = orb.GetComponent<OrbDamageDealer>();
             if (dealer != null)
             {
-                dealer.Initialize(effectiveDamage);
+                dealer.Initialize(effectiveDamage, _data.hitCooldown);
             }
         }
     }
+
+    #region Gizmos
+
+    private void OnDrawGizmosSelected()
+    {
+        if (_data == null) return;
+
+        // Orbit yarıçapını göster
+        Gizmos.color = Color.magenta;
+
+        // Orbit dairesi (XZ düzleminde)
+        int segments = 36;
+        float angleStep = 360f / segments;
+        Vector3 prevPoint = transform.position + new Vector3(_data.orbitRadius, 1f, 0);
+
+        for (int i = 1; i <= segments; i++)
+        {
+            float angle = angleStep * i * Mathf.Deg2Rad;
+            Vector3 point = transform.position + new Vector3(
+                Mathf.Cos(angle) * _data.orbitRadius,
+                1f,
+                Mathf.Sin(angle) * _data.orbitRadius
+            );
+            Gizmos.DrawLine(prevPoint, point);
+            prevPoint = point;
+        }
+
+        // Orb pozisyonlarını göster
+        if (_data.orbCount > 0)
+        {
+            float orbAngleStep = 360f / _data.orbCount;
+            for (int i = 0; i < _data.orbCount; i++)
+            {
+                float angle = orbAngleStep * i * Mathf.Deg2Rad;
+                Vector3 orbPos = transform.position + new Vector3(
+                    Mathf.Cos(angle) * _data.orbitRadius,
+                    1f,
+                    Mathf.Sin(angle) * _data.orbitRadius
+                );
+                Gizmos.DrawWireSphere(orbPos, 0.3f);
+            }
+        }
+    }
+
+    #endregion
 }
     
 

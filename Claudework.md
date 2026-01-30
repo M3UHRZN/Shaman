@@ -257,12 +257,10 @@ Each player attack type has its own upgrade tree with 5 tiers.
 ### New Files to Create
 
 1. **Assets/meuthings/Scripts/Building/TowerUpgradeData.cs** (ScriptableObject)
-   `
 
 2. **Assets/meuthings/Scripts/Building/TowerUpgradeManager.cs** (Singleton)
   
-3. **Assets/meuthings/Scripts/Combat/Attacks/PlayerAttackUpgradeData.cs** (ScriptableObject)
-  
+3. **Assets/meuthings/Scripts/Combat/Attacks/PlayerAttackUpgradeData.cs** (ScriptableObject)  
 
 4. **Assets/meuthings/Scripts/Combat/PlayerAttackUpgradeManager.cs** (Singleton)
    ```csharp
