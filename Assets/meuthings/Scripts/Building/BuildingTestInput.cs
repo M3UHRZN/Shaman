@@ -21,22 +21,31 @@ public class BuildingTestInput : MonoBehaviour
             if (BuildingManager.Instance.IsBuilding)
             {
                 BuildingManager.Instance.CancelBuilding();
+
+                #if UNITY_EDITOR
                 Debug.Log("Build mode kapatıldı");
+                #endif
             }
             else if (testTowers.Length > 0)
             {
                 BuildingManager.Instance.StartBuilding(testTowers[0]);
+
+                #if UNITY_EDITOR
                 Debug.Log("Build mode açıldı");
+                #endif
             }
         }
-        
+
         // 1-9 tuşlarıyla kule seç
         for (int i = 0; i < 9 && i < testTowers.Length; i++)
         {
             if (keyboard[Key.Digit1 + i].wasPressedThisFrame)
             {
                 BuildingManager.Instance.StartBuilding(testTowers[i]);
+
+                #if UNITY_EDITOR
                 Debug.Log($"Kule seçildi: {testTowers[i].towerName}");
+                #endif
             }
         }
     }

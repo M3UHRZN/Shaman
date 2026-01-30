@@ -1,0 +1,697 @@
+fileFormatVersion: 2
+guid: d0f6a14746f359f41b629ccfde78bf46
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 0
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 0
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 300
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 4224
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8de522e98406725478bf435ef0457846
+      internalID: 777432964
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_1
+      rect:
+        serializedVersion: 2
+        x: 396
+        y: 4224
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ca3ed867932a63b4e9e9b46d774c262c
+      internalID: -281453404
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_2
+      rect:
+        serializedVersion: 2
+        x: 792
+        y: 4224
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: acc7e2b3835f8804cb53b818805d0275
+      internalID: 669745470
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_3
+      rect:
+        serializedVersion: 2
+        x: 1188
+        y: 4224
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 04ea91eaf0e24204dbff659d92893443
+      internalID: -1112217073
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_4
+      rect:
+        serializedVersion: 2
+        x: 1584
+        y: 4224
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6329f978d58f0dc4c81c440303e22c23
+      internalID: 2117065151
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_5
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 3168
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a43d07b2f1142fe4bbdd4f3eb7b6af8a
+      internalID: 1217266017
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_6
+      rect:
+        serializedVersion: 2
+        x: 396
+        y: 3168
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c69a043ffa1e56f41af1516260b7ca17
+      internalID: 994836632
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_7
+      rect:
+        serializedVersion: 2
+        x: 792
+        y: 3168
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d4cb979b7e379064a88679382254c14b
+      internalID: -2053377362
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_8
+      rect:
+        serializedVersion: 2
+        x: 1188
+        y: 3168
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6e2ec0cb9bb6c544db2b0c15a16b59b3
+      internalID: -1438587388
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_9
+      rect:
+        serializedVersion: 2
+        x: 1584
+        y: 3168
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 10f96f7c99e7b004aadd7056aa1e0ea8
+      internalID: -340010884
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_10
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 2112
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 557def73115cada429c6bb02e7f34a8d
+      internalID: 1895472212
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_11
+      rect:
+        serializedVersion: 2
+        x: 396
+        y: 2112
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b377b59219d9da44ca1d8878444f723f
+      internalID: -910689994
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_12
+      rect:
+        serializedVersion: 2
+        x: 792
+        y: 2112
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6e2607c6854d6c34d83878ee095e0a34
+      internalID: 606183751
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_13
+      rect:
+        serializedVersion: 2
+        x: 1188
+        y: 2112
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b38e4bef164ccbd48b6ff5a6ab395f5d
+      internalID: 1755209884
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_14
+      rect:
+        serializedVersion: 2
+        x: 1584
+        y: 2112
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: eca8e9b9593f9ca42b23bc8b97ab5341
+      internalID: -670684472
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_15
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1056
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0f6c4d6827784f34a90af1e815ca6d2a
+      internalID: -1207490415
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_16
+      rect:
+        serializedVersion: 2
+        x: 396
+        y: 1056
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0737082f7f1fac6429fcbdef2e3fe35b
+      internalID: -1154689129
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_17
+      rect:
+        serializedVersion: 2
+        x: 792
+        y: 1056
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7e093e332ff0b1a42b6b57207f21d28c
+      internalID: 1617018412
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_18
+      rect:
+        serializedVersion: 2
+        x: 1188
+        y: 1056
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: dfd44fecf090e174a8d7e105a98a5aa8
+      internalID: 171081822
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_19
+      rect:
+        serializedVersion: 2
+        x: 1584
+        y: 1056
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4f76aacf846b4984182efd13304a9967
+      internalID: 263405082
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_20
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 609aa93c09c3d3e40886ed7e9a7c352a
+      internalID: -2090818905
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_21
+      rect:
+        serializedVersion: 2
+        x: 396
+        y: 0
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9cebdcd10d3d0074398fe0fd9585d9cc
+      internalID: -531449901
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_22
+      rect:
+        serializedVersion: 2
+        x: 792
+        y: 0
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0172c97da2e0c1746a30f16b5d9f5e1b
+      internalID: -771527727
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: KRKTR_YURU_ON_SPRITE_SHEET_1024PX_23
+      rect:
+        serializedVersion: 2
+        x: 1188
+        y: 0
+        width: 396
+        height: 1056
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c6c224c7db3fcad4cb568d46cb440a3f
+      internalID: -535478527
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 667462e8e2e3de441a6911dbdd7ea5a5
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries:
+      - key: SpriteEditor.SliceSettings
+        value: '{"sliceOnImport":false,"gridCellCount":{"x":5.0,"y":5.0},"gridSpriteSize":{"x":396.0,"y":1056.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":0.0,"y":0.0},"pivot":{"x":0.5,"y":0.5},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":0,"pivotUnitMode":0,"slicingType":2,"keepEmptyRects":false,"isAlternate":false}'
+    nameFileIdTable:
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_0: 777432964
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_1: -281453404
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_10: 1895472212
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_11: -910689994
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_12: 606183751
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_13: 1755209884
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_14: -670684472
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_15: -1207490415
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_16: -1154689129
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_17: 1617018412
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_18: 171081822
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_19: 263405082
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_2: 669745470
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_20: -2090818905
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_21: -531449901
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_22: -771527727
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_23: -535478527
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_3: -1112217073
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_4: 2117065151
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_5: 1217266017
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_6: 994836632
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_7: -2053377362
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_8: -1438587388
+      KRKTR_YURU_ON_SPRITE_SHEET_1024PX_9: -340010884
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

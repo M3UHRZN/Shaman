@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fc0638d7a034fa43942dcc614a90890, type: 3}
+  m_Name: ReinforcedFoundation
+  m_EditorClassIdentifier: Assembly-CSharp::TowerUpgradeData
+  upgradeName: Reinforced Foundation
+  icon: {fileID: 0}
+  description: '+50 HP base
+
+    +20% max HP multiplier'
+  requiredTowerLevel: 0
+  prerequisiteUpgrade: {fileID: 0}
+  goldCost: 50
+  soulCost: 0
+  isStackable: 0
+  maxStacks: 1
+  hpBonus: 50
+  hpMultiplier: 1.2
+  manaCapacityBonus: 0
+  manaCapacityMultiplier: 1
+  manaEfficiencyMultiplier: 1
+  damageMultiplier: 1
+  cooldownMultiplier: 1
+  rangeBonus: 0
+  enablePierce: 0
+  pierceCount: 0
+  pierceDamageMultiplier: 0.8
+  enableSplash: 0
+  splashRadius: 0
+  splashDamageMultiplier: 0.5
+  enableMultiTarget: 0
+  additionalTargets: 0
+  splitDamageMultiplier: 0.75
+  enableSlowEffect: 0
+  slowPercentage: 0
+  slowDuration: 0
+  enableManaSiphon: 0
+  manaPerKill: 0
+  enableChainLightning: 0
+  chainCount: 0
+  chainRange: 3
+  chainDamageMultiplier: 0.6
+  enableCriticalStrike: 0
+  criticalChance: 0
+  criticalMultiplier: 2
+  enableHealthRegen: 0
+  healthRegenPerSecond: 0
+  enableManaRegen: 0
+  manaRegenPerSecond: 0
+  upgradeParticleEffect: {fileID: 0}
+  towerGlowColor: {r: 1, g: 1, b: 1, a: 1}
+  glowIntensity: 0

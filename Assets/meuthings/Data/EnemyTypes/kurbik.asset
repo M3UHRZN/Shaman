@@ -15,8 +15,8 @@ MonoBehaviour:
   enemyName: New Enemy
   prefab: {fileID: 2583235138057160835, guid: c92a507affda4a34aa2fc6fc8086ac45, type: 3}
   icon: {fileID: 0}
-  maxHP: 50
-  moveSpeed: 3
+  maxHP: 60
+  moveSpeed: 2
   behaviorType: 1
   attackType: 0
   separationRadius: 1.2

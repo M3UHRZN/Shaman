@@ -14,6 +14,7 @@ public class ArcProjectileController : MonoBehaviour
         public AnimationCurve trajectoryCurve;
         public float arcHeight;
         public bool scaleArcWithDistance;
+        public float homingStrength; // 0 = no homing, 1 = full homing
     }
 
     private ArcConfig _config;
@@ -22,6 +23,8 @@ public class ArcProjectileController : MonoBehaviour
 
     private Vector3 startPosition;
     private Vector3 targetPosition;
+    private Vector3 originalTargetPosition; // İlk hedef pozisyonu (arc hesabı için)
+    private Transform targetTransform; // Homing için hedef referansı
     private float timeElapsed;
     private float totalDuration;
     private bool isInitialized = false;
@@ -35,7 +38,7 @@ public class ArcProjectileController : MonoBehaviour
     /// <summary>
     /// Player System Overload (Backward Compatibility)
     /// </summary>
-    public void Fire(Vector3 start, Vector3 end, ProjectileAttackData data, System.Action onComplete)
+    public void Fire(Vector3 start, Vector3 end, ProjectileAttackData data, System.Action onComplete, Transform target = null, float homingStrength = 0.5f)
     {
         ArcConfig config = new ArcConfig
         {
@@ -43,18 +46,21 @@ public class ArcProjectileController : MonoBehaviour
             speedCurve = data.speedCurve,
             trajectoryCurve = data.trajectoryCurve,
             arcHeight = data.arcHeight,
-            scaleArcWithDistance = data.scaleArcWithDistance
+            scaleArcWithDistance = data.scaleArcWithDistance,
+            homingStrength = homingStrength
         };
-        Fire(start, end, config, onComplete);
+        Fire(start, end, config, onComplete, target);
     }
 
     /// <summary>
     /// Generic Fire Method (Tower & Player)
     /// </summary>
-    public void Fire(Vector3 start, Vector3 end, ArcConfig config, System.Action onComplete)
+    public void Fire(Vector3 start, Vector3 end, ArcConfig config, System.Action onComplete, Transform target = null)
     {
         this.startPosition = start;
         this.targetPosition = end;
+        this.originalTargetPosition = end; // Arc hesabı için orijinal hedef
+        this.targetTransform = target; // Homing referansı
         this._config = config;
         this.onCompleteCallback = onComplete;
         
@@ -73,6 +79,14 @@ public class ArcProjectileController : MonoBehaviour
     void Update()
     {
         if (!isInitialized) return;
+
+        // Homing: Hedef hala yaşıyorsa pozisyonunu güncelle
+        if (targetTransform != null && _config.homingStrength > 0f)
+        {
+            Vector3 newTargetPos = targetTransform.position + Vector3.up * 0.5f;
+            // Yumuşak geçiş (lerp) ile hedefi takip et
+            targetPosition = Vector3.Lerp(targetPosition, newTargetPos, _config.homingStrength * Time.deltaTime * 10f);
+        }
 
         timeElapsed += Time.deltaTime;
         
@@ -99,15 +113,17 @@ public class ArcProjectileController : MonoBehaviour
 
     private void UpdatePosition(float t)
     {
-        // 1. Lineer İlerleme
+        // 1. Lineer İlerleme (güncel hedef pozisyonuna)
         Vector3 basePos = Vector3.Lerp(startPosition, targetPosition, t);
 
-        // 2. Kavis Yüksekliği
+        // 2. Kavis Yüksekliği (orijinal mesafeye göre hesapla - tutarlılık için)
         float heightOffset = 0f;
-        if (_config.trajectoryCurve != null && _config.trajectoryCurve.length > 0) // Curve check updated
+        if (_config.trajectoryCurve != null && _config.trajectoryCurve.length > 0)
         {
+            // Arc scale orijinal hedefe göre hesaplanır (homing sırasında arc değişmesin)
+            float originalDistance = Vector3.Distance(startPosition, originalTargetPosition);
             float arcScale = _config.scaleArcWithDistance 
-                ? Vector3.Distance(startPosition, targetPosition) * 0.3f 
+                ? originalDistance * 0.3f 
                 : _config.arcHeight;
 
             heightOffset = _config.trajectoryCurve.Evaluate(t) * arcScale;

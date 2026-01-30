@@ -2,11 +2,34 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Basit, jenerik olmayan bir GameObject havuzu.
+/// Pool'dan çıkarken state reset için interface.
 /// </summary>
+public interface IPoolable
+{
+    /// <summary>
+    /// Obje pool'dan çıkarıldığında çağrılır.
+    /// Tüm state'i başlangıç durumuna sıfırlar.
+    /// </summary>
+    void OnSpawnFromPool();
+
+    /// <summary>
+    /// Obje pool'a geri döndürüldüğünde çağrılır.
+    /// Temizlik işlemleri için kullanılır.
+    /// </summary>
+    void OnReturnToPool();
+}
+
+/// <summary>
+/// Basit, jenerik olmayan bir GameObject havuzu.
+/// IPoolable interface'i ile opsiyonel state reset destekler.
+/// </summary>
+[DefaultExecutionOrder(-100)] // Diğer sistemlerden önce başlat
 public class SimpleObjectPool : MonoBehaviour
 {
     private Dictionary<string, Queue<GameObject>> poolDictionary = new Dictionary<string, Queue<GameObject>>();
+
+    // IPoolable component cache (performans için)
+    private Dictionary<GameObject, IPoolable[]> poolableCache = new Dictionary<GameObject, IPoolable[]>();
 
     [System.Serializable]
     public struct PoolItem
@@ -39,7 +62,7 @@ public class SimpleObjectPool : MonoBehaviour
         {
             if (item.prefab == null) continue;
 
-            string key = item.prefab.name;
+            string key = GetPoolKey(item.prefab.name);
             if (!poolDictionary.ContainsKey(key))
             {
                 poolDictionary.Add(key, new Queue<GameObject>());
@@ -68,7 +91,7 @@ public class SimpleObjectPool : MonoBehaviour
     {
         if (prefab == null) return null;
 
-        string key = prefab.name;
+        string key = GetPoolKey(prefab.name);
 
         if (!poolDictionary.ContainsKey(key))
         {
@@ -83,11 +106,59 @@ public class SimpleObjectPool : MonoBehaviour
         }
 
         objectToSpawn = poolDictionary[key].Dequeue();
+        
+        // Eğer obje destroy edilmişse, yeni bir tane oluştur
+        if (objectToSpawn == null)
+        {
+            objectToSpawn = Instantiate(prefab, transform);
+            objectToSpawn.name = prefab.name;
+        }
+        
         objectToSpawn.SetActive(true);
         objectToSpawn.transform.position = position;
         objectToSpawn.transform.rotation = rotation;
 
+        // IPoolable callback - state reset
+        NotifySpawn(objectToSpawn);
+
         return objectToSpawn;
+    }
+
+    /// <summary>
+    /// IPoolable componentleri bilgilendir (spawn).
+    /// </summary>
+    private void NotifySpawn(GameObject obj)
+    {
+        IPoolable[] poolables = GetCachedPoolables(obj);
+        for (int i = 0; i < poolables.Length; i++)
+        {
+            poolables[i].OnSpawnFromPool();
+        }
+    }
+
+    /// <summary>
+    /// IPoolable componentleri bilgilendir (return).
+    /// </summary>
+    private void NotifyReturn(GameObject obj)
+    {
+        IPoolable[] poolables = GetCachedPoolables(obj);
+        for (int i = 0; i < poolables.Length; i++)
+        {
+            poolables[i].OnReturnToPool();
+        }
+    }
+
+    /// <summary>
+    /// IPoolable componentlerini cache'le (performans için).
+    /// </summary>
+    private IPoolable[] GetCachedPoolables(GameObject obj)
+    {
+        if (!poolableCache.TryGetValue(obj, out IPoolable[] poolables))
+        {
+            poolables = obj.GetComponents<IPoolable>();
+            poolableCache[obj] = poolables;
+        }
+        return poolables;
     }
 
     /// <summary>
@@ -97,9 +168,14 @@ public class SimpleObjectPool : MonoBehaviour
     {
         if (objectToReturn == null) return;
 
+        // IPoolable callback - cleanup before deactivate
+        NotifyReturn(objectToReturn);
+
         objectToReturn.SetActive(false);
-        
-        string key = objectToReturn.name;
+
+        // "(Clone)" suffix'ini temizle - güvenli key oluştur
+        string key = GetPoolKey(objectToReturn.name);
+        objectToReturn.name = key; // İsmi de düzelt
 
         if (!poolDictionary.ContainsKey(key))
         {
@@ -107,5 +183,19 @@ public class SimpleObjectPool : MonoBehaviour
         }
 
         poolDictionary[key].Enqueue(objectToReturn);
+    }
+
+    /// <summary>
+    /// Güvenli pool key oluşturur - "(Clone)" suffix'lerini temizler.
+    /// </summary>
+    private string GetPoolKey(string name)
+    {
+        // "(Clone)" veya " (Clone)" suffix'lerini kaldır
+        const string cloneSuffix = "(Clone)";
+        while (name.EndsWith(cloneSuffix))
+        {
+            name = name.Substring(0, name.Length - cloneSuffix.Length).TrimEnd();
+        }
+        return name;
     }
 }

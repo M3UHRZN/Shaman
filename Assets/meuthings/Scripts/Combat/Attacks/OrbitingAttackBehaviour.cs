@@ -61,8 +61,11 @@ public class OrbitingAttackBehaviour : AttackBehaviour
             // Orb'a hasar verici script ekle
             OrbDamageDealer dealer = orb.GetComponent<OrbDamageDealer>();
             if (dealer == null) dealer = orb.AddComponent<OrbDamageDealer>();
-            dealer.Initialize(_data.baseDamage);
-            
+
+            // Upgrade multiplier dahil hasar
+            float effectiveDamage = GetEffectiveDamage();
+            dealer.Initialize(effectiveDamage, _data.hitCooldown);
+
             _activeOrbs.Add(orb);
         }
     }
@@ -101,6 +104,73 @@ public class OrbitingAttackBehaviour : AttackBehaviour
         // Burada özel bir şey yapmaya gerek yok, hasar çarpışma ile verilecek.
         // Ancak belki hasar resetlemek için kullanılabilir.
     }
+
+    /// <summary>
+    /// Global upgrade uygulandığında orbları yenile (hasar güncellemesi için).
+    /// </summary>
+    public override void OnGlobalUpgradeApplied(PlayerAttackUpgradeData upgrade)
+    {
+        base.OnGlobalUpgradeApplied(upgrade);
+
+        // Orbların hasarını güncelle
+        float effectiveDamage = GetEffectiveDamage();
+
+        foreach (var orb in _activeOrbs)
+        {
+            if (orb == null) continue;
+
+            OrbDamageDealer dealer = orb.GetComponent<OrbDamageDealer>();
+            if (dealer != null)
+            {
+                dealer.Initialize(effectiveDamage, _data.hitCooldown);
+            }
+        }
+    }
+
+    #region Gizmos
+
+    private void OnDrawGizmosSelected()
+    {
+        if (_data == null) return;
+
+        // Orbit yarıçapını göster
+        Gizmos.color = Color.magenta;
+
+        // Orbit dairesi (XZ düzleminde)
+        int segments = 36;
+        float angleStep = 360f / segments;
+        Vector3 prevPoint = transform.position + new Vector3(_data.orbitRadius, 1f, 0);
+
+        for (int i = 1; i <= segments; i++)
+        {
+            float angle = angleStep * i * Mathf.Deg2Rad;
+            Vector3 point = transform.position + new Vector3(
+                Mathf.Cos(angle) * _data.orbitRadius,
+                1f,
+                Mathf.Sin(angle) * _data.orbitRadius
+            );
+            Gizmos.DrawLine(prevPoint, point);
+            prevPoint = point;
+        }
+
+        // Orb pozisyonlarını göster
+        if (_data.orbCount > 0)
+        {
+            float orbAngleStep = 360f / _data.orbCount;
+            for (int i = 0; i < _data.orbCount; i++)
+            {
+                float angle = orbAngleStep * i * Mathf.Deg2Rad;
+                Vector3 orbPos = transform.position + new Vector3(
+                    Mathf.Cos(angle) * _data.orbitRadius,
+                    1f,
+                    Mathf.Sin(angle) * _data.orbitRadius
+                );
+                Gizmos.DrawWireSphere(orbPos, 0.3f);
+            }
+        }
+    }
+
+    #endregion
 }
     
 

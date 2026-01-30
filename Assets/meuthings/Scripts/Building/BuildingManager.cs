@@ -6,6 +6,7 @@ using System.Collections.Generic;
 /// Kule yerleştirme ve fusion sistemini yönetir.
 /// PlayerInput komponenti ile çalışır - ShamanInput Building map kullanır.
 /// </summary>
+[DefaultExecutionOrder(-50)] // Core sistemlerden sonra başlat
 public class BuildingManager : MonoBehaviour
 {
     public static BuildingManager Instance { get; private set; }
@@ -46,6 +47,7 @@ public class BuildingManager : MonoBehaviour
     private int _currentTowerIndex = 0;
     
     public bool IsBuilding => _isBuilding;
+    public bool IsBuildingModeActive => _isBuilding; // For TowerUpgradeManager compatibility
     public TowerData SelectedTower => _selectedTower;
     
     private void Awake()
@@ -99,7 +101,10 @@ public class BuildingManager : MonoBehaviour
                 
                 // Build map'i aktif et
                 buildMap.Enable();
+
+                #if UNITY_EDITOR
                 Debug.Log("Building action map aktif edildi");
+                #endif
             }
             else
             {
@@ -136,7 +141,10 @@ public class BuildingManager : MonoBehaviour
         {
             StartBuilding(availableTowers[_currentTowerIndex]);
         }
+
+        #if UNITY_EDITOR
         Debug.Log($"Build tuşu - IsBuilding: {_isBuilding}");
+        #endif
     }
     
     private void OnPlacePressed(InputAction.CallbackContext context)
@@ -153,7 +161,10 @@ public class BuildingManager : MonoBehaviour
         {
             CancelBuilding();
             if (_playerController != null) _playerController.CancelAutoMove(); // İptal edilirse yürümeyi de durdur
+
+            #if UNITY_EDITOR
             Debug.Log("Build iptal edildi");
+            #endif
         }
     }
     
@@ -170,7 +181,10 @@ public class BuildingManager : MonoBehaviour
             {
                 StartBuilding(availableTowers[index]);
             }
+
+            #if UNITY_EDITOR
             Debug.Log($"Kule {towerNumber} seçildi: {availableTowers[index].towerName}");
+            #endif
         }
     }
     
@@ -185,7 +199,10 @@ public class BuildingManager : MonoBehaviour
         _selectedTower = tower;
         _isBuilding = true;
         CreateGhost();
+
+        #if UNITY_EDITOR
         Debug.Log($"Build mode başladı: {tower.towerName}");
+        #endif
     }
     
     public void CancelBuilding()
@@ -344,39 +361,87 @@ public class BuildingManager : MonoBehaviour
         }
         
         Tower existingTower = GridSystem.Instance.GetTower(gridPos);
-        
+
         if (existingTower != null)
         {
             TowerData fusionResult = GetFusionResult(existingTower.Data, _selectedTower);
             if (fusionResult != null)
             {
+                // Eski tower'ın upgrade'lerini sakla
+                var upgradesToTransfer = existingTower.GetAppliedUpgrades();
+
                 GridSystem.Instance.RemoveTower(gridPos);
                 Destroy(existingTower.gameObject);
-                SpawnTower(fusionResult, gridPos);
-                Debug.Log($"Fusion: {fusionResult.towerName} (Mana harcandı: {_selectedTower.placementManaCost})");
+
+                // Yeni tower'ı spawn et ve upgrade'leri transfer et
+                Tower newTower = SpawnTowerWithUpgrades(fusionResult, gridPos, upgradesToTransfer);
+
+                #if UNITY_EDITOR
+                Debug.Log($"Fusion: {fusionResult.towerName} (Upgrade'ler transfer edildi: {upgradesToTransfer?.Count ?? 0})");
+                #endif
             }
         }
         else
         {
             SpawnTower(_selectedTower, gridPos);
+
+            #if UNITY_EDITOR
             Debug.Log($"Kule yerleştirildi: {_selectedTower.towerName} (Mana harcandı: {_selectedTower.placementManaCost})");
+            #endif
         }
     }
     
     private void SpawnTower(TowerData data, Vector2Int gridPos)
     {
         Vector3 worldPos = GridSystem.Instance.GridToWorld(gridPos);
-        
+
         GameObject newTowerObj = Instantiate(data.prefab, worldPos, Quaternion.identity);
         Tower newTower = newTowerObj.GetComponent<Tower>();
-        
+
         if (newTower == null)
         {
             newTower = newTowerObj.AddComponent<Tower>();
         }
-        
+
         newTower.Initialize(data, gridPos);
         GridSystem.Instance.PlaceTower(gridPos, newTower);
+    }
+
+    /// <summary>
+    /// Upgrade'leri transfer ederek yeni tower spawn et.
+    /// </summary>
+    private Tower SpawnTowerWithUpgrades(TowerData data, Vector2Int gridPos, List<TowerUpgradeData> upgradesToTransfer)
+    {
+        Vector3 worldPos = GridSystem.Instance.GridToWorld(gridPos);
+
+        GameObject newTowerObj = Instantiate(data.prefab, worldPos, Quaternion.identity);
+        Tower newTower = newTowerObj.GetComponent<Tower>();
+
+        if (newTower == null)
+        {
+            newTower = newTowerObj.AddComponent<Tower>();
+        }
+
+        newTower.Initialize(data, gridPos);
+        GridSystem.Instance.PlaceTower(gridPos, newTower);
+
+        // Upgrade'leri transfer et
+        if (upgradesToTransfer != null && upgradesToTransfer.Count > 0)
+        {
+            foreach (var upgrade in upgradesToTransfer)
+            {
+                if (upgrade != null)
+                {
+                    newTower.ApplyUpgrade(upgrade);
+                }
+            }
+
+            #if UNITY_EDITOR
+            Debug.Log($"<color=cyan>{upgradesToTransfer.Count} upgrade transfer edildi: {data.towerName}</color>");
+            #endif
+        }
+
+        return newTower;
     }
     
     public bool CanFuse(TowerData tower1, TowerData tower2)
@@ -418,7 +483,10 @@ public class BuildingManager : MonoBehaviour
         else
         {
             // Uzaktayız, oraya yürü
+            #if UNITY_EDITOR
             Debug.Log($"Menzil dışı ({dist:F1} > {buildRange}), oraya gidiliyor...");
+            #endif
+
             _playerController.MoveToTarget(targetWorldPos, buildRange - 0.5f, () => 
             {
                 // Hedefe varınca hala build modundaysak

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 /// <summary>
 /// Grid sistemi - kule yerleştirme için.
 /// </summary>
+[DefaultExecutionOrder(-100)] // Diğer sistemlerden önce başlat
 public class GridSystem : MonoBehaviour
 {
     public static GridSystem Instance { get; private set; }

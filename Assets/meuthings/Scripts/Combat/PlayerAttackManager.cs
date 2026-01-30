@@ -30,10 +30,16 @@ public class PlayerAttackManager : MonoBehaviour
         // Başlangıç saldırılarını ekle
         if (initialAttacks != null)
         {
-            foreach (var data in initialAttacks)
+            Debug.Log($"[PlayerAttackManager] Başlangıç saldırıları yükleniyor: {initialAttacks.Count} adet");
+
+            for (int i = 0; i < initialAttacks.Count; i++)
             {
-                AddAttack(data); // Zaten unique kontrolü AddAttack içinde
+                var data = initialAttacks[i];
+                Debug.Log($"[PlayerAttackManager] [{i + 1}/{initialAttacks.Count}] Ekleniyor: {(data != null ? data.attackName : "NULL")}");
+                AddAttack(data);
             }
+
+            Debug.Log($"[PlayerAttackManager] Yükleme tamamlandı. Aktif saldırı sayısı: {activeAttacks.Count}");
         }
     }
 
@@ -50,40 +56,50 @@ public class PlayerAttackManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Yeni bir saldırı yeteneği ekler veya varsa upgrade eder (basit mantık).
+    /// Yeni bir saldırı yeteneği ekler veya varsa upgrade eder.
+    /// Factory Pattern kullanarak attack behaviour oluşturur.
     /// </summary>
     public void AddAttack(AttackData data)
     {
-        if (data == null) return;
-
-        // Zaten bu saldırı var mı?
-        var existing = activeAttacks.FirstOrDefault(a => a.BaseData.attackName == data.attackName);
-        if (existing != null)
+        if (data == null)
         {
-            // Upgrade Logic buraya eklenebilir veya sadece log basarız
-            Debug.Log($"Attack zaten var: {data.attackName}. Upgrade sistemi henüz aktif değil.");
+            Debug.LogWarning("[PlayerAttackManager] AddAttack: data NULL!");
             return;
         }
 
-        AttackBehaviour newBehaviour = null;
-
-        if (data is ProjectileAttackData projData)
+        // Zaten bu saldırı var mı? (Aynı ScriptableObject instance kontrolü)
+        var existing = activeAttacks.FirstOrDefault(a => a.BaseData == data);
+        if (existing != null)
         {
-            var comp = gameObject.AddComponent<ProjectileAttackBehaviour>();
-            comp.SetData(projData);
-            newBehaviour = comp;
-        }
-        else if (data is OrbitingAttackData orbitData)
-        {
-            var comp = gameObject.AddComponent<OrbitingAttackBehaviour>();
-            comp.SetData(orbitData);
-            newBehaviour = comp;
+            Debug.LogWarning($"[PlayerAttackManager] DUPLICATE: '{data.name}' zaten ekli, atlanıyor.");
+            return;
         }
 
-        if (newBehaviour != null)
+        // Factory Pattern ile behaviour oluştur
+        IAttackFactory factory = AttackFactoryRegistry.GetFactory(data);
+        if (factory == null)
         {
-            activeAttacks.Add(newBehaviour);
-            Debug.Log($"Saldırı Eklendi: {data.attackName}");
+            Debug.LogError($"[PlayerAttackManager] FACTORY YOK: {data.GetType().Name} için factory bulunamadı!");
+            return;
+        }
+
+        try
+        {
+            AttackBehaviour newBehaviour = factory.CreateBehaviour(gameObject, data);
+
+            if (newBehaviour != null)
+            {
+                activeAttacks.Add(newBehaviour);
+                Debug.Log($"[PlayerAttackManager] OK: '{data.attackName}' eklendi. (Toplam: {activeAttacks.Count})");
+            }
+            else
+            {
+                Debug.LogError($"[PlayerAttackManager] HATA: Factory behaviour döndürmedi: {data.attackName}");
+            }
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogError($"[PlayerAttackManager] EXCEPTION: {data.attackName} - {ex.Message}");
         }
     }
 
@@ -93,6 +109,117 @@ public class PlayerAttackManager : MonoBehaviour
     public void UpgradeAttack(string attackName)
     {
         // Şimdilik placeholder. İleride AttackBehaviour içine level/multiplier ekleyip burada artıracağız.
+        #if UNITY_EDITOR
         Debug.Log($"Upgrade istendi: {attackName}");
+        #endif
     }
+
+    #region Global Upgrade System
+
+    // Global upgrade state
+    private float _globalDamageMultiplier = 1f;
+    private float _globalCooldownMultiplier = 1f;
+    private float _globalRangeBonus = 0f;
+    private int _globalProjectileBonus = 0;
+
+    // Special effects
+    private bool _hasPierce = false;
+    private int _pierceCount = 0;
+    private float _pierceDamagePercent = 0.75f;
+    private bool _hasSplash = false;
+    private float _splashRadius = 0f;
+    private float _splashDamagePercent = 0.5f;
+    private bool _hasChain = false;
+    private int _chainCount = 0;
+    private float _chainRange = 3f;
+    private float _chainDamagePercent = 0.5f;
+
+    // Public getters
+    public float GlobalDamageMultiplier => _globalDamageMultiplier;
+    public float GlobalCooldownMultiplier => _globalCooldownMultiplier;
+    public float GlobalRangeBonus => _globalRangeBonus;
+    public int GlobalProjectileBonus => _globalProjectileBonus;
+    public bool HasPierce => _hasPierce;
+    public int PierceCount => _pierceCount;
+    public float PierceDamagePercent => _pierceDamagePercent;
+    public bool HasSplash => _hasSplash;
+    public float SplashRadius => _splashRadius;
+    public float SplashDamagePercent => _splashDamagePercent;
+    public bool HasChain => _hasChain;
+    public int ChainCount => _chainCount;
+    public float ChainRange => _chainRange;
+    public float ChainDamagePercent => _chainDamagePercent;
+
+    /// <summary>
+    /// Global upgrade uygula (PlayerAttackUpgradeManager tarafından çağrılır).
+    /// </summary>
+    public void ApplyGlobalUpgrade(PlayerAttackUpgradeData upgrade)
+    {
+        if (upgrade == null) return;
+
+        // Stat bonuslarını uygula
+        _globalDamageMultiplier *= upgrade.damageMultiplier;
+        _globalCooldownMultiplier *= upgrade.cooldownMultiplier;
+        _globalRangeBonus += upgrade.rangeBonus;
+        _globalProjectileBonus += upgrade.projectileCountBonus;
+
+        // Special effects
+        if (upgrade.unlockPierce)
+        {
+            _hasPierce = true;
+            _pierceCount = Mathf.Max(_pierceCount, upgrade.pierceCount);
+            _pierceDamagePercent = upgrade.pierceDamagePercent;
+        }
+
+        if (upgrade.unlockSplash)
+        {
+            _hasSplash = true;
+            _splashRadius = Mathf.Max(_splashRadius, upgrade.splashRadius);
+            _splashDamagePercent = upgrade.splashDamagePercent;
+        }
+
+        if (upgrade.unlockChain)
+        {
+            _hasChain = true;
+            _chainCount = Mathf.Max(_chainCount, upgrade.chainCount);
+            _chainRange = Mathf.Max(_chainRange, upgrade.chainRange);
+            _chainDamagePercent = upgrade.chainDamagePercent;
+        }
+
+        // Tüm aktif saldırılara bildir
+        foreach (var attack in activeAttacks)
+        {
+            if (attack != null)
+            {
+                attack.OnGlobalUpgradeApplied(upgrade);
+            }
+        }
+
+        #if UNITY_EDITOR
+        Debug.Log($"Global upgrade uygulandı: {upgrade.upgradeName}");
+        #endif
+    }
+
+    /// <summary>
+    /// Upgrade state'i sıfırla (yeni oyun başlangıcı için).
+    /// </summary>
+    public void ResetUpgradeState()
+    {
+        _globalDamageMultiplier = 1f;
+        _globalCooldownMultiplier = 1f;
+        _globalRangeBonus = 0f;
+        _globalProjectileBonus = 0;
+        _hasPierce = false;
+        _pierceCount = 0;
+        _pierceDamagePercent = 0.75f;
+        _hasSplash = false;
+        _splashRadius = 0f;
+        _splashDamagePercent = 0.5f;
+        _hasChain = false;
+        _chainCount = 0;
+        _chainRange = 3f;
+        _chainDamagePercent = 0.5f;
+    }
+
+    #endregion
 }

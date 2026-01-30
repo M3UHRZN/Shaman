@@ -8,6 +8,11 @@ using System.Collections.Generic;
 /// </summary>
 public class Enemy : MonoBehaviour
 {
+    /// <summary>
+    /// Düşman öldüğünde tetiklenir.
+    /// UYARI: Static event - memory leak önlemek için OnDisable'da unsubscribe yapın!
+    /// Örnek: Enemy.OnEnemyDeath -= HandleEnemyDeath;
+    /// </summary>
     public static event Action<Enemy> OnEnemyDeath;
     
     [Header("Düşman Verisi")]
@@ -46,6 +51,11 @@ public class Enemy : MonoBehaviour
     public float HPPercent => _data != null ? _currentHP / _data.maxHP : 0f;
     public bool IsDead => _isDead;
     public Transform Target => _target;
+    
+    /// <summary>
+    /// Düşmanın anlık hız vektörü (Predictive Targeting için).
+    /// </summary>
+    public Vector3 Velocity => _moveDirection * _currentSpeed;
     
     private void Awake()
     {
@@ -141,6 +151,12 @@ public class Enemy : MonoBehaviour
     {
         if (_isDead) return;
         if (_data == null) return;
+
+        // Slow efekti güncelle (süre kontrolü)
+        UpdateSpeedWithModifiers();
+        
+        // Stun kontrolü - stunned iken hiçbir şey yapma
+        if (IsStunned) return;
         
         // 1. Logic Update (Throttled - 10 FPS)
         // Karar verme mekanizması (hedef seçimi, saldırı kararı vb.)
@@ -177,7 +193,9 @@ public class Enemy : MonoBehaviour
         // 2. Movement Update (Every Frame - 60+ FPS)
         // Hareketin akıcı olması için her frame çalışmalı (Interpolation)
         HandleMovement();
-        // ApplyGravity(); // Kaldırıldı
+
+        // 3. Knockback Update (Her frame)
+        ApplyKnockbackMovement();
     }
     
     /// <summary>
@@ -551,15 +569,114 @@ public class Enemy : MonoBehaviour
     public void TakeDamage(float damage)
     {
         if (_isDead) return;
-        
+
         _currentHP -= damage;
-        
+
         if (_currentHP <= 0)
         {
             _currentHP = 0;
             Die();
         }
     }
+
+    #region Knockback System
+
+    private Vector3 _knockbackVelocity;
+    private float _knockbackDecay = 8f; // Knockback'in ne kadar hızlı azalacağı
+
+    /// <summary>
+    /// Düşmana geri itme kuvveti uygula.
+    /// </summary>
+    public void ApplyKnockback(Vector3 direction, float force)
+    {
+        if (_isDead) return;
+
+        // Knockback velocity ekle (mevcut knockback'e eklenir)
+        _knockbackVelocity += direction.normalized * force;
+    }
+
+    /// <summary>
+    /// Update'te çağrılır, knockback'i uygular ve zamanla azaltır.
+    /// </summary>
+    private void ApplyKnockbackMovement()
+    {
+        if (_knockbackVelocity.sqrMagnitude < 0.01f)
+        {
+            _knockbackVelocity = Vector3.zero;
+            return;
+        }
+
+        // Knockback'i pozisyona uygula
+        transform.position += _knockbackVelocity * Time.deltaTime;
+
+        // Knockback'i zamanla azalt
+        _knockbackVelocity = Vector3.Lerp(_knockbackVelocity, Vector3.zero, _knockbackDecay * Time.deltaTime);
+    }
+
+    #endregion
+
+    #region Slow & Stun System
+
+    private float _slowEndTime;
+    private float _slowMultiplier = 1f;
+    private float _stunEndTime;
+
+    /// <summary>
+    /// Düşmanı belirli süre yavaşlat.
+    /// </summary>
+    /// <param name="slowPercent">Yavaşlama yüzdesi (0.3 = %30 yavaşlama)</param>
+    /// <param name="duration">Süre (saniye)</param>
+    public void ApplySlow(float slowPercent, float duration)
+    {
+        if (_isDead) return;
+
+        // Daha güçlü slow veya süre uzatma
+        float newSlowMultiplier = 1f - slowPercent;
+        
+        if (newSlowMultiplier < _slowMultiplier || Time.time + duration > _slowEndTime)
+        {
+            _slowMultiplier = Mathf.Min(_slowMultiplier, newSlowMultiplier);
+            _slowEndTime = Mathf.Max(_slowEndTime, Time.time + duration);
+            
+            // Hızı güncelle
+            UpdateSpeedWithModifiers();
+        }
+    }
+
+    /// <summary>
+    /// Düşmanı belirli süre sersemlet (tamamen durdur).
+    /// </summary>
+    /// <param name="duration">Süre (saniye)</param>
+    public void ApplyStun(float duration)
+    {
+        if (_isDead) return;
+
+        // Stun süresini uzat veya yenile
+        _stunEndTime = Mathf.Max(_stunEndTime, Time.time + duration);
+    }
+
+    /// <summary>
+    /// Düşman şu an sersemletilmiş mi?
+    /// </summary>
+    public bool IsStunned => Time.time < _stunEndTime;
+
+    /// <summary>
+    /// Modifier'ları dikkate alarak hızı güncelle.
+    /// </summary>
+    private void UpdateSpeedWithModifiers()
+    {
+        if (_data == null) return;
+
+        // Slow süresi bittiyse sıfırla
+        if (Time.time >= _slowEndTime)
+        {
+            _slowMultiplier = 1f;
+        }
+
+        _currentSpeed = _data.moveSpeed * _slowMultiplier;
+    }
+
+    #endregion
     
     /// <summary>
     /// Düşman öldü.
@@ -620,7 +737,7 @@ public class Enemy : MonoBehaviour
     private void OnDrawGizmos()
     {
         if (_data == null) return;
-        
+        /*
         // Düşman görselleştirme (küçük kırmızı küre)
         Gizmos.color = new Color(1f, 0f, 0f, 0.3f);
         Gizmos.DrawWireSphere(transform.position, 0.5f);
@@ -628,27 +745,20 @@ public class Enemy : MonoBehaviour
         // Kule tespit menzili (sarı daire)
         Gizmos.color = new Color(1f, 1f, 0f, 0.2f);
         Gizmos.DrawWireSphere(transform.position, _data.towerDetectionRange);
+        */
     }
     
     private void OnDrawGizmosSelected()
     {
         if (_data == null) return;
         
-        // Düşman görselleştirme (daha belirgin)
-        Gizmos.color = Color.red;
-        Gizmos.DrawWireSphere(transform.position, 0.5f);
-        
-        // Kule tespit menzili (sarı)
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, _data.towerDetectionRange);
-        
-        // Saldırı menzili (ranged için - magenta)
+        /*// Saldırı menzili (ranged için - magenta)
         if (_data.attackType == EnemyAttackType.Ranged || _data.attackType == EnemyAttackType.Both)
         {
             Gizmos.color = Color.magenta;
             Gizmos.DrawWireSphere(transform.position, _data.attackRange);
         }
-        
+        */
         // Hedef çizgisi
         if (_target != null)
         {

@@ -12,4 +12,8 @@ public class OrbitingAttackData : AttackData
     public int orbCount = 1;
     [Tooltip("Merkezden uzaklık")]
     public float orbitRadius = 2.0f;
+
+    [Header("Damage Settings")]
+    [Tooltip("Aynı düşmana tekrar vurmadan önce bekleme süresi (saniye)")]
+    public float hitCooldown = 0.5f;
 }
