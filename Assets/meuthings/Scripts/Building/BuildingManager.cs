@@ -45,6 +45,9 @@ public class BuildingManager : MonoBehaviour
     private Vector2Int _targetGridPos;
     private Camera _mainCamera;
     private int _currentTowerIndex = 0;
+
+    // Hızlı tıklama koruması - yerleştirme kilidi
+    private bool _placementLocked; // true ise yerleştirme yapılamaz (mouse bırakılana kadar)
     
     public bool IsBuilding => _isBuilding;
     public bool IsBuildingModeActive => _isBuilding; // For TowerUpgradeManager compatibility
@@ -128,6 +131,17 @@ public class BuildingManager : MonoBehaviour
     private void Update()
     {
         if (!_isBuilding) return;
+
+        // Yerleştirme kilidi: Mouse bırakıldığında kilidi aç
+        if (_placementLocked)
+        {
+            var mouse = Mouse.current;
+            if (mouse != null && mouse.leftButton.wasReleasedThisFrame)
+            {
+                _placementLocked = false;
+            }
+        }
+
         UpdateGhostPosition();
     }
     
@@ -149,10 +163,13 @@ public class BuildingManager : MonoBehaviour
     
     private void OnPlacePressed(InputAction.CallbackContext context)
     {
-        if (_isBuilding && _canPlace)
-        {
-            HandlePlacementInput();
-        }
+        if (!_isBuilding || !_canPlace) return;
+
+        // Yerleştirme kilidi aktifse (mouse henüz bırakılmadı) reddet
+        if (_placementLocked) return;
+
+        _canPlace = false;
+        HandlePlacementInput();
     }
     
     private void OnCancelPressed(InputAction.CallbackContext context)
@@ -209,7 +226,7 @@ public class BuildingManager : MonoBehaviour
     {
         _isBuilding = false;
         _selectedTower = null;
-        
+
         if (_ghostObject != null)
         {
             Destroy(_ghostObject);
@@ -282,25 +299,30 @@ public class BuildingManager : MonoBehaviour
             Debug.LogWarning("GridSystem.Instance null!");
             return;
         }
-        
+
         var mouse = Mouse.current;
         if (mouse == null) return;
-        
+
         Ray ray = _mainCamera.ScreenPointToRay(mouse.position.ReadValue());
-        
+
         _canPlace = false;
         bool hasEnoughMana = HasEnoughManaForPlacement();
-        
+
         if (Physics.Raycast(ray, out RaycastHit hit, maxRayDistance, groundLayer))
         {
             _targetGridPos = GridSystem.Instance.WorldToGrid(hit.point);
-            
+
             if (GridSystem.Instance.IsValidPosition(_targetGridPos))
             {
                 Vector3 worldPos = GridSystem.Instance.GridToWorld(_targetGridPos);
                 _ghostObject.transform.position = worldPos;
-                
-                if (GridSystem.Instance.IsCellEmpty(_targetGridPos))
+
+                // Yerleştirme kilidi aktifken yeni yerleştirme izni verme
+                if (_placementLocked)
+                {
+                    _canPlace = false;
+                }
+                else if (GridSystem.Instance.IsCellEmpty(_targetGridPos))
                 {
                     _canPlace = hasEnoughMana;
                 }
@@ -309,13 +331,12 @@ public class BuildingManager : MonoBehaviour
                     Tower existingTower = GridSystem.Instance.GetTower(_targetGridPos);
                     if (existingTower != null && CanFuse(existingTower.Data, _selectedTower))
                     {
-                        // Fusion için de mana kontrolü yap
                         _canPlace = hasEnoughMana;
                     }
                 }
             }
         }
-        
+
         // Ghost rengini belirle
         Color ghostColor;
         if (!hasEnoughMana)
@@ -330,7 +351,7 @@ public class BuildingManager : MonoBehaviour
         {
             ghostColor = _selectedTower.invalidPlacementColor;
         }
-        
+
         ApplyGhostMaterial(_ghostObject, ghostColor);
     }
     
@@ -349,44 +370,112 @@ public class BuildingManager : MonoBehaviour
     {
         if (_selectedTower == null || GridSystem.Instance == null) return;
         if (!GridSystem.Instance.IsValidPosition(gridPos)) return;
-        
-        // Mana kontrolü
-        if (_playerStats != null)
-        {
-            if (!_playerStats.TrySpendMana(_selectedTower.placementManaCost))
-            {
-                Debug.LogWarning($"Yetersiz mana! Gerekli: {_selectedTower.placementManaCost}, Mevcut: {_playerStats.CurrentMana}");
-                return;
-            }
-        }
-        
+
+        // Yerleştirme kilidi - aynı çağrı frame'inde ikinci yerleştirmeyi engelle
+        if (_placementLocked) return;
+
+        // Hücre durumunu TAM ŞUANDA kontrol et
         Tower existingTower = GridSystem.Instance.GetTower(gridPos);
 
         if (existingTower != null)
         {
+            // Fusion kontrolü
             TowerData fusionResult = GetFusionResult(existingTower.Data, _selectedTower);
-            if (fusionResult != null)
+            if (fusionResult == null) return;
+
+            // Mana kontrolü
+            if (_playerStats != null)
             {
-                // Eski tower'ın upgrade'lerini sakla
-                var upgradesToTransfer = existingTower.GetAppliedUpgrades();
-
-                GridSystem.Instance.RemoveTower(gridPos);
-                Destroy(existingTower.gameObject);
-
-                // Yeni tower'ı spawn et ve upgrade'leri transfer et
-                Tower newTower = SpawnTowerWithUpgrades(fusionResult, gridPos, upgradesToTransfer);
-
-                #if UNITY_EDITOR
-                Debug.Log($"Fusion: {fusionResult.towerName} (Upgrade'ler transfer edildi: {upgradesToTransfer?.Count ?? 0})");
-                #endif
+                if (!_playerStats.TrySpendMana(_selectedTower.placementManaCost))
+                {
+                    Debug.LogWarning($"Yetersiz mana! Gerekli: {_selectedTower.placementManaCost}, Mevcut: {_playerStats.CurrentMana}");
+                    return;
+                }
             }
+
+            // KİLİTLE - bundan sonra başka yerleştirme yapılamaz
+            _placementLocked = true;
+            _canPlace = false;
+
+            // Eski tower'ın upgrade'lerini sakla
+            var upgradesToTransfer = existingTower.GetAppliedUpgrades();
+
+            // Yeni tower'ı oluştur
+            Vector3 worldPos = GridSystem.Instance.GridToWorld(gridPos);
+            GameObject newTowerObj = Instantiate(fusionResult.prefab, worldPos, Quaternion.identity);
+            Tower newTower = newTowerObj.GetComponent<Tower>();
+            if (newTower == null) newTower = newTowerObj.AddComponent<Tower>();
+            newTower.Initialize(fusionResult, gridPos);
+
+            // ATOMİK SWAP: Eski tower hâlâ orada mı kontrol et VE değiştir
+            if (!GridSystem.Instance.TrySwapTower(gridPos, existingTower, newTower))
+            {
+                // Başka biri araya girmiş - geri al
+                Destroy(newTowerObj);
+                if (_playerStats != null)
+                {
+                    _playerStats.ModifyMana(_selectedTower.placementManaCost);
+                }
+                _placementLocked = false;
+                Debug.LogWarning("Fusion başarısız: Hücre durumu değişmiş!");
+                return;
+            }
+
+            // Eski tower'ı yok et
+            Destroy(existingTower.gameObject);
+
+            // Upgrade'leri transfer et
+            if (upgradesToTransfer != null)
+            {
+                foreach (var upgrade in upgradesToTransfer)
+                {
+                    if (upgrade != null) newTower.ApplyUpgrade(upgrade);
+                }
+            }
+
+            #if UNITY_EDITOR
+            Debug.Log($"Fusion: {fusionResult.towerName} (Upgrade: {upgradesToTransfer?.Count ?? 0})");
+            #endif
         }
         else
         {
-            SpawnTower(_selectedTower, gridPos);
+            // Mana kontrolü
+            if (_playerStats != null)
+            {
+                if (!_playerStats.TrySpendMana(_selectedTower.placementManaCost))
+                {
+                    Debug.LogWarning($"Yetersiz mana! Gerekli: {_selectedTower.placementManaCost}, Mevcut: {_playerStats.CurrentMana}");
+                    return;
+                }
+            }
+
+            // KİLİTLE
+            _placementLocked = true;
+            _canPlace = false;
+
+            // Tower'ı oluştur
+            Vector3 worldPos = GridSystem.Instance.GridToWorld(gridPos);
+            GameObject newTowerObj = Instantiate(_selectedTower.prefab, worldPos, Quaternion.identity);
+            Tower newTower = newTowerObj.GetComponent<Tower>();
+            if (newTower == null) newTower = newTowerObj.AddComponent<Tower>();
+            newTower.Initialize(_selectedTower, gridPos);
+
+            // ATOMİK YERLEŞTIRME: Hücre hâlâ boş mu kontrol et VE yerleştir
+            if (!GridSystem.Instance.TryPlaceTower(gridPos, newTower))
+            {
+                // Hücre artık dolu - geri al
+                Destroy(newTowerObj);
+                if (_playerStats != null)
+                {
+                    _playerStats.ModifyMana(_selectedTower.placementManaCost);
+                }
+                _placementLocked = false;
+                Debug.LogWarning("Yerleştirme başarısız: Hücre zaten dolu!");
+                return;
+            }
 
             #if UNITY_EDITOR
-            Debug.Log($"Kule yerleştirildi: {_selectedTower.towerName} (Mana harcandı: {_selectedTower.placementManaCost})");
+            Debug.Log($"Kule yerleştirildi: {_selectedTower.towerName}");
             #endif
         }
     }
@@ -462,6 +551,9 @@ public class BuildingManager : MonoBehaviour
     }
     private void HandlePlacementInput()
     {
+        // Yerleştirme kilidi aktifse reddet
+        if (_placementLocked) return;
+
         // Tıklama anındaki pozisyonu kopyala (Capture)
         Vector2Int targetGridPos = _targetGridPos;
 
@@ -487,12 +579,12 @@ public class BuildingManager : MonoBehaviour
             Debug.Log($"Menzil dışı ({dist:F1} > {buildRange}), oraya gidiliyor...");
             #endif
 
-            _playerController.MoveToTarget(targetWorldPos, buildRange - 0.5f, () => 
+            _playerController.MoveToTarget(targetWorldPos, buildRange - 0.5f, () =>
             {
                 // Hedefe varınca hala build modundaysak
                 if (_isBuilding)
                 {
-                    // Başta kilitlediğimiz pozisyona koy
+                    // PlaceTower içinde IsCellEmpty + cooldown kontrolü var
                     PlaceTower(targetGridPos);
                 }
             });

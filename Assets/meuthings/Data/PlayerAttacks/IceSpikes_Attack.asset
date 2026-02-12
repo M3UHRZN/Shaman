@@ -16,14 +16,14 @@ MonoBehaviour:
   icon: {fileID: 0}
   visualPrefab: {fileID: 4924508274929071776, guid: 0edef91621bb6b34384ccc9dbb98729c, type: 3}
   baseDamage: 100
-  baseCooldown: 3
+  baseCooldown: 0.5
   baseRange: 20
   patchRadius: 3
   patchDuration: 2
   damageTickRate: 0.2
   damagePerTick: 50
   maxActivePatchCount: 5
-  spawnPattern: 2
+  spawnPattern: 0
   spawnRadius: 10
   circleRadius: 6
   lineStartOffset: 2

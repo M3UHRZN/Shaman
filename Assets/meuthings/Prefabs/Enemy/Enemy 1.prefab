@@ -101,7 +101,6 @@ GameObject:
   m_Component:
   - component: {fileID: 8487315339153014569}
   - component: {fileID: 7439142378566140090}
-  - component: {fileID: 3976900934433176032}
   m_Layer: 10
   m_Name: Enemy 1
   m_TagString: Enemy
@@ -151,26 +150,3 @@ MonoBehaviour:
   _targetPlayer: {fileID: 0}
   _isAttackingTower: 0
   _lastAttackTime: 0
---- !u!136 &3976900934433176032
-CapsuleCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2583235138057160835}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 1.01
-  m_Height: 2.2881987
-  m_Direction: 1
-  m_Center: {x: 0, y: 0.547573, z: -0.49}

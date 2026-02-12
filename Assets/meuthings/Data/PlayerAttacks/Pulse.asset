@@ -10,15 +10,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 0c0b6bf4221afe64d8cf20836067e180, type: 3}
-  m_Name: New Nova Attack Data
+  m_Name: Pulse
   m_EditorClassIdentifier: Assembly-CSharp::NovaAttackData
   attackName: Pulse
   icon: {fileID: 0}
   visualPrefab: {fileID: 0}
   baseDamage: 2
-  baseCooldown: 1
+  baseCooldown: 3
   baseRange: 50
-  pulseRadius: 5
+  pulseRadius: 10
   pulseDuration: 1
   useDamageFalloff: 0
   minDamageFalloff: 1
@@ -30,8 +30,8 @@ MonoBehaviour:
   vfxBaseScale: {x: 1, y: 1, z: 1}
   applyKnockback: 1
   knockbackForce: 20
-  knockbackUpward: 0
+  knockbackUpward: 20
   useKnockbackFalloff: 1
-  minKnockbackFalloff: 0.3
+  minKnockbackFalloff: 0.5
   pulseSound: {fileID: 0}
   soundVolume: 0.5

@@ -16,7 +16,7 @@ MonoBehaviour:
   icon: {fileID: 0}
   visualPrefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
   baseDamage: 10
-  baseCooldown: 1.5
+  baseCooldown: 1
   baseRange: 10
   projectileCount: 1
   delayBetweenShots: 0.3
@@ -65,5 +65,5 @@ MonoBehaviour:
   enableHoming: 1
   homingStrength: 1
   impactVFXPrefab: {fileID: 6823302871133167919, guid: 3138a83bedbd6ad4481ba0b061da2eb6, type: 3}
-  impactVFXScale: {x: 1, y: 1, z: 1}
+  impactVFXScale: {x: 0.3, y: 0.3, z: 0.3}
   impactVFXDuration: 0.5

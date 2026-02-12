@@ -1,0 +1,2212 @@
+# Shaman - Kapsamlı Geliştirici Rehberi
+
+> Bu doküman, projeye yeni katılan bir yazılımcının tüm kod tabanını anlaması ve yeni kod yazabilmesi için hazırlanmıştır.
+
+---
+
+## İçindekiler
+
+1. [Proje Genel Bakış](#1-proje-genel-bakış)
+2. [Dizin Yapısı](#2-dizin-yapısı)
+3. [Mimari Kalıplar](#3-mimari-kalıplar)
+4. [Player Sistemi](#4-player-sistemi)
+5. [Combat Sistemi (Oyuncu Saldırıları)](#5-combat-sistemi-oyuncu-saldırıları)
+6. [Attack Tipleri Detaylı](#6-attack-tipleri-detaylı)
+7. [Building / Tower Sistemi](#7-building--tower-sistemi)
+8. [Tower Saldırı Sistemi](#8-tower-saldırı-sistemi)
+9. [Tower Upgrade Sistemi](#9-tower-upgrade-sistemi)
+10. [Tower Damage Coordinator](#10-tower-damage-coordinator)
+11. [Enemy Sistemi](#11-enemy-sistemi)
+12. [Spatial Grid (Uzamsal Bölümleme)](#12-spatial-grid-uzamsal-bölümleme)
+13. [Object Pooling Sistemi](#13-object-pooling-sistemi)
+14. [Input ve Karakter Kontrol](#14-input-ve-karakter-kontrol)
+15. [Save/Load Sistemi](#15-saveload-sistemi)
+16. [Yardımcı Scriptler](#16-yardımcı-scriptler)
+17. [Yeni İçerik Ekleme Rehberi](#17-yeni-i̇çerik-ekleme-rehberi)
+18. [Performans Kuralları](#18-performans-kuralları)
+19. [Sık Yapılan Hatalar](#19-sık-yapılan-hatalar)
+
+---
+
+## 1. Proje Genel Bakış
+
+**Shaman** izometrik bir aksiyon oyunudur ve tower defense mekanikleri içerir. Oyuncu bir Shaman karakterini kontrol eder; mana kullanarak kule yerleştirir, düşmanlarla savaşır ve dalga saldırılarından hayatta kalmaya çalışır.
+
+**Motor**: Unity (Universal Render Pipeline - URP)
+**Dil**: C#
+**Input Sistemi**: Unity New Input System (`ShamanInput.inputactions`)
+**Animasyon Kütüphanesi**: DOTween (`Assets/Plugins/Demigiant/DOTween/`)
+
+### Temel Mekanikler
+- **Mana Ekonomisi**: Oyuncunun manası var. Kuleler mana ile çalışır. Mana bitince kuleler pasif moda geçer.
+- **Kule Yerleştirme**: Grid tabanlı yerleştirme sistemi. Oyuncu build mode'a girip kule koyar.
+- **Kule Fusion**: İki kule birleştirilip yeni bir kule oluşturulabilir. Upgrade'ler korunur.
+- **Dalga Saldırıları**: EnemySpawner dalga bazlı veya sürekli düşman spawn eder.
+- **Çoklu Saldırı Tipleri**: Oyuncu ve kuleler farklı saldırı davranışlarına sahiptir (mermi, orbit, nova, chain, vb.).
+
+---
+
+## 2. Dizin Yapısı
+
+```
+Assets/meuthings/Scripts/
+├── Player/
+│   ├── PlayerStats.cs              # Oyuncu runtime durumu (Singleton)
+│   └── PlayerData.cs               # Oyuncu temel değerleri (ScriptableObject)
+│
+├── Combat/
+│   ├── CombatManager.cs            # Global savaş ayarları (Singleton)
+│   ├── PlayerAttackManager.cs      # Oyuncu saldırı yöneticisi (Singleton)
+│   ├── PlayerAttackUpgradeManager.cs # Saldırı tier upgrade yönetimi
+│   ├── PlayerAttackUpgradeTester.cs  # Test aracı (editor)
+│   └── Attacks/
+│       ├── AttackData.cs           # Saldırı verisi (abstract ScriptableObject)
+│       ├── AttackBehaviour.cs      # Saldırı davranışı (abstract MonoBehaviour)
+│       ├── AttackFactory.cs        # IAttackFactory interface + tüm factory'ler
+│       ├── AttackFactoryRegistry.cs # Factory registry (static)
+│       ├── ProjectileAttackData.cs  # Mermi saldırı verisi
+│       ├── ProjectileAttackBehaviour.cs # Mermi saldırı davranışı
+│       ├── ArcProjectileController.cs   # Eğri mermi hareket kontrolü
+│       ├── OrbDamageDealer.cs       # Orbit hasar verici
+│       ├── DummyProjectile.cs       # Basit mermi (MoveTowards)
+│       ├── PlayerAttackUpgradeData.cs # Saldırı upgrade verisi (SO)
+│       ├── OrbitingAttackBehaviour.cs + Data # Yörünge saldırısı
+│       ├── AreaDenialAttackBehaviour.cs + Data # Alan kontrol saldırısı
+│       ├── Explosive/               # Patlayıcı mermi
+│       ├── Nova/                    # Nova dalgası saldırısı
+│       ├── Chain/                   # Zincir saldırı
+│       ├── PassiveAoE/              # Pasif AoE aura
+│       ├── Spread/                  # Shotgun/Fan saldırı
+│       └── BounceProjectile/        # Seken mermi
+│
+├── Building/
+│   ├── BuildingManager.cs          # Kule yerleştirme yönetimi (Singleton)
+│   ├── Tower.cs                    # Kule runtime davranışı
+│   ├── GridSystem.cs               # Grid sistemi (Singleton)
+│   ├── GridCell.cs                 # Grid hücresi verisi
+│   ├── TowerData.cs                # Kule verisi (ScriptableObject)
+│   ├── TowerFusionData.cs          # Kule birleştirme kuralları (SO)
+│   ├── TowerUpgradeData.cs         # Kule upgrade verisi (SO)
+│   ├── TowerUpgradeManager.cs      # Upgrade UI yönetimi (Singleton)
+│   ├── TowerUpgradeButton.cs       # Upgrade buton UI bileşeni
+│   ├── TowerSaveData.cs            # Kule kayıt verisi (Serializable)
+│   ├── TowerDamageCoordinator.cs   # Hasar koordinatörü (Singleton)
+│   ├── ShamanManaTransfer.cs       # Shaman→Kule mana transfer
+│   ├── ProjectileVisual.cs         # Basit lerp mermi görseli
+│   ├── BuildingTestInput.cs        # Test input scripti
+│   └── Attacks/
+│       ├── TowerAttackBehaviour.cs  # Kule saldırı base class
+│       ├── TowerAttackData.cs       # Kule saldırı verisi (abstract SO)
+│       ├── TowerProjectileData.cs   # Kule mermi verisi (SO)
+│       └── TowerProjectileAttack.cs # Kule mermi saldırı davranışı
+│
+├── Enemy/
+│   ├── Enemy.cs                    # Düşman runtime davranışı
+│   ├── EnemySpawner.cs             # Dalga/sürekli spawn sistemi (Singleton)
+│   └── EnemyData.cs                # Düşman verisi (ScriptableObject)
+│
+├── Utils/
+│   ├── SpatialGrid.cs              # Uzamsal bölümleme grid (Singleton)
+│   ├── SimpleObjectPool.cs         # Obje havuzu (Singleton)
+│   ├── SaveManager.cs              # Kayıt/yükleme yöneticisi (Singleton)
+│   ├── AdvancedBillboard.cs        # Gelişmiş billboard
+│   ├── AutoSceneSetup.cs           # Editor otomatik sahne kurulumu
+│   └── PerformanceStats.cs         # FPS/hardware bilgi gösterici
+│
+├── IsometricCharacterController.cs # Karakter hareket kontrolü
+├── IsometricCameraFollow.cs        # Kamera takip
+├── BillboardSprite.cs              # Basit billboard
+└── CharacterPush.cs                # Fizik itme
+```
+
+---
+
+## 3. Mimari Kalıplar
+
+### 3.1 Singleton Pattern
+Neredeyse tüm manager sınıfları Singleton kullanır. Standart implementasyon:
+
+```csharp
+public class ManagerX : MonoBehaviour
+{
+    public static ManagerX Instance { get; private set; }
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+    }
+}
+```
+
+**Singleton kullanan sınıflar:**
+| Singleton | Dosya | Amaç |
+|-----------|-------|-------|
+| `PlayerStats.Instance` | Player/PlayerStats.cs | Oyuncu runtime durumu |
+| `CombatManager.Instance` | Combat/CombatManager.cs | Global hedefleme ayarları |
+| `PlayerAttackManager.Instance` | Combat/PlayerAttackManager.cs | Oyuncu saldırıları |
+| `PlayerAttackUpgradeManager.Instance` | Combat/PlayerAttackUpgradeManager.cs | Saldırı upgrade'leri |
+| `BuildingManager.Instance` | Building/BuildingManager.cs | Kule yerleştirme |
+| `GridSystem.Instance` | Building/GridSystem.cs | Grid yönetimi |
+| `TowerUpgradeManager.Instance` | Building/TowerUpgradeManager.cs | Kule upgrade UI |
+| `TowerDamageCoordinator.Instance` | Building/TowerDamageCoordinator.cs | Hasar koordinasyonu |
+| `SpatialGrid.Instance` | Utils/SpatialGrid.cs | Uzamsal sorgular |
+| `SimpleObjectPool.Instance` | Utils/SimpleObjectPool.cs | Obje havuzu |
+| `EnemySpawner.Instance` | Enemy/EnemySpawner.cs | Düşman spawn |
+| `SaveManager.Instance` | Utils/SaveManager.cs | Kayıt sistemi |
+
+> **DİKKAT**: CombatManager lazy init kullanır - Instance null ise sahnede arar, yoksa yeni GameObject oluşturur.
+
+### 3.2 ScriptableObject Veri Kalıbı
+Oyun verileri davranıştan ayrılmıştır. Veriler ScriptableObject'lerde, davranışlar MonoBehaviour'larda tanımlıdır.
+
+```
+ScriptableObject (Veri)          MonoBehaviour (Davranış)
+─────────────────────           ─────────────────────────
+AttackData (abstract)     →     AttackBehaviour (abstract)
+ProjectileAttackData      →     ProjectileAttackBehaviour
+OrbitingAttackData        →     OrbitingAttackBehaviour
+AreaDenialAttackData      →     AreaDenialAttackBehaviour
+NovaAttackData            →     NovaAttackBehaviour
+ChainAttackData           →     ChainAttackBehaviour
+PassiveAoEAttackData      →     PassiveAoEAttackBehaviour
+SpreadAttackData          →     SpreadAttackBehaviour
+BounceProjectileData      →     BounceProjectileBehaviour
+ExplosiveProjectileData   →     ExplosiveProjectileBehaviour
+
+TowerAttackData (abstract) →    TowerAttackBehaviour (abstract)
+TowerProjectileData       →     TowerProjectileAttack
+
+PlayerData               →     PlayerStats
+EnemyData                →     Enemy
+TowerData                →     Tower
+TowerUpgradeData         →     Tower.ApplyUpgrade()
+TowerFusionData          →     BuildingManager (fusion logic)
+```
+
+### 3.3 Factory Pattern (Saldırı Oluşturma)
+Oyuncu saldırıları bir **factory registry** kullanılarak dinamik olarak oluşturulur.
+
+**Akış:**
+1. `PlayerAttackManager.AddAttack(AttackData)` çağrılır
+2. `AttackFactoryRegistry.GetFactory(data)` uygun factory'yi bulur
+3. Factory, owner GameObject'e doğru `AttackBehaviour` component'ı ekler
+4. `AttackBehaviour.SetData()` ile veri atanır
+
+**AttackFactoryRegistry.cs** - Statik sınıf, lazy init:
+```csharp
+// Derived tipler ÖNCEki, base tipler SONRA eklenmeli!
+Register<ExplosiveProjectileData>(new ExplosiveProjectileFactory());  // Önce
+Register<ProjectileAttackData>(new ProjectileAttackFactory());         // Sonra
+```
+
+> **NEDEN?** `IsAssignableFrom` ile sıralı arama yapılır. `ExplosiveProjectileData`, `ProjectileAttackData`'dan türediği için önce kontrol edilmeli, yoksa yanlış factory döner.
+
+### 3.4 Event-Driven İletişim
+C# event'leri loose coupling sağlar:
+
+```csharp
+// PlayerStats event'leri
+public event Action<float, float> OnHealthChanged;   // (current, max)
+public event Action<float, float> OnManaChanged;      // (current, max)
+public event Action<int> OnGoldChanged;
+public event Action<int> OnSoulChanged;
+public event Action<int> OnLevelUp;                   // (newLevel)
+public event Action<float, float> OnXPChanged;        // (current, required)
+public event Action OnPlayerDeath;
+
+// Enemy event'leri
+public static event Action<Enemy> OnEnemyDeath;       // Static!
+
+// Tower event'leri
+public event Action<Tower> OnTowerDestroyed;
+public event Action<Tower> OnTowerPassive;
+
+// TowerUpgradeManager event'leri
+public static event Action<Tower, TowerUpgradeData> OnTowerUpgraded;
+public static event Action<Tower> OnTowerSelected;
+```
+
+### 3.5 Throttled Update Kalıbı
+Pahalı işlemler her frame yerine belirli aralıklarla çalıştırılır:
+
+```csharp
+private float _nextLogicUpdateTime;
+private const float LOGIC_UPDATE_INTERVAL = 0.1f; // 100ms
+
+private void Update()
+{
+    if (Time.time >= _nextLogicUpdateTime)
+    {
+        _nextLogicUpdateTime = Time.time + LOGIC_UPDATE_INTERVAL;
+        ExpensiveLogicHere();
+    }
+}
+```
+
+Bu kalıp şu sınıflarda kullanılır: `Enemy`, `PassiveAoEAttackBehaviour`, `AreaDenialAttackBehaviour`, `Tower`
+
+---
+
+## 4. Player Sistemi
+
+### 4.1 PlayerData.cs (ScriptableObject)
+**Dosya**: `Assets/meuthings/Scripts/Player/PlayerData.cs`
+**Oluşturma**: `Assets > Create > Shaman > Player Data`
+
+Oyuncunun temel değerlerini tutar. Inspector'dan düzenlenir.
+
+**Alanlar:**
+| Alan | Tip | Açıklama |
+|------|-----|----------|
+| `maxHealth` | float | Maksimum can |
+| `maxMana` | float | Maksimum mana |
+| `healthRegenRate` | float | Saniyede can yenilenme |
+| `manaRegenRate` | float | Saniyede mana yenilenme |
+| `moveSpeed` | float | Hareket hızı |
+| `baseXPToNextLevel` | float | İlk level için gereken XP |
+| `xpMultiplierPerLevel` | float | Her level XP çarpanı |
+| `startingGold` | int | Başlangıç altını |
+| `startingSoul` | int | Başlangıç ruh parası |
+
+**XP Formülü:**
+```
+Gereken XP = baseXPToNextLevel × Pow(xpMultiplierPerLevel, level - 1)
+```
+
+### 4.2 PlayerStats.cs (Singleton MonoBehaviour)
+**Dosya**: `Assets/meuthings/Scripts/Player/PlayerStats.cs`
+
+Oyuncunun runtime durumunu yönetir. Tüm oyuncu verilerine buradan erişilir.
+
+**Temel Propertyler:**
+```csharp
+public float CurrentHealth { get; }
+public float MaxHealth { get; }
+public float HealthPercent { get; }        // 0-1 arası
+public float CurrentMana { get; }
+public float MaxMana { get; }
+public float ManaPercent { get; }          // 0-1 arası
+public int Gold { get; }
+public int Soul { get; }
+public int Level { get; }
+public float CurrentXP { get; }
+public float XPToNextLevel { get; }
+public bool IsDead { get; }
+```
+
+**Temel Metodlar:**
+
+| Metod | İmza | Açıklama |
+|-------|------|----------|
+| `TakeDamage` | `void TakeDamage(float amount)` | Oyuncuya hasar verir. 0'a düşerse `OnPlayerDeath` fırlatır |
+| `Heal` | `void Heal(float amount)` | Can yeniler (maxHealth'i aşmaz) |
+| `ModifyMana` | `void ModifyMana(float amount)` | Mana ekler/çıkarır |
+| `TryUseMana` | `bool TryUseMana(float amount)` | Mana yeterliyse harcar, `true`/`false` döner |
+| `AddGold` | `void AddGold(int amount)` | Altın ekler |
+| `TrySpendGold` | `bool TrySpendGold(int amount)` | Altın yeterliyse harcar |
+| `AddSoul` | `void AddSoul(int amount)` | Ruh parası ekler |
+| `TrySpendSoul` | `bool TrySpendSoul(int amount)` | Ruh parası yeterliyse harcar |
+| `AddXP` | `void AddXP(float amount)` | XP ekler, level atlamayı kontrol eder |
+| `GetSaveData` | `PlayerSaveData GetSaveData()` | Kayıt verisi oluşturur |
+| `LoadSaveData` | `void LoadSaveData(PlayerSaveData data)` | Kayıttan yükler |
+
+**Otomatik Yenilenme**: `Update()` içinde, `IsDead` değilse her frame `healthRegenRate * deltaTime` ve `manaRegenRate * deltaTime` kadar yenilenir.
+
+**PlayerSaveData** (iç sınıf):
+```csharp
+[System.Serializable]
+public class PlayerSaveData
+{
+    public float health, mana;
+    public int gold, soul, level;
+    public float xp;
+}
+```
+
+---
+
+## 5. Combat Sistemi (Oyuncu Saldırıları)
+
+### 5.1 CombatManager.cs (Singleton)
+**Dosya**: `Assets/meuthings/Scripts/Combat/CombatManager.cs`
+
+Global savaş ayarlarını tutar. Lazy initialization kullanır.
+
+**Inspector Alanları:**
+| Alan | Tip | Açıklama |
+|------|-----|----------|
+| `defaultEnemyLayer` | LayerMask | Varsayılan düşman layer'ı |
+| `validateEnemyTag` | bool | Tag doğrulaması aktif mi? |
+| `enemyTag` | string | Düşman tag'i (ör: "Enemy") |
+
+**Lazy Init:**
+```csharp
+public static CombatManager Instance
+{
+    get
+    {
+        if (_instance == null)
+        {
+            _instance = FindFirstObjectByType<CombatManager>();
+            if (_instance == null)
+            {
+                var go = new GameObject("CombatManager");
+                _instance = go.AddComponent<CombatManager>();
+            }
+        }
+        return _instance;
+    }
+}
+```
+
+### 5.2 PlayerAttackManager.cs (Singleton)
+**Dosya**: `Assets/meuthings/Scripts/Combat/PlayerAttackManager.cs`
+
+Oyuncunun tüm aktif saldırılarını yönetir. Saldırı ekleme, global upgrade uygulama ve tick yönetimi yapar.
+
+**Global Upgrade Propertyler:**
+```csharp
+public float GlobalDamageMultiplier;     // Tüm saldırılara uygulanır
+public float GlobalCooldownMultiplier;   // Tüm cooldown'lara uygulanır
+public float GlobalRangeBonus;           // Tüm menzillere eklenir
+public int GlobalProjectileBonus;        // Tüm mermi sayılarına eklenir
+
+// Özel efektler
+public bool HasPierce;    public int PierceCount;
+public bool HasSplash;    public float SplashRadius;
+public bool HasChain;     public int ChainCount;
+```
+
+**Temel Metodlar:**
+
+| Metod | Açıklama |
+|-------|----------|
+| `AddAttack(AttackData data)` | Yeni saldırı ekler. Factory Registry kullanarak uygun behaviour oluşturur |
+| `RemoveAttack(AttackData data)` | Saldırıyı kaldırır |
+| `ApplyGlobalUpgrade(PlayerAttackUpgradeData upgrade)` | Global upgrade uygular (damage/cooldown/range/özel efekt) |
+
+**AddAttack Akışı:**
+```
+AddAttack(data) çağrılır
+  → AttackFactoryRegistry.GetFactory(data) çağrılır
+    → Registry lazy init (ilk çağrıda RegisterDefaultFactories())
+    → data.GetType() ile en spesifik factory bulunur
+  → factory.CreateBehaviour(owner, data) çağrılır
+    → GameObject'e uygun AttackBehaviour component eklenir
+    → SetData() ile veri atanır
+  → _activeAttacks listesine eklenir
+```
+
+**Update Döngüsü:**
+```csharp
+private void Update()
+{
+    foreach (var attack in _activeAttacks)
+    {
+        attack.Tick(); // Her saldırı kendi cooldown ve mantığını çalıştırır
+    }
+}
+```
+
+### 5.3 AttackData.cs (Abstract ScriptableObject)
+**Dosya**: `Assets/meuthings/Scripts/Combat/Attacks/AttackData.cs`
+
+Tüm saldırı verilerinin base class'ı.
+
+**Alanlar:**
+| Alan | Tip | Açıklama |
+|------|-----|----------|
+| `attackName` | string | Saldırı adı |
+| `icon` | Sprite | UI ikonu |
+| `visualPrefab` | GameObject | Görsel prefab |
+| `baseDamage` | float | Temel hasar |
+| `baseCooldown` | float | Temel cooldown (saniye) |
+| `baseRange` | float | Temel menzil |
+
+### 5.4 AttackBehaviour.cs (Abstract MonoBehaviour)
+**Dosya**: `Assets/meuthings/Scripts/Combat/Attacks/AttackBehaviour.cs`
+
+Tüm oyuncu saldırı davranışlarının base class'ı. Cooldown yönetimi, hedef bulma ve upgrade entegrasyonu sağlar.
+
+**Yaşam Döngüsü:**
+```
+Tick() çağrılır (PlayerAttackManager.Update'den)
+  → cooldown > 0 ise azalt
+  → cooldown <= 0 ise TryAttack() çağır (abstract - subclass implement eder)
+```
+
+**Effective Stat Metodları** (upgrade çarpanları dahil):
+```csharp
+float GetEffectiveDamage()           // baseDamage × GlobalDamageMultiplier
+float GetEffectiveCooldown()         // baseCooldown × GlobalCooldownMultiplier
+float GetEffectiveRange()            // baseRange + GlobalRangeBonus
+int   GetEffectiveProjectileCount()  // baseCount + GlobalProjectileBonus
+```
+
+**Hedef Bulma:**
+```csharp
+Transform FindNearestEnemy(float range)
+```
+Bu metod şu öncelik sırasıyla çalışır:
+1. `SpatialGrid.Instance` varsa → `GetNearestEnemy()` ile bulur (hızlı)
+2. SpatialGrid yoksa → `Physics.OverlapSphere()` ile bulur (yavaş, fallback)
+3. `CombatManager` tag doğrulaması aktifse tag kontrolü yapar
+4. Bulunan düşman `_currentTarget`'a cache'lenir, hâlâ geçerliyse yeniden aranmaz
+
+### 5.5 AttackFactory.cs ve AttackFactoryRegistry.cs
+**Dosya**: `Assets/meuthings/Scripts/Combat/Attacks/AttackFactory.cs`
+**Dosya**: `Assets/meuthings/Scripts/Combat/Attacks/AttackFactoryRegistry.cs`
+
+**IAttackFactory Interface:**
+```csharp
+public interface IAttackFactory
+{
+    AttackBehaviour CreateBehaviour(GameObject owner, AttackData data);
+}
+```
+
+Her saldırı tipi için bir concrete factory vardır. Tüm factory'ler aynı kalıbı takip eder:
+```csharp
+public class ProjectileAttackFactory : IAttackFactory
+{
+    public AttackBehaviour CreateBehaviour(GameObject owner, AttackData data)
+    {
+        var comp = owner.AddComponent<ProjectileAttackBehaviour>();
+        comp.SetData((ProjectileAttackData)data);
+        return comp;
+    }
+}
+```
+
+**Kayıtlı Factory'ler** (AttackFactoryRegistry sırası):
+1. `ExplosiveProjectileData` → `ExplosiveProjectileFactory` (DERIVED - önce!)
+2. `ProjectileAttackData` → `ProjectileAttackFactory`
+3. `OrbitingAttackData` → `OrbitingAttackFactory`
+4. `AreaDenialAttackData` → `AreaDenialAttackFactory`
+5. `NovaAttackData` → `NovaAttackFactory`
+6. `ChainAttackData` → `ChainAttackFactory`
+7. `PassiveAoEAttackData` → `PassiveAoEAttackFactory`
+8. `SpreadAttackData` → `SpreadAttackFactory`
+9. `BounceProjectileData` → `BounceProjectileFactory`
+
+### 5.6 PlayerAttackUpgradeData.cs (ScriptableObject)
+**Dosya**: `Assets/meuthings/Scripts/Combat/Attacks/PlayerAttackUpgradeData.cs`
+
+Saldırı upgrade verisi. Tier sistemi ile çalışır.
+
+**Alanlar:**
+| Alan | Tip | Açıklama |
+|------|-----|----------|
+| `upgradeName` | string | Upgrade adı |
+| `maxTier` | int | Maksimum tier seviyesi |
+| `goldCostPerTier` | int | Tier başına altın maliyeti |
+| `soulCostPerTier` | int | Tier başına ruh maliyeti |
+| `damageMultiplierPerTier` | float | Tier başına hasar çarpanı artışı |
+| `cooldownMultiplierPerTier` | float | Tier başına cooldown çarpanı |
+| `rangeBonusPerTier` | float | Tier başına menzil bonusu |
+| `projectileBonusAtTier` | int | Belirli tier'da ek mermi |
+| `unlockPierceAtTier` | int | Pierce açılma tier'ı (0=açılmaz) |
+| `pierceCount` | int | Pierce düşman sayısı |
+| `unlockSplashAtTier` | int | Splash açılma tier'ı |
+| `splashRadius` | float | Splash yarıçapı |
+| `unlockChainAtTier` | int | Chain açılma tier'ı |
+| `chainCount` | int | Chain düşman sayısı |
+
+### 5.7 PlayerAttackUpgradeManager.cs (Singleton)
+**Dosya**: `Assets/meuthings/Scripts/Combat/PlayerAttackUpgradeManager.cs`
+
+Tier bazlı upgrade'leri yönetir. Her saldırı için hangi tier'da olduğunu takip eder.
+
+**Temel Metodlar:**
+| Metod | Açıklama |
+|-------|----------|
+| `GetCurrentTier(string attackName)` | Saldırının mevcut tier'ını döner |
+| `CanUpgrade(PlayerAttackUpgradeData data)` | Upgrade uygulanabilir mi? (tier, para kontrolü) |
+| `TryUpgrade(PlayerAttackUpgradeData data)` | Para harcar, tier artırır, `PlayerAttackManager`'a uygular |
+| `GetSaveData()` | `Dictionary<string, int>` döner (attackName → tier) |
+| `LoadSaveData(Dictionary<string, int>)` | Kayıttan yükler |
+
+---
+
+## 6. Attack Tipleri Detaylı
+
+### 6.1 Projectile Attack (Mermi Saldırısı)
+**Veri**: `ProjectileAttackData.cs` → **Davranış**: `ProjectileAttackBehaviour.cs`
+
+Eğri yolda mermi fırlatır. Hedefe ulaşınca hasar verir.
+
+**Ek Veri Alanları (ProjectileAttackData):**
+| Alan | Açıklama |
+|------|----------|
+| `projectileCount` | Aynı anda atılan mermi sayısı |
+| `delayBetweenShots` | Mermiler arası gecikme (saniye) |
+| `baseSpeed` | Mermi hızı |
+| `speedCurve` | Hız eğrisi (AnimationCurve) |
+| `trajectoryCurve` | Yörünge eğrisi |
+| `arcHeight` | Eğri yüksekliği |
+| `scaleArcWithDistance` | Mesafeye göre eğri ölçekleme |
+| `impactEffectPrefab` | Çarpışma efekti |
+
+**TryAttack() Akışı:**
+1. `GetEffectiveRange()` ile menzil hesapla
+2. `FindNearestEnemy()` ile hedef bul
+3. `projectileCount` kadar mermi fırlat (coroutine ile gecikme)
+4. Her mermi `ArcProjectileController` kullanarak eğri yolda hareket eder
+5. Çarpışmada `HandleImpact()` → hasar + özel efektler (Pierce/Splash/Chain)
+
+**Özel Efekt Entegrasyonu:**
+```csharp
+// HandleImpact() içinde:
+if (HasPierce)  → Yakındaki düşmanlara da vurur
+if (HasSplash)  → Çarpışma noktasında AoE hasar
+if (HasChain)   → Başka düşmanlara zincir hasar
+```
+
+### 6.2 ArcProjectileController.cs
+**Dosya**: `Assets/meuthings/Scripts/Combat/Attacks/ArcProjectileController.cs`
+
+Deterministik eğri tabanlı mermi hareket kontrolü. Hem oyuncu hem kule mermileri kullanır.
+
+**İki kullanım modu:**
+1. `Fire(startPos, targetPos, ProjectileAttackData, onImpact)` — Oyuncu mermileri
+2. `Fire(startPos, targetPos, ArcConfig, onImpact)` — Kule mermileri (generic)
+
+**ArcConfig yapısı:**
+```csharp
+public struct ArcConfig
+{
+    public float baseSpeed;
+    public AnimationCurve speedCurve;
+    public AnimationCurve trajectoryCurve;
+    public float arcHeight;
+    public bool scaleArcWithDistance;
+}
+```
+
+**Hareket Mantığı:**
+- Her frame `progress` (0→1) güncellenir
+- `speedCurve.Evaluate(progress)` ile hız dinamik ayarlanır
+- `trajectoryCurve.Evaluate(progress) * arcHeight` ile Y ekseni eğrisi oluşturulur
+- Progress 1'e ulaşınca `onImpact` callback çağrılır
+- Homing desteği: Hedef hareket ediyorsa `_targetPos` güncellenir
+- Shadow sistemi: Alt noktada bir gölge projeksiyonu gösterir
+
+### 6.3 Explosive Projectile (Patlayıcı Mermi)
+**Veri**: `ExplosiveProjectileData.cs` (extends `ProjectileAttackData`)
+**Davranış**: `ExplosiveProjectileBehaviour.cs` (extends `ProjectileAttackBehaviour`)
+
+Hedefe ulaşınca patlama yaratır. AoE hasar + knockback.
+
+**Ek Veri Alanları:**
+| Alan | Açıklama |
+|------|----------|
+| `explosionRadius` | Patlama yarıçapı |
+| `explosionDamageMultiplier` | Patlama hasar çarpanı |
+| `explosionPrefab` | Patlama VFX |
+| `knockbackForce` | İtme kuvveti |
+| `damageDecayWithDistance` | Mesafeye göre hasar azalması |
+
+**Override'lar:**
+- `HandleImpact()` override edilir → Normal hasar + `ApplyExplosion()`
+- `ApplyExplosion()`: `SpatialGrid.GetEnemiesInRadius()` kullanarak AoE hasar verir
+- Her düşmana mesafeye göre hasar azalması uygulanır
+- Knockback: `enemy.ApplyKnockback(direction, force)` çağrılır
+
+### 6.4 Orbiting Attack (Yörünge Saldırısı)
+**Veri**: `OrbitingAttackData.cs` → **Davranış**: `OrbitingAttackBehaviour.cs`
+
+Oyuncunun etrafında dönen orblar ile hasar verir.
+
+**Ek Veri Alanları:**
+| Alan | Açıklama |
+|------|----------|
+| `orbCount` | Orb sayısı |
+| `orbitRadius` | Yörünge yarıçapı |
+| `rotationSpeed` | Dönüş hızı (derece/saniye) |
+| `orbPrefab` | Orb görseli |
+| `hitCooldownPerEnemy` | Aynı düşmana tekrar vurma süresi |
+
+**Çalışma Mantığı:**
+1. `SpawnOrbs()`: `orbCount` kadar orb spawn eder, eşit aralıklı yerleştirir
+2. `Update()` içinde orblar `rotationSpeed` ile döner
+3. Her orb'da `OrbDamageDealer` component'ı var → Trigger collision ile hasar verir
+4. `OrbDamageDealer` her düşman için ayrı cooldown tutar (`Dictionary<Enemy, float>`)
+
+**OrbDamageDealer.cs:**
+```csharp
+// OnTriggerStay() kullanır
+// Her düşman için son vuruş zamanını takip eder
+// hitCooldown süresi dolmamışsa tekrar vurmaz
+```
+
+**Orb Setup (otomatik):**
+```csharp
+// Her orb'a otomatik eklenir:
+- SphereCollider (isTrigger = true, radius = 0.5f)
+- Rigidbody (isKinematic = true, useGravity = false)
+- OrbDamageDealer component
+```
+
+### 6.5 Area Denial Attack (Alan Kontrol Saldırısı)
+**Veri**: `AreaDenialAttackData.cs` → **Davranış**: `AreaDenialAttackBehaviour.cs`
+
+Yerde kalan tehlikeli alan yaratır (ateş, buz, zehir).
+
+**Ek Veri Alanları:**
+| Alan | Açıklama |
+|------|----------|
+| `patchPrefab` | Alan efekti prefab |
+| `spawnEffectPrefab` | Spawn efekti |
+| `patchCount` | Aynı anda kaç alan |
+| `patchRadius` | Her alanın yarıçapı |
+| `patchDuration` | Alan süresi (saniye) |
+| `tickDamage` | Tick başına hasar |
+| `tickInterval` | Tick aralığı (saniye) |
+| `spawnPattern` | `Random` / `Circle` / `Line` |
+
+**3 Spawn Kalıbı:**
+
+**Random:** Her cooldown'da rastgele pozisyona patch spawn eder
+```
+Player ✦
+   ☁ ☁
+  ☁  ☁ ☁    (rastgele dağılım)
+```
+
+**Circle:** Oyuncunun etrafında halka oluşturur (anında tüm patch'ler)
+```
+    ☁
+  ☁ ✦ ☁    (eşit açılarla daire)
+    ☁
+```
+
+**Line:** Oyuncunun baktığı yöne doğru sıralı alanlar (0.2s gecikmeli)
+```
+Player ✦ → ☁ → ☁ → ☁ → ☁    (ileri doğru sıra)
+```
+
+**DangerPatch İç Sınıfı:**
+Bir patch'in runtime verilerini tutar (pozisyon, kalan süre, tick zamanlayıcı).
+
+**Hasar Mantığı:**
+- Her tick'te `SpatialGrid.GetEnemiesInRadius()` kullanır
+- Patch radius içindeki tüm düşmanlara tickDamage uygular
+- Süre dolunca patch devre dışı kalır, görsel pool'a döner
+
+### 6.6 Nova Attack (Nova Dalgası)
+**Veri**: `NovaAttackData.cs` → **Davranış**: `NovaAttackBehaviour.cs`
+
+Oyuncudan genişleyen sonar benzeri dalga. Genişlerken karşılaştığı düşmanlara hasar verir.
+
+**Ek Veri Alanları:**
+| Alan | Açıklama |
+|------|----------|
+| `novaPrefab` | Nova görseli |
+| `expansionSpeed` | Genişleme hızı |
+| `maxRadius` | Maksimum yarıçap |
+| `pulseCount` | Aynı anda kaç dalga |
+| `knockbackForce` | İtme kuvveti |
+| `damageDecay` | Mesafeye göre hasar azalması (0-1) |
+
+**Akış:**
+1. `TryAttack()` → `pulseCount` kadar `NovaPulseController` spawn eder
+2. Her pulse bağımsız olarak genişler
+3. `NovaPulseController.Update()`: Her frame yarıçap büyür
+4. `SpatialGrid.GetEnemiesInRadius()` ile düşmanları bulur
+5. Her pulse'ın kendi `HashSet<Enemy>` hit listesi var → Aynı düşmana iki kez vurmaz
+6. Mesafeye göre hasar azalması: `damage * (1 - (dist/maxRadius) * damageDecay)`
+7. Knockback: Merkezden dışa doğru itme
+8. `maxRadius`'a ulaşınca pool'a döner
+
+**NovaPulseController.cs:**
+```csharp
+// Update() içinde:
+_currentRadius += expansionSpeed * Time.deltaTime;
+transform.localScale = Vector3.one * _currentRadius * 2f; // Görsel ölçekleme
+// Shader property (_Radius) da güncellenir
+```
+
+### 6.7 Chain Attack (Zincir Saldırı)
+**Veri**: `ChainAttackData.cs` → **Davranış**: `ChainAttackBehaviour.cs`
+
+Birincil hedefe vurur, oradan yakındaki başka düşmanlara zincir oluşturur.
+
+**Ek Veri Alanları:**
+| Alan | Açıklama |
+|------|----------|
+| `chainCount` | Zincir atlama sayısı |
+| `chainRange` | Zincir menzili |
+| `damageDecayPerChain` | Her zincirde hasar azalması çarpanı |
+| `chainVisualPrefab` | Zincir VFX |
+| `chainDelay` | Zincirler arası gecikme |
+
+**Akış:**
+1. Birincil hedefe vur
+2. Coroutine ile `chainCount` kadar zincir at
+3. Her zincirde `FindNearestUnhitEnemy()` → Zaten vurulmuş düşmanları atla
+4. Hasar her zincirde azalır: `damage *= damageDecayPerChain`
+5. Zincir VFX'i son hedefin child'ı olarak spawn edilir
+
+### 6.8 Passive AoE Attack (Pasif AoE Aura)
+**Veri**: `PassiveAoEAttackData.cs` → **Davranış**: `PassiveAoEAttackBehaviour.cs`
+
+Oyuncunun etrafında sürekli aktif olan aura. Cooldown yok, sürekli tick hasar verir.
+
+**AoE Tipleri:**
+```csharp
+public enum AoEType { Burn, Frost, Electric }
+```
+
+**Ek Veri Alanları:**
+| Alan | Açıklama |
+|------|----------|
+| `aoEType` | Aura tipi (Burn/Frost/Electric) |
+| `auraRadius` | Aura yarıçapı |
+| `tickDamage` | Tick başına hasar |
+| `tickInterval` | Tick aralığı |
+| `auraPrefab` | Aura görseli |
+| `slowPercentage` | Frost: Yavaşlama oranı (0-1) |
+| `slowDuration` | Frost: Yavaşlama süresi |
+| `stunChance` | Electric: Sersemletme şansı (0-1) |
+| `stunDuration` | Electric: Sersemletme süresi |
+
+**Özel Davranışlar:**
+- **Burn**: Sadece hasar verir
+- **Frost**: Hasar + `enemy.ApplySlow(slowPercentage, slowDuration)`
+- **Electric**: Hasar + şansa bağlı `enemy.ApplyStun(stunDuration)`
+
+**Çalışma:**
+- `Tick()` override → Cooldown kullanmaz, `_nextTickTime` ile çalışır
+- `SpatialGrid.GetEnemiesInRadius()` ile düşman bulur
+- Aura görseli sürekli oyuncuyu takip eder
+
+### 6.9 Spread Attack (Shotgun/Fan Saldırı)
+**Veri**: `SpreadAttackData.cs` → **Davranış**: `SpreadAttackBehaviour.cs`
+
+Fan şeklinde birden fazla mermi fırlatır.
+
+**Spread Kalıpları:**
+```csharp
+public enum SpreadPattern { Fan, Shotgun, Burst }
+```
+
+**Ek Veri Alanları:**
+| Alan | Açıklama |
+|------|----------|
+| `spreadPattern` | Kalıp tipi |
+| `projectileCount` | Mermi sayısı |
+| `spreadAngle` | Toplam yayılma açısı (derece) |
+| `projectileSpeed` | Mermi hızı |
+| `projectileLifetime` | Mermi ömrü (saniye) |
+| `projectileRadius` | Mermi collision yarıçapı |
+| `projectilePrefab` | Mermi görseli |
+
+**Fan:** Eşit açılarla yayılır
+```
+     / | \
+    /  |  \      ✦ Player
+```
+
+**Shotgun:** Rastgele sapma ile yayılır
+```
+    // |\ \
+   / / | \\     ✦ Player (rastgele)
+```
+
+**Burst:** Tüm yönlere 360° dağılır
+```
+    \ | /
+    --✦--       (tam daire)
+    / | \
+```
+
+**Mermi Yönetimi:**
+- Mermiler `SpreadProjectile` iç listede tutulur (Transform, yön, kalan süre)
+- `Update()` içinde her mermi `projectileSpeed * deltaTime` kadar ilerler
+- `SpatialGrid.GetEnemiesInRadius()` ile collision kontrolü yapılır
+- Çarpınca veya ömrü dolunca pool'a döner
+
+### 6.10 Bounce Projectile (Seken Mermi)
+**Veri**: `BounceProjectileData.cs` → **Davranış**: `BounceProjectileBehaviour.cs`
+
+Düşmanlar arasında seken mermi fırlatır.
+
+**Ek Veri Alanları:**
+| Alan | Açıklama |
+|------|----------|
+| `bounceCount` | Maksimum sekme sayısı |
+| `bounceRange` | Sekme menzili |
+| `damageDecayPerBounce` | Her sekmede hasar azalması |
+| `projectileSpeed` | Mermi hızı |
+| `homingStrength` | Homing gücü (0=yok, 1=tam) |
+| `arcHeight` | Eğri yüksekliği |
+
+**Akış:**
+1. Birincil hedefe ArcProjectile fırlat
+2. Çarpışmada hasar ver
+3. Yakındaki başka düşman bul (`FindNearestUnhitEnemy`)
+4. O düşmana yeni ArcProjectile fırlat (hasar azalmış)
+5. `bounceCount` kadar tekrarla
+
+---
+
+## 7. Building / Tower Sistemi
+
+### 7.1 GridSystem.cs (Singleton)
+**Dosya**: `Assets/meuthings/Scripts/Building/GridSystem.cs`
+
+2D grid sistemi. Kule yerleştirme ve pozisyon yönetimi sağlar.
+
+**Inspector Alanları:**
+| Alan | Açıklama |
+|------|----------|
+| `gridWidth` | Grid genişliği (hücre sayısı) |
+| `gridHeight` | Grid yüksekliği |
+| `cellSize` | Hücre boyutu (world unit) |
+| `gridOrigin` | Grid başlangıç noktası |
+
+**Temel Metodlar:**
+| Metod | İmza | Açıklama |
+|-------|------|----------|
+| `WorldToGrid` | `Vector2Int WorldToGrid(Vector3 worldPos)` | Dünya pozisyonunu grid koordinatına çevirir |
+| `GridToWorld` | `Vector3 GridToWorld(Vector2Int gridPos)` | Grid koordinatını dünya pozisyonuna çevirir (Y=0) |
+| `IsValidPosition` | `bool IsValidPosition(Vector2Int pos)` | Pozisyon grid sınırları içinde mi? |
+| `IsOccupied` | `bool IsOccupied(Vector2Int pos)` | Hücrede kule var mı? |
+| `PlaceTower` | `void PlaceTower(Vector2Int pos, Tower tower)` | Hücreye kule yerleştir |
+| `RemoveTower` | `void RemoveTower(Vector2Int pos)` | Hücreden kuleyi kaldır |
+| `GetTower` | `Tower GetTower(Vector2Int pos)` | Hücredeki kuleyi döndür |
+| `GetAllTowers` | `List<Tower> GetAllTowers()` | Tüm kuleleri listele |
+
+**GridCell.cs:**
+```csharp
+[System.Serializable]
+public class GridCell
+{
+    public Vector2Int position;
+    public Vector3 worldPosition;
+    public Tower tower;
+    public bool IsOccupied => tower != null;
+}
+```
+
+### 7.2 BuildingManager.cs (Singleton)
+**Dosya**: `Assets/meuthings/Scripts/Building/BuildingManager.cs`
+
+Kule yerleştirme, fusion ve ghost preview yönetimi.
+
+**Inspector Alanları:**
+| Alan | Açıklama |
+|------|----------|
+| `availableTowers` | Yerleştirilebilir kule listesi (TowerData[]) |
+| `fusionRules` | Kule birleştirme kuralları (TowerFusionData[]) |
+| `buildRange` | Oyuncudan maksimum yerleştirme mesafesi |
+| `groundLayer` | Zemin layer'ı (raycast için) |
+| `ghostMaterial` | Hayalet (preview) material |
+
+**Propertyler:**
+```csharp
+public bool IsBuilding { get; }              // Build mode aktif mi?
+public bool IsBuildingModeActive { get; }    // Alias
+```
+
+**Temel Metodlar:**
+| Metod | Açıklama |
+|-------|----------|
+| `StartBuilding(TowerData data)` | Build mode'u başlatır, ghost oluşturur |
+| `CancelBuilding()` | Build mode'u iptal eder |
+| `PlaceTower()` | Seçilen pozisyona kule yerleştirir |
+
+**Kule Yerleştirme Akışı:**
+```
+StartBuilding(towerData)
+  → Ghost preview oluştur
+  → Input: Building action map aktive et
+  → Update: Mouse pozisyonunu grid'e snap et, ghost'u güncelle
+
+PlaceTower() çağrılır (sol tık):
+  → Pozisyon geçerli mi? (grid sınırları, boş hücre)
+  → Oyuncu menzilde mi? (buildRange kontrolü)
+    → Değilse: Auto-walk başlat (MoveToTarget)
+  → Mana yeterli mi? (PlayerStats.TryUseMana)
+  → Grid'de zaten kule var mı?
+    → Evet: Fusion kontrolü yap
+      → Fusion varsa: Eski kuleyi yık, yeni kuleyi spawn et
+      → Upgrade'leri transfer et (SpawnTowerWithUpgrades)
+    → Hayır: Normal yerleştir
+  → tower.Initialize(towerData, gridPos)
+  → GridSystem.PlaceTower()
+  → SpatialGrid.RegisterTower()
+```
+
+**Fusion Sistemi:**
+```csharp
+// TowerFusionData.cs
+[CreateAssetMenu(menuName = "Building/Tower Fusion")]
+public class TowerFusionData : ScriptableObject
+{
+    public TowerData tower1;       // Birinci kule
+    public TowerData tower2;       // İkinci kule
+    public TowerData resultTower;  // Sonuç kule
+    // Sıra önemli değil: tower1+tower2 = tower2+tower1
+}
+```
+
+**Upgrade Transfer (Fusion):**
+```csharp
+private Tower SpawnTowerWithUpgrades(TowerData data, Vector2Int gridPos,
+                                      List<TowerUpgradeData> upgradesToTransfer)
+{
+    // 1. Kuleyi spawn et
+    // 2. Initialize et
+    // 3. Her upgrade'i sırayla uygula
+    // 4. Kuleyi döndür
+}
+```
+
+### 7.3 TowerData.cs (ScriptableObject)
+**Dosya**: `Assets/meuthings/Scripts/Building/TowerData.cs`
+**Oluşturma**: `Assets > Create > Building > Tower Data`
+
+| Alan | Tip | Açıklama |
+|------|-----|----------|
+| `towerName` | string | Kule adı |
+| `prefab` | GameObject | Kule prefab'ı |
+| `icon` | Sprite | UI ikonu |
+| `baseHP` | float | Temel can |
+| `maxMana` | float | Maksimum mana |
+| `startingMana` | float | Başlangıç manası |
+| `placementManaCost` | float | Yerleştirme mana maliyeti |
+| `attacks` | List\<TowerAttackData\> | Saldırı listesi |
+
+### 7.4 Tower.cs (MonoBehaviour)
+**Dosya**: `Assets/meuthings/Scripts/Building/Tower.cs`
+
+Kule runtime davranışı. HP, mana, upgrade yönetimi ve pasif mod.
+
+**Propertyler:**
+```csharp
+public TowerData Data { get; }
+public float CurrentHP { get; }
+public float MaxHP { get; }
+public float CurrentMana { get; }
+public float MaxMana { get; }
+public float ManaPercent { get; }           // 0-1
+public bool IsPassive { get; }              // Mana bitti mi?
+public int UpgradeLevel { get; }
+public Vector2Int GridPosition { get; }
+
+// Upgrade Stat Multipliers
+public float DamageMultiplier { get; }
+public float CooldownMultiplier { get; }
+public float RangeBonus { get; }
+public float ManaEfficiencyMultiplier { get; }
+
+// Özel Efektler (upgrade'lerden)
+public bool HasPierce { get; }       public int PierceCount { get; }
+public bool HasSplash { get; }       public float SplashRadius { get; }
+public bool HasMultiTarget { get; }  public int AdditionalTargets { get; }
+public bool HasManaSiphon { get; }   public float ManaPerKill { get; }
+public bool HasCritical { get; }     public float CriticalChance { get; }
+                                      public float CriticalMultiplier { get; }
+```
+
+**Temel Metodlar:**
+| Metod | Açıklama |
+|-------|----------|
+| `Initialize(TowerData, Vector2Int)` | Kuleyi başlatır, saldırı davranışlarını yapılandırır |
+| `TakeDamage(float)` | Hasarı uygular, HP 0'a düşerse yıkılır |
+| `AddMana(float)` | Mana ekler. Pasif moddan çıkabilir |
+| `TryUseMana(float)` | Mana harcar. Bittiyse pasif moda geçer |
+| `ApplyUpgrade(TowerUpgradeData)` | Upgrade uygular. Çarpanları günceller |
+| `HasUpgrade(TowerUpgradeData)` | Upgrade uygulanmış mı? |
+| `GetUpgradeStackCount(TowerUpgradeData)` | Stack sayısı |
+| `GetAppliedUpgrades()` | Uygulanan upgrade listesi |
+| `GetSaveData()` / `LoadSaveData()` | Kayıt/yükleme |
+
+**Pasif Mod Mekanizması:**
+```
+Mana 0'a düşer
+  → IsPassive = true
+  → OnTowerPassive event fırlatılır
+  → 30 saniye geri sayım başlar
+  → Süre dolmadan mana eklenmezse → Kule yıkılır
+  → Mana eklenirse → Pasif moddan çıkar, zamanlayıcı sıfırlanır
+```
+
+**Saldırı Yapılandırması:**
+```csharp
+private void ConfigureAttackBehaviours()
+{
+    foreach (TowerAttackData attackData in Data.attacks)
+    {
+        // TowerAttackBehaviour subclass'ları dinamik eklenir
+        if (attackData is TowerProjectileData projData)
+        {
+            var attack = gameObject.AddComponent<TowerProjectileAttack>();
+            attack.Initialize(projData);
+            _attackBehaviours.Add(attack);
+        }
+    }
+}
+```
+
+**Update Döngüsü:**
+```csharp
+private void Update()
+{
+    if (IsPassive)
+    {
+        // Pasif zamanlayıcı
+        _passiveTimer -= Time.deltaTime;
+        if (_passiveTimer <= 0f) DestroySelf();
+        return;
+    }
+
+    // Her saldırı davranışını tick et
+    foreach (var attack in _attackBehaviours)
+    {
+        attack.Tick();
+    }
+
+    // HP/Mana regen (upgrade'lerden)
+    if (HasHealthRegen) CurrentHP += healthRegenPerSecond * deltaTime;
+    if (HasManaRegen) CurrentMana += manaRegenPerSecond * deltaTime;
+}
+```
+
+---
+
+## 8. Tower Saldırı Sistemi
+
+### 8.1 TowerAttackData.cs (Abstract ScriptableObject)
+**Dosya**: `Assets/meuthings/Scripts/Building/Attacks/TowerAttackData.cs`
+
+Kule saldırılarının base veri sınıfı. Oyuncu `AttackData`'dan AYRIDIR.
+
+| Alan | Tip | Açıklama |
+|------|-----|----------|
+| `baseDamage` | float | Temel hasar |
+| `baseCooldown` | float | Temel cooldown |
+| `baseRange` | float | Temel menzil |
+| `manaCost` | float | Saldırı başına mana maliyeti |
+| `targetLayer` | LayerMask | Hedef layer (boşsa CombatManager'dan alır) |
+
+### 8.2 TowerProjectileData.cs (ScriptableObject)
+**Dosya**: `Assets/meuthings/Scripts/Building/Attacks/TowerProjectileData.cs`
+**Oluşturma**: `Assets > Create > Building > Tower Projectile Attack`
+
+| Alan | Açıklama |
+|------|----------|
+| `visualPrefab` | Mermi görseli (ArcProjectileController olmalı) |
+| `projectileCount` | Mermi sayısı |
+| `delayBetweenShots` | Mermiler arası gecikme |
+| `baseSpeed` | Mermi hızı |
+| `speedCurve` | Hız eğrisi |
+| `trajectoryCurve` | Yörünge eğrisi |
+| `arcHeight` | Eğri yüksekliği |
+| `scaleArcWithDistance` | Mesafe ölçeklemesi |
+
+### 8.3 TowerAttackBehaviour.cs (Abstract MonoBehaviour)
+**Dosya**: `Assets/meuthings/Scripts/Building/Attacks/TowerAttackBehaviour.cs`
+
+Kule saldırılarının base davranış sınıfı. `[RequireComponent(typeof(Tower))]` gerektirir.
+
+**Oyuncu AttackBehaviour'dan farkları:**
+1. Tower referansını tutar (`ownerTower`)
+2. **Mana kontrolü** yapar (`CanAttack()` → mana yeterli mi?)
+3. **TowerDamageCoordinator** entegrasyonu var
+4. **Predictive targeting** yapar (düşmanın gelecek pozisyonunu hesaplar)
+5. Layer/Tag validasyonu CombatManager'dan alınır
+
+**CanAttack() Mantığı:**
+```csharp
+protected virtual bool CanAttack()
+{
+    if (ownerTower == null) return false;
+    if (ownerTower.IsPassive) return false;           // Pasif mod
+    if (ownerTower.CurrentMana < GetEffectiveManaCost()) return false; // Mana
+    return true;
+}
+```
+
+**Effective Stat Metodları:**
+```csharp
+GetEffectiveDamage()   → baseDamage × ownerTower.DamageMultiplier (× CriticalMultiplier şansla)
+GetEffectiveCooldown() → baseCooldown × ownerTower.CooldownMultiplier
+GetEffectiveManaCost() → manaCost × ownerTower.ManaEfficiencyMultiplier
+GetEffectiveRange()    → baseRange + ownerTower.RangeBonus
+```
+
+**Hedef Bulma (FindNearestEnemy):**
+```
+1. TowerDamageCoordinator var mı?
+   → Evet: FindBestEnemyWithCoordinator()
+     - SpatialGrid'den range içindeki düşmanları al
+     - IsWorthAttacking() kontrolü (effective HP > 0, claim limiti)
+     - En yakın "saldırmaya değer" düşmanı döndür
+     - Yoksa en yakın "claim limiti aşılmış" düşmanı döndür (fallback)
+   → Hayır: Eski davranış
+     - Mevcut hedef geçerliyse değiştirme
+     - SpatialGrid.GetNearestEnemy() kullan
+```
+
+**Predictive Targeting:**
+```csharp
+protected Vector3 GetPredictedPosition(Transform target, float projectileSpeed)
+{
+    // Düşmanın hızını (Velocity) ve mevcut pozisyonunu al
+    // Mermi uçuş süresini hesapla: distance / speed
+    // Tahmin: pos + velocity × flightTime
+}
+```
+
+### 8.4 TowerProjectileAttack.cs
+**Dosya**: `Assets/meuthings/Scripts/Building/Attacks/TowerProjectileAttack.cs`
+
+Kule mermi saldırısı. Multi-target, splash, pierce desteği.
+
+**TryAttack() Akışı:**
+```
+1. GetEffectiveRange() ile menzil hesapla
+2. FindNearestEnemy() ile hedef bul
+3. Multi-target aktifse:
+   → PerformMultiTargetAttack() (birincil + ek hedefler)
+   → Ek hedefler 0.75× hasar alır
+4. Değilse:
+   → PerformAttackRoutine() (tek hedef, projectileCount kadar mermi)
+5. Cooldown'u ayarla
+```
+
+**FireProjectile() Detayı:**
+```
+1. Kuleyi hedefe döndür
+2. GetEffectiveDamage() ile hasar hesapla (split damage varsa 0.75×)
+3. TowerDamageCoordinator.ReserveDamage() → Overkill önleme
+   → reservedDamage 0 ise ateş etme (hedef zaten ölecek)
+4. GetPredictedPosition() ile tahmin edilen hedef pozisyonu al
+5. SimpleObjectPool'dan mermi spawn et
+6. ArcProjectileController.Fire() ile fırlat
+7. onImpact callback: HandleImpact()
+```
+
+**HandleImpact() Detayı:**
+```
+1. TowerDamageCoordinator.ReleaseClaim()
+2. Birincil hedefe hasar ver
+3. TowerDamageCoordinator.ConfirmDamage()
+4. Mana Siphon: Düşman öldüyse kuleye mana ekle
+5. Splash: AoE hasar (yarıçap içindeki düşmanlara)
+6. Pierce: Yakındaki ek düşmanlara hasar
+```
+
+---
+
+## 9. Tower Upgrade Sistemi
+
+### 9.1 TowerUpgradeData.cs (ScriptableObject)
+**Dosya**: `Assets/meuthings/Scripts/Building/TowerUpgradeData.cs`
+**Oluşturma**: `Assets > Create > Building > Tower Upgrade`
+
+**Tüm Alanlar:**
+```csharp
+// Identity
+string upgradeName;
+Sprite icon;
+string description;
+
+// Requirements
+int requiredTowerLevel;           // Gerekli kule seviyesi
+TowerUpgradeData prerequisiteUpgrade; // Önkoşul upgrade (null = yok)
+int goldCost;
+int soulCost;
+bool isStackable;                 // Birden fazla uygulanabilir mi?
+int maxStacks;
+
+// Tower Stat Bonuses
+float hpBonus;                    // HP ekleme
+float hpMultiplier;               // HP çarpanı (1.0 = değişiklik yok)
+float manaCapacityBonus;
+float manaCapacityMultiplier;
+float manaEfficiencyMultiplier;   // 0.75 = -25% mana maliyeti
+
+// Attack Stat Bonuses
+float damageMultiplier;           // 1.3 = +30% hasar
+float cooldownMultiplier;         // 0.8 = -20% cooldown
+float rangeBonus;
+
+// Special Effects
+bool enablePierce;     int pierceCount;           float pierceDamageMultiplier;
+bool enableSplash;     float splashRadius;        float splashDamageMultiplier;
+bool enableMultiTarget; int additionalTargets;    float splitDamageMultiplier;
+bool enableSlowEffect; float slowPercentage;      float slowDuration;
+bool enableManaSiphon; float manaPerKill;
+bool enableChainLightning; int chainCount;        float chainRange;
+bool enableCriticalStrike; float criticalChance;  float criticalMultiplier;
+bool enableHealthRegen; float healthRegenPerSecond;
+bool enableManaRegen;  float manaRegenPerSecond;
+
+// Visual
+GameObject upgradeParticleEffect;
+Color towerGlowColor;
+float glowIntensity;
+```
+
+### 9.2 TowerUpgradeManager.cs (Singleton)
+**Dosya**: `Assets/meuthings/Scripts/Building/TowerUpgradeManager.cs`
+
+Upgrade UI paneli yönetimi. Kule seçimi ve upgrade satın alma.
+
+**Akış:**
+```
+1. Oyuncu sol tıkla kuleye tıklar
+2. TrySelectTower() → Physics.Raycast ile Tower bulur
+3. SelectTower(tower) → ShowUpgradePanel(tower)
+4. PopulateUpgradeButtons() → CanShowUpgrade() + CanAffordUpgrade() kontrolü
+5. Oyuncu butona tıklar → TryPurchaseUpgrade()
+6. Para kes → tower.ApplyUpgrade() → UI yenile
+```
+
+**Kontroller:**
+- `CanShowUpgrade()`: Tower level, prerequisite, stack limiti kontrolleri
+- `CanAffordUpgrade()`: Gold ve Soul yeterliliği
+
+### 9.3 TowerUpgradeButton.cs
+**Dosya**: `Assets/meuthings/Scripts/Building/TowerUpgradeButton.cs`
+
+UI buton bileşeni. `[RequireComponent(typeof(Button))]`
+
+**Initialize():**
+```csharp
+public void Initialize(TowerUpgradeData data, bool canAfford, Action onClick)
+{
+    // İkon, isim, açıklama, maliyet metinlerini güncelle
+    // Button.interactable = canAfford
+    // onClick listener ekle
+    // canvasGroup.alpha = canAfford ? 1 : 0.5
+}
+```
+
+---
+
+## 10. Tower Damage Coordinator
+
+### TowerDamageCoordinator.cs (Singleton)
+**Dosya**: `Assets/meuthings/Scripts/Building/TowerDamageCoordinator.cs`
+
+**Amaç**: Birden fazla kulenin aynı düşmana gereğinden fazla saldırmasını önler (overkill prevention).
+
+**Inspector Ayarları:**
+| Alan | Varsayılan | Açıklama |
+|------|-----------|----------|
+| `maxClaimsPerEnemy` | 2 | Bir düşmana aynı anda kaç kule saldırabilir |
+| `reservationExpireTime` | 3s | Rezervasyon ne kadar süre geçerli |
+
+**Veri Yapıları:**
+```csharp
+Dictionary<Enemy, float> _reservedDamage;        // Düşmana rezerve edilen toplam hasar
+Dictionary<Enemy, int>   _claimCount;             // Düşmana claim eden kule sayısı
+Dictionary<Enemy, float> _reservationTimestamps;  // Son rezervasyon zamanı
+```
+
+**Public API:**
+
+| Metod | İmza | Açıklama |
+|-------|------|----------|
+| `GetEffectiveHP` | `float GetEffectiveHP(Enemy)` | Gerçek HP - rezerve hasar |
+| `IsWorthAttacking` | `bool IsWorthAttacking(Enemy)` | Effective HP > 0 VE claim limiti aşılmamış |
+| `ReserveDamage` | `float ReserveDamage(Enemy, float damage, out bool claimGranted)` | Hasar rezerve et, gerçek rezerve miktarını döndür |
+| `ReleaseClaim` | `void ReleaseClaim(Enemy)` | Claim sayısını 1 azalt |
+| `ConfirmDamage` | `void ConfirmDamage(Enemy, float damage)` | Hasar gerçekleşti, rezervasyonu düş |
+
+**Akış (Kule açısından):**
+```
+1. Kule hedef arıyor
+   → TowerDamageCoordinator.IsWorthAttacking(enemy)
+   → true ise: Bu düşmana saldır
+
+2. Mermi ateşlenmeden önce
+   → ReserveDamage(enemy, damage, out claim)
+   → reservedDamage 0 dönerse → Ateş etme (overkill olacak)
+
+3. Mermi hedefe ulaştığında
+   → ReleaseClaim(enemy) → Claim'i serbest bırak
+   → enemy.TakeDamage(damage) → Hasar ver
+   → ConfirmDamage(enemy, damage) → Rezervasyonu düş
+
+4. Düşman ölürse
+   → Enemy.OnEnemyDeath event → CleanupEnemy() → Tüm verileri temizle
+
+5. Reservation expire (3s)
+   → Update() → CleanupExpiredReservations()
+```
+
+---
+
+## 11. Enemy Sistemi
+
+### 11.1 EnemyData.cs (ScriptableObject)
+**Dosya**: `Assets/meuthings/Scripts/Enemy/EnemyData.cs`
+**Oluşturma**: `Assets > Create > Enemy > Enemy Data`
+
+| Alan | Tip | Açıklama |
+|------|-----|----------|
+| `enemyName` | string | Düşman adı |
+| `prefab` | GameObject | Düşman prefab'ı |
+| `maxHP` | float | Maksimum can |
+| `moveSpeed` | float | Hareket hızı |
+| `damage` | float | Hasar miktarı |
+| `attackRange` | float | Saldırı menzili |
+| `attackCooldown` | float | Saldırı arası bekleme |
+| `detectionRange` | float | Oyuncu/kule algılama menzili |
+| `behaviorType` | `BehaviorType` | `PlayerOnly` veya `Smart` |
+| `attackType` | `AttackType` | `Melee`, `Ranged`, `Both` |
+| `projectilePrefab` | GameObject | Ranged saldırı mermisi |
+| `projectileSpeed` | float | Mermi hızı |
+| `separationRadius` | float | Diğer düşmanlardan ayrılma mesafesi |
+| `separationForce` | float | Ayrılma kuvveti |
+| `goldReward` | int | Öldürünce verilen altın |
+| `soulReward` | int | Öldürünce verilen ruh |
+| `xpReward` | float | Öldürünce verilen XP |
+
+### 11.2 Enemy.cs (MonoBehaviour)
+**Dosya**: `Assets/meuthings/Scripts/Enemy/Enemy.cs`
+
+Düşman runtime davranışı. Hareket, saldırı, durum efektleri ve ölüm mantığı.
+
+**Davranış Tipleri:**
+```csharp
+public enum BehaviorType
+{
+    PlayerOnly, // Sadece oyuncuya saldırır
+    Smart       // Yakındaki kulelere de saldırır (pasif kuleleri yok sayar)
+}
+
+public enum AttackType
+{
+    Melee,   // Yakın dövüş
+    Ranged,  // Uzaktan (mermi)
+    Both     // İkisi de (mesafeye göre)
+}
+```
+
+**Temel Propertyler:**
+```csharp
+public float CurrentHP { get; }
+public bool IsDead { get; }
+public Vector3 Velocity { get; }        // Predictive targeting için
+public EnemyData Data { get; }
+
+// Static Event
+public static event Action<Enemy> OnEnemyDeath;
+```
+
+**Temel Metodlar:**
+| Metod | Açıklama |
+|-------|----------|
+| `Initialize(EnemyData data)` | Düşmanı başlatır (spawn sonrası) |
+| `TakeDamage(float amount)` | Hasar verir, 0'a düşerse öldürür |
+| `ApplyKnockback(Vector3 dir, float force)` | İtme kuvveti uygular |
+| `ApplySlow(float percentage, float duration)` | Yavaşlatma efekti |
+| `ApplyStun(float duration)` | Sersemletme efekti |
+
+**Hareket Mantığı (Throttled - 0.1s):**
+```
+LogicUpdate() her 0.1s'de bir çalışır:
+
+1. Hedef Seçimi:
+   - PlayerOnly: Daima oyuncuya git
+   - Smart:
+     → Yakında pasif olmayan kule var mı? (SpatialGrid.GetNearestTower)
+     → Varsa kuleye git
+     → Yoksa oyuncuya git
+
+2. Hareket:
+   - Hedefe doğru yönelim hesapla
+   - Separation (ayrılma): Yakın düşmanlardan uzaklaş (boid davranışı)
+     → SpatialGrid.GetNeighbors() ile yakındaki düşmanları bul
+     → Her yakın düşmandan uzaklaşma vektörü hesapla
+   - Obstacle Avoidance: SphereCast ile engel kontrolü
+     → Engel varsa yönü sağa/sola kaydır
+   - Stun aktifse hareket etme
+   - Slow aktifse moveSpeed × (1 - slowPercentage)
+
+3. Saldırı:
+   - Hedefe yeterince yakınsa:
+     - Melee: Direkt hasar ver
+     - Ranged: Mermi fırlat (DummyProjectile pool'dan)
+     - Both: Mesafeye göre seç
+   - Cooldown yönetimi
+```
+
+**Update() (Her frame):**
+```csharp
+// Sadece pozisyon interpolasyonu ve knockback uygulama
+// Ağır mantık LogicUpdate()'de
+```
+
+**Ölüm:**
+```csharp
+void Die()
+{
+    // Ödülleri dağıt
+    PlayerStats.Instance.AddGold(data.goldReward);
+    PlayerStats.Instance.AddSoul(data.soulReward);
+    PlayerStats.Instance.AddXP(data.xpReward);
+
+    // Event fırlat
+    OnEnemyDeath?.Invoke(this);
+
+    // SpatialGrid'den kaldır
+    SpatialGrid.Instance.Remove(this);
+
+    // Pool'a geri dön
+    SimpleObjectPool.Instance.ReturnToPool(gameObject);
+}
+```
+
+**IPoolable Implementasyonu:**
+```csharp
+// OnSpawnFromPool() → State'i sıfırla (HP, slow, stun, hedef)
+// OnReturnToPool() → Temizlik
+```
+
+### 11.3 EnemySpawner.cs (Singleton)
+**Dosya**: `Assets/meuthings/Scripts/Enemy/EnemySpawner.cs`
+
+Dalga bazlı veya sürekli düşman spawn sistemi.
+
+**Inspector Alanları:**
+| Alan | Açıklama |
+|------|----------|
+| `enemyTypes` | EnemyData dizisi (spawn edilebilir düşmanlar) |
+| `spawnInterval` | Spawn aralığı (saniye) |
+| `maxActiveEnemies` | Aynı anda maksimum düşman sayısı |
+| `scalingType` | `Linear`, `Polynomial`, `Exponential` |
+| `scalingFactor` | Ölçekleme katsayısı |
+| `mapBounds` | Spawn alanı sınırları |
+
+**Ölçekleme Tipleri:**
+```csharp
+public enum ScalingType { Linear, Polynomial, Exponential }
+
+// Dalga sayısına göre düşman sayısı/gücü artar:
+// Linear:      base + wave × factor
+// Polynomial:  base × Pow(wave, factor)
+// Exponential: base × Pow(factor, wave)
+```
+
+**Spawn Mantığı:**
+```
+1. spawnInterval süre dolunca
+2. Aktif düşman sayısı < maxActiveEnemies ise
+3. Rastgele EnemyData seç
+4. Harita sınırları içinde rastgele pozisyon belirle
+5. SimpleObjectPool'dan enemy spawn et
+6. enemy.Initialize(data) çağır
+7. SpatialGrid'e kaydet
+```
+
+---
+
+## 12. Spatial Grid (Uzamsal Bölümleme)
+
+### SpatialGrid.cs (Singleton)
+**Dosya**: `Assets/meuthings/Scripts/Utils/SpatialGrid.cs`
+
+2000+ düşman ile performanslı çalışmak için hücre bazlı uzamsal bölümleme sistemi.
+
+**Çalışma Prensibi:**
+```
+Dünya, cellSize × cellSize hücrelere bölünür.
+Her düşman/kule bir hücreye kaydedilir.
+Proximity sorguları sadece hedef hücre + komşu hücrelerde arar.
+→ Physics.OverlapSphere'ın O(n) yerine O(k) (k = yakındaki objeler)
+```
+
+**Inspector:**
+| Alan | Varsayılan | Açıklama |
+|------|-----------|----------|
+| `cellSize` | 5f | Hücre boyutu |
+
+**Veri Yapıları:**
+```csharp
+Dictionary<Vector2Int, List<Enemy>> _grid;    // Hücre → Düşman listesi
+Dictionary<Vector2Int, List<Tower>> _towerGrid; // Hücre → Kule listesi
+Dictionary<Enemy, Vector2Int> _enemyCells;     // Düşman → Hangi hücrede
+Dictionary<Tower, Vector2Int> _towerCells;     // Kule → Hangi hücrede
+```
+
+**Public API - Düşman:**
+| Metod | Açıklama |
+|-------|----------|
+| `Register(Enemy)` | Düşmanı grid'e kaydet |
+| `Remove(Enemy)` | Düşmanı grid'den kaldır |
+| `Move(Enemy)` | Düşmanın hücresini güncelle (hareket ettiyse) |
+| `GetNearestEnemy(Vector3 pos, float range, int layerMask, bool validateTag, string tag)` | En yakın düşmanı bul |
+| `GetNeighbors(Vector3 pos, float range, List<Enemy> results, int maxCount = -1)` | Menzil içindeki düşmanları listele |
+| `GetEnemiesInRadius(Vector3 center, float radius, List<Enemy> results)` | Yarıçap içindeki düşmanları listele (static cached list ile GC-friendly) |
+
+**Public API - Kule:**
+| Metod | Açıklama |
+|-------|----------|
+| `RegisterTower(Tower)` | Kuleyi grid'e kaydet |
+| `RemoveTower(Tower)` | Kuleyi grid'den kaldır |
+| `GetNearestTower(Vector3 pos, float range, bool excludePassive)` | En yakın kuleyi bul |
+
+**Önemli Detay - GC Optimizasyonu:**
+```csharp
+// GetEnemiesInRadius static bir List kullanır:
+private static List<Enemy> _sharedResults = new List<Enemy>(256);
+
+public void GetEnemiesInRadius(Vector3 center, float radius, List<Enemy> results)
+{
+    results.Clear();
+    // _sharedResults'ı kullanmaz, parametre olarak gelen list'e yazar
+    // Her çağrıda new List oluşturmaz
+}
+```
+
+**Hücre Hesaplama:**
+```csharp
+Vector2Int GetCell(Vector3 worldPos)
+{
+    return new Vector2Int(
+        Mathf.FloorToInt(worldPos.x / cellSize),
+        Mathf.FloorToInt(worldPos.z / cellSize) // Y ekseni yok sayılır
+    );
+}
+```
+
+---
+
+## 13. Object Pooling Sistemi
+
+### SimpleObjectPool.cs (Singleton)
+**Dosya**: `Assets/meuthings/Scripts/Utils/SimpleObjectPool.cs`
+
+**Amaç**: Sık oluşturulan/yok edilen GameObjectleri yeniden kullanarak GC yükünü azaltır.
+
+**IPoolable Interface:**
+```csharp
+public interface IPoolable
+{
+    void OnSpawnFromPool();  // Pool'dan çıkarıldığında → State'i sıfırla
+    void OnReturnToPool();   // Pool'a geri döndürüldüğünde → Temizlik
+}
+```
+
+**Execution Order**: `[DefaultExecutionOrder(-100)]` → Diğer sistemlerden önce başlar
+
+**Veri Yapıları:**
+```csharp
+Dictionary<string, Queue<GameObject>> poolDictionary;  // Key → Objeler kuyruğu
+Dictionary<GameObject, IPoolable[]> poolableCache;     // IPoolable cache (perf)
+List<PoolItem> prewarmItems;                            // Inspector'dan ön-ısıtma
+```
+
+**PoolItem:**
+```csharp
+[System.Serializable]
+public struct PoolItem
+{
+    public GameObject prefab;
+    public int amount;     // Ön-oluşturma sayısı
+}
+```
+
+**Public API:**
+
+| Metod | İmza | Açıklama |
+|-------|------|----------|
+| `SpawnFromPool` | `GameObject SpawnFromPool(GameObject prefab, Vector3 pos, Quaternion rot)` | Pool'dan obje çeker (yoksa yenisini oluşturur) |
+| `ReturnToPool` | `void ReturnToPool(GameObject obj)` | Objeyi pool'a geri gönderir |
+
+**SpawnFromPool Akışı:**
+```
+1. Key = GetPoolKey(prefab.name) → "(Clone)" suffix'lerini temizle
+2. Pool'da obje var mı?
+   → Hayır: CreateNewObject() ile yeni oluştur
+3. Dequeue ile obje al
+4. Obje destroy edilmiş mi? (null kontrol)
+   → Evet: Yeni instantiate et
+5. SetActive(true)
+6. Pozisyon ve rotasyon ayarla
+7. NotifySpawn() → IPoolable.OnSpawnFromPool() çağır
+8. Objeyi döndür
+```
+
+**ReturnToPool Akışı:**
+```
+1. NotifyReturn() → IPoolable.OnReturnToPool() çağır
+2. SetActive(false)
+3. Key = GetPoolKey(name) → "(Clone)" temizle
+4. İsmi de temizle (obj.name = key)
+5. Queue'ya geri ekle
+```
+
+**Pool Key:**
+```csharp
+private string GetPoolKey(string name)
+{
+    // "Bullet(Clone)(Clone)" → "Bullet"
+    while (name.EndsWith("(Clone)"))
+    {
+        name = name.Substring(0, name.Length - "(Clone)".Length).TrimEnd();
+    }
+    return name;
+}
+```
+
+> **ÖNEMLİ**: Pool `prefab.name` kullanır. Klonlanan prefab'ların adı değiştirilmemeli.
+
+---
+
+## 14. Input ve Karakter Kontrol
+
+### 14.1 IsometricCharacterController.cs
+**Dosya**: `Assets/meuthings/Scripts/IsometricCharacterController.cs`
+
+Unity CharacterController + New Input System tabanlı izometrik karakter hareketi.
+
+**Inspector Alanları:**
+| Alan | Açıklama |
+|------|----------|
+| `moveSpeed` | Hareket hızı |
+| `rotationSpeed` | Dönüş hızı |
+| `gravity` | Yerçekimi kuvveti |
+| `isometricAngle` | İzometrik açı ofseti (45°) |
+
+**Input Binding:**
+- **Move**: WASD / Sol Analog → `OnMove(InputValue)`
+- **Sprint**: Left Shift / L3 → Hız çarpanı
+
+**Hareket Mantığı:**
+```csharp
+void Update()
+{
+    // 1. Input vektörünü al
+    Vector3 moveDir = new Vector3(moveInput.x, 0, moveInput.y);
+
+    // 2. İzometrik rotasyon uygula (45°)
+    moveDir = Quaternion.Euler(0, isometricAngle, 0) * moveDir;
+
+    // 3. Yerçekimi
+    _verticalVelocity += gravity * deltaTime;
+
+    // 4. CharacterController.Move()
+    Vector3 move = moveDir * moveSpeed + Vector3.up * _verticalVelocity;
+    controller.Move(move * deltaTime);
+
+    // 5. Karakter yönelimi (hareket yönüne dön)
+    if (moveDir != Vector3.zero)
+        transform.rotation = Quaternion.Slerp(current, target, rotationSpeed * dt);
+}
+```
+
+**Auto-Move Sistemi (BuildingManager tarafından kullanılır):**
+```csharp
+public void MoveToTarget(Vector3 target, System.Action onComplete)
+// → Hedefe otomatik yürür, hedefe varınca onComplete callback çağırır
+
+public void CancelAutoMove()
+// → Otomatik yürümeyi iptal eder
+
+public void CompleteAutoMove()
+// → Hedefe ulaştığında çağrılır
+```
+
+### 14.2 IsometricCameraFollow.cs
+**Dosya**: `Assets/meuthings/Scripts/IsometricCameraFollow.cs`
+
+Basit smooth takip kamerası.
+
+```csharp
+public Transform target;        // Takip edilecek obje
+public Vector3 offset;          // Kamera ofseti
+public float smoothSpeed = 0.125f;
+
+void LateUpdate()
+{
+    Vector3 desired = target.position + offset;
+    Vector3 smoothed = Vector3.Lerp(transform.position, desired, smoothSpeed);
+    transform.position = smoothed;
+}
+```
+
+### 14.3 ShamanManaTransfer.cs
+**Dosya**: `Assets/meuthings/Scripts/Building/ShamanManaTransfer.cs`
+
+Oyuncudan kulelere otomatik/manuel mana transferi.
+
+**Mekanikler:**
+1. **Otomatik Transfer**: `transferRange` içindeki kulelere saniyede `manaPerSecond` mana aktarır
+2. **E Tuşu**: En yakın mana-ihtiyaçlı kuleye `interactFillAmount` kadar mana doldurur
+3. Mana PlayerStats'tan okunur/harcanır
+
+**Transfer Dağılımı:**
+```csharp
+float manaPerTower = manaPerSecond * Time.deltaTime / _towersInRange.Count;
+// Mana eşit olarak dağıtılır
+// Zaten dolu kuleleri atlar
+// Oyuncunun manası bitince durur
+```
+
+### 14.4 Input Action Map Yapısı
+
+**Player Map:**
+| Action | Keyboard | Gamepad |
+|--------|----------|---------|
+| Move | WASD / Arrows | Left Stick |
+| Look | Mouse Delta | Right Stick |
+| Attack | Left Click / Enter | X Button |
+| Jump | Space | A Button |
+| Sprint | Left Shift | L3 |
+| Interact | E (Hold) | Y Button |
+| Previous/Next | 1/2 | D-Pad Left/Right |
+
+**Building Map:**
+| Action | Keyboard |
+|--------|----------|
+| Build Toggle | B |
+| Place | Left Click |
+| Cancel | Right Click |
+| Select Tower 1-9 | Numara tuşları |
+| ToggleUpgradeMenu | (Tanımlanmış) |
+
+**UI Map:** Standart navigasyon, submit, cancel, pointer
+
+---
+
+## 15. Save/Load Sistemi
+
+### SaveManager.cs (Singleton - DontDestroyOnLoad)
+**Dosya**: `Assets/meuthings/Scripts/Utils/SaveManager.cs`
+
+PlayerPrefs kullanarak JSON serileştirme ile kayıt/yükleme.
+
+**Kayıt Yapısı:**
+```csharp
+GameSaveData
+├── PlayerSaveData (health, mana, gold, soul, level, xp)
+├── BuildingSaveData
+│   └── List<TowerSaveData> (her kule: towerDataName, gridPos, HP, mana, upgradeLevel, upgrades, isPassive)
+├── PlayerAttackUpgradeSaveData
+│   └── List<AttackTierEntry> (attackName → tier)
+└── timestamp (kayıt zamanı)
+```
+
+**Public API:**
+| Metod | Açıklama |
+|-------|----------|
+| `SaveGame()` | Tüm oyun durumunu kaydeder |
+| `LoadGame()` | Kaydı yükler |
+| `DeleteSave()` | Kaydı siler |
+| `HasSaveData()` | Kayıt var mı? |
+
+**SaveGame Akışı:**
+```
+1. PlayerStats.GetSaveData() → PlayerSaveData
+2. FindObjectsByType<Tower>() → Her tower.GetSaveData() → TowerSaveData listesi
+3. PlayerAttackUpgradeManager.GetSaveData() → attackName/tier listesi
+4. JsonUtility.ToJson() → JSON string
+5. PlayerPrefs.SetString(SAVE_KEY, json)
+```
+
+**LoadGame Akışı:**
+```
+1. PlayerPrefs.GetString(SAVE_KEY) → JSON
+2. JsonUtility.FromJson<GameSaveData>() → Deserialize
+3. PlayerStats.LoadSaveData() → Oyuncu durumunu yükle
+4. Mevcut kuleleri Destroy et
+5. Her TowerSaveData için:
+   → Resources.Load<TowerData>(name) ile TowerData bul
+   → Instantiate + Initialize + LoadSaveData
+   → GridSystem.PlaceTower + SpatialGrid.RegisterTower
+6. PlayerAttackUpgradeManager.LoadSaveData() → Tier'ları yükle
+```
+
+**TowerSaveData.cs:**
+```csharp
+[System.Serializable]
+public class TowerSaveData
+{
+    public string towerDataName;
+    public Vector2Int gridPosition;
+    public float currentHP;
+    public float currentMana;
+    public int upgradeLevel;
+    public List<string> appliedUpgradeNames;
+    public bool isPassive;
+}
+```
+
+> **DİKKAT**: Kule yüklemesi `Resources.Load<TowerData>()` kullanır. TowerData asset'leri `Resources/TowerData/` klasöründe olmalı.
+
+---
+
+## 16. Yardımcı Scriptler
+
+### 16.1 BillboardSprite.cs
+**Dosya**: `Assets/meuthings/Scripts/BillboardSprite.cs`
+
+Sprite'ı her zaman kameraya döndürür. `LateUpdate()` içinde `transform.rotation = camera.rotation`.
+
+### 16.2 AdvancedBillboard.cs
+**Dosya**: `Assets/meuthings/Scripts/Utils/AdvancedBillboard.cs`
+
+İki mod destekler:
+- **CameraForward**: Kameranın baktığı yöne paralel döner (düz)
+- **LookAtCamera**: Kameranın pozisyonuna bakar (perspektif)
+
+Eksen kilitleme desteği: lockX, lockY, lockZ
+
+### 16.3 CharacterPush.cs
+**Dosya**: `Assets/meuthings/Scripts/CharacterPush.cs`
+
+`[RequireComponent(typeof(CharacterController))]`
+
+CharacterController ile Rigidbody objelerini itmek için. `OnControllerColliderHit` callback'ini kullanır.
+
+### 16.4 ProjectileVisual.cs
+**Dosya**: `Assets/meuthings/Scripts/Building/ProjectileVisual.cs`
+
+Basit Lerp tabanlı mermi hareketi. `Initialize(start, target, travelTime)` ile başlatılır. Smoothstep opsiyonel. Hedefe ulaşınca `Destroy(gameObject)`.
+
+### 16.5 DummyProjectile.cs
+**Dosya**: `Assets/meuthings/Scripts/Combat/Attacks/DummyProjectile.cs`
+
+Basit `MoveTowards` mermi. Hedefe ulaşınca pool'a döner. Enemy ranged saldırıları için kullanılır.
+
+### 16.6 AutoSceneSetup.cs (Editor Only)
+**Dosya**: `Assets/meuthings/Scripts/Utils/AutoSceneSetup.cs`
+
+`[InitializeOnLoad]` ile editör yüklendiğinde çalışır. Sahnede `ObjectPool` objesi yoksa otomatik oluşturur.
+
+### 16.7 PerformanceStats.cs
+**Dosya**: `Assets/meuthings/Scripts/Utils/PerformanceStats.cs`
+
+FPS, bellek kullanımı ve donanım bilgilerini ekranda gösterir. `OnGUI()` kullanır.
+
+### 16.8 BuildingTestInput.cs
+**Dosya**: `Assets/meuthings/Scripts/Building/BuildingTestInput.cs`
+
+Test scripti. B ile build mode, 1-9 ile kule seçimi.
+
+### 16.9 PlayerAttackUpgradeTester.cs
+**Dosya**: `Assets/meuthings/Scripts/Combat/PlayerAttackUpgradeTester.cs`
+
+Test scripti. T/Y/U/I tuşları ile upgrade test eder. P tuşu ile mevcut stats'ı loglar.
+
+---
+
+## 17. Yeni İçerik Ekleme Rehberi
+
+### 17.1 Yeni Oyuncu Saldırı Tipi Ekleme
+
+**Adım 1**: AttackData subclass oluştur (ScriptableObject)
+```csharp
+[CreateAssetMenu(menuName = "Attacks/My New Attack")]
+public class MyAttackData : AttackData
+{
+    [Header("My Attack Settings")]
+    public float mySpecialValue;
+    public GameObject myEffectPrefab;
+}
+```
+
+**Adım 2**: AttackBehaviour subclass oluştur (MonoBehaviour)
+```csharp
+public class MyAttackBehaviour : AttackBehaviour
+{
+    private MyAttackData _data;
+
+    public void SetData(MyAttackData data)
+    {
+        _data = data;
+        _attackData = data; // Base class reference
+    }
+
+    protected override void TryAttack()
+    {
+        float range = GetEffectiveRange();      // Upgrade dahil
+        Transform target = FindNearestEnemy(range);
+        if (target == null) return;
+
+        float damage = GetEffectiveDamage();     // Upgrade dahil
+
+        // Saldırı mantığını uygula
+        // ...
+
+        currentCooldown = GetEffectiveCooldown(); // Upgrade dahil
+    }
+}
+```
+
+**Adım 3**: Factory oluştur
+```csharp
+public class MyAttackFactory : IAttackFactory
+{
+    public AttackBehaviour CreateBehaviour(GameObject owner, AttackData data)
+    {
+        var comp = owner.AddComponent<MyAttackBehaviour>();
+        comp.SetData((MyAttackData)data);
+        return comp;
+    }
+}
+```
+
+**Adım 4**: Factory'yi registry'e kaydet (`AttackFactoryRegistry.cs`)
+```csharp
+private static void RegisterDefaultFactories()
+{
+    // ... mevcut factory'ler ...
+    Register<MyAttackData>(new MyAttackFactory());
+}
+```
+
+> **UYARI**: Eğer yeni tip başka bir tipten türüyorsa (ör: MyAttackData : ProjectileAttackData), derived tipi ÖNCEki satıra ekle!
+
+**Adım 5**: ScriptableObject asset oluştur
+- Unity'de `Assets > Create > Attacks > My New Attack`
+- Değerleri doldur, visualPrefab ata
+
+**Adım 6**: Test et
+- PlayerAttackManager'a runtime'da `AddAttack(myAttackData)` ile ekle
+
+### 17.2 Yeni Düşman Tipi Ekleme
+
+1. `Assets > Create > Enemy > Enemy Data` ile EnemyData oluştur
+2. Stats, behavior type, attack type, ödülleri ayarla
+3. Enemy component'lı prefab oluştur
+4. EnemySpawner'ın `enemyTypes` dizisine ekle
+
+### 17.3 Yeni Kule Tipi Ekleme
+
+1. `Assets > Create > Building > Tower Data` ile TowerData oluştur
+2. HP, mana, yerleştirme maliyeti ayarla
+3. `Assets > Create > Building > Tower Projectile Attack` ile saldırı verisi oluştur
+4. TowerData'nın `attacks` listesine ekle
+5. Visual mesh ile prefab oluştur (Tower component'lı)
+6. BuildingManager'ın `availableTowers` listesine ekle
+
+### 17.4 Yeni Kule Upgrade Ekleme
+
+1. `Assets > Create > Building > Tower Upgrade` ile TowerUpgradeData oluştur
+2. Gereksinim, maliyet ve bonusları ayarla
+3. TowerUpgradeManager'ın `_availableUpgrades` listesine ekle
+
+### 17.5 Yeni Kule Fusion Kuralı Ekleme
+
+1. `Assets > Create > Building > Tower Fusion` ile TowerFusionData oluştur
+2. `tower1`, `tower2`, `resultTower` ata
+3. BuildingManager'ın `fusionRules` listesine ekle
+
+### 17.6 Yeni Kule Saldırı Tipi Ekleme
+
+Eğer mevcut `TowerProjectileAttack` yetmiyorsa:
+
+1. `TowerAttackData` subclass oluştur
+2. `TowerAttackBehaviour` subclass oluştur
+3. `Tower.ConfigureAttackBehaviours()` içinde yeni case ekle
+
+---
+
+## 18. Performans Kuralları
+
+Projede 2000+ düşman ile çalışma hedefi var. Bu kuralları HER ZAMAN uygula:
+
+### Kural 1: SpatialGrid Kullan
+```csharp
+// YANLIŞ ❌
+Collider[] cols = Physics.OverlapSphere(pos, range, layerMask);
+
+// DOĞRU ✅
+List<Enemy> enemies = new List<Enemy>();
+SpatialGrid.Instance.GetEnemiesInRadius(pos, range, enemies);
+```
+
+### Kural 2: Object Pool Kullan
+```csharp
+// YANLIŞ ❌
+Instantiate(prefab, pos, rot);
+Destroy(obj);
+
+// DOĞRU ✅
+SimpleObjectPool.Instance.SpawnFromPool(prefab, pos, rot);
+SimpleObjectPool.Instance.ReturnToPool(obj);
+```
+
+### Kural 3: Kare Mesafe Karşılaştır
+```csharp
+// YANLIŞ ❌
+float dist = Vector3.Distance(a, b);
+if (dist < range) { }
+
+// DOĞRU ✅
+float distSqr = (a - b).sqrMagnitude;
+if (distSqr < range * range) { }
+```
+
+### Kural 4: Throttled Update
+```csharp
+// YANLIŞ ❌ (Her frame pahalı işlem)
+void Update() { CheckAllEnemies(); }
+
+// DOĞRU ✅
+private float _nextUpdate;
+void Update()
+{
+    if (Time.time >= _nextUpdate)
+    {
+        _nextUpdate = Time.time + 0.1f; // 100ms
+        CheckAllEnemies();
+    }
+}
+```
+
+### Kural 5: GC Allocation Kaçın
+```csharp
+// YANLIŞ ❌ (Her çağrıda new list)
+List<Enemy> result = new List<Enemy>();
+
+// DOĞRU ✅ (Reuse list)
+private List<Enemy> _reusableList = new List<Enemy>();
+void Query()
+{
+    _reusableList.Clear();
+    SpatialGrid.Instance.GetEnemiesInRadius(pos, range, _reusableList);
+}
+```
+
+### Kural 6: Debug.Log Sadece Editor'da
+```csharp
+#if UNITY_EDITOR
+Debug.Log("Geliştirici mesajı");
+#endif
+```
+
+---
+
+## 19. Sık Yapılan Hatalar
+
+### 1. Singleton Sırası
+Manager'lar `Awake()` içinde init olur. Bir manager'ın `Awake()`'i diğerine bağımlıysa sıralama sorunu çıkar.
+- **Çözüm**: `FindFirstObjectByType()` fallback kullan (CombatManager gibi)
+- **Çözüm**: `[DefaultExecutionOrder]` attribute kullan
+
+### 2. Pool Key Uyumsuzluğu
+Pool `prefab.name` kullanır. Klonlanan objelere "(Clone)" eklenir.
+- **Çözüm**: `GetPoolKey()` otomatik temizler ama obje adını değiştirmeyin
+
+### 3. Grid Y Ekseni
+Grid 2D'dir. `WorldToGrid()` Y eksenini yok sayar, `GridToWorld()` Y=0 döner.
+- **Dikkat**: Kuleler her zaman Y=0'da yerleşir
+
+### 4. Pasif Kule ve Smart Düşmanlar
+Smart düşmanlar pasif kuleleri YOK SAYAR. Bu beklenen davranıştır.
+- Pasif kulenin mana dolduğunda tekrar hedef olur
+
+### 5. Input Map Çakışmaları
+Building ve Player map'leri aynı anda aktif olmamalı.
+- `StartBuilding()` Building map'i aktive eder
+- `CancelBuilding()` Player map'e döner
+- UI açıkken sol tık yanlış yere kule koyabilir → `EventSystem.IsPointerOverGameObject()` kontrolü var
+
+### 6. Factory Registry Sırası
+Derived tipler base tiplerden ÖNCE kayıt edilmeli.
+- **YANLIŞ**: `Register<ProjectileAttackData>()` sonra `Register<ExplosiveProjectileData>()`
+- **DOĞRU**: `Register<ExplosiveProjectileData>()` sonra `Register<ProjectileAttackData>()`
+
+### 7. Türkçe Encoding
+Bazı dosya/klasör adları Türkçe karakterler içerir (ör: ö, ü, ç, ı). UTF-8 encoding kullanın.
+
+### 8. Enemy.OnEnemyDeath Static Event
+Bu event STATIC'tir. Subscribe olurken `OnDisable`'da mutlaka unsubscribe et, yoksa memory leak olur.
+```csharp
+void OnEnable()  { Enemy.OnEnemyDeath += HandleEnemyDeath; }
+void OnDisable() { Enemy.OnEnemyDeath -= HandleEnemyDeath; }
+```
+
+### 9. TowerDamageCoordinator Null Kontrolü
+Tüm kule saldırıları `TowerDamageCoordinator.Instance != null` kontrolü yapar. Coordinator yoksa eski davranışa (coordinator'süz) fallback eder. Sahnede olması önerilir.
+
+### 10. Resources.Load Kule Yükleme
+SaveManager kule yüklerken `Resources.Load<TowerData>("TowerData/" + name)` kullanır. TowerData asset'leri `Assets/Resources/TowerData/` klasöründe olmalı.
+
+---
+
+## Ek: Tüm Script Dosyaları Listesi
+
+| # | Dosya | Satır | Açıklama |
+|---|-------|-------|----------|
+| 1 | Player/PlayerStats.cs | Singleton | Oyuncu runtime durumu |
+| 2 | Player/PlayerData.cs | SO | Oyuncu base değerleri |
+| 3 | Combat/CombatManager.cs | Singleton | Global savaş ayarları |
+| 4 | Combat/PlayerAttackManager.cs | Singleton | Saldırı yöneticisi |
+| 5 | Combat/PlayerAttackUpgradeManager.cs | Singleton | Tier upgrade yöneticisi |
+| 6 | Combat/PlayerAttackUpgradeTester.cs | Test | Upgrade test aracı |
+| 7 | Combat/Attacks/AttackData.cs | Abstract SO | Saldırı base verisi |
+| 8 | Combat/Attacks/AttackBehaviour.cs | Abstract MB | Saldırı base davranışı |
+| 9 | Combat/Attacks/AttackFactory.cs | Interface+9 class | Factory implementasyonları |
+| 10 | Combat/Attacks/AttackFactoryRegistry.cs | Static | Factory registry |
+| 11 | Combat/Attacks/ProjectileAttackData.cs | SO | Mermi verisi |
+| 12 | Combat/Attacks/ProjectileAttackBehaviour.cs | MB | Mermi davranışı |
+| 13 | Combat/Attacks/ArcProjectileController.cs | MB | Eğri mermi hareketi |
+| 14 | Combat/Attacks/OrbitingAttackBehaviour.cs | MB | Orbit davranışı |
+| 15 | Combat/Attacks/OrbitingAttackData.cs | SO | Orbit verisi |
+| 16 | Combat/Attacks/OrbDamageDealer.cs | MB | Orb hasar verici |
+| 17 | Combat/Attacks/AreaDenialAttackBehaviour.cs | MB | Alan kontrol davranışı |
+| 18 | Combat/Attacks/AreaDenialAttackData.cs | SO | Alan kontrol verisi |
+| 19 | Combat/Attacks/Explosive/ExplosiveProjectileBehaviour.cs | MB | Patlayıcı mermi |
+| 20 | Combat/Attacks/Explosive/ExplosiveProjectileData.cs | SO | Patlayıcı verisi |
+| 21 | Combat/Attacks/Nova/NovaAttackBehaviour.cs | MB | Nova davranışı |
+| 22 | Combat/Attacks/Nova/NovaAttackData.cs | SO | Nova verisi |
+| 23 | Combat/Attacks/Nova/NovaPulseController.cs | MB | Pulse kontrolü |
+| 24 | Combat/Attacks/Chain/ChainAttackBehaviour.cs | MB | Zincir davranışı |
+| 25 | Combat/Attacks/Chain/ChainAttackData.cs | SO | Zincir verisi |
+| 26 | Combat/Attacks/PassiveAoE/PassiveAoEAttackBehaviour.cs | MB | Pasif AoE davranışı |
+| 27 | Combat/Attacks/PassiveAoE/PassiveAoEAttackData.cs | SO | Pasif AoE verisi |
+| 28 | Combat/Attacks/Spread/SpreadAttackBehaviour.cs | MB | Spread davranışı |
+| 29 | Combat/Attacks/Spread/SpreadAttackData.cs | SO | Spread verisi |
+| 30 | Combat/Attacks/BounceProjectile/BounceProjectileBehaviour.cs | MB | Seken mermi davranışı |
+| 31 | Combat/Attacks/BounceProjectile/BounceProjectileData.cs | SO | Seken mermi verisi |
+| 32 | Combat/Attacks/PlayerAttackUpgradeData.cs | SO | Saldırı upgrade verisi |
+| 33 | Combat/Attacks/DummyProjectile.cs | MB | Basit mermi |
+| 34 | Building/BuildingManager.cs | Singleton | Kule yerleştirme |
+| 35 | Building/Tower.cs | MB | Kule runtime |
+| 36 | Building/GridSystem.cs | Singleton | Grid yönetimi |
+| 37 | Building/GridCell.cs | Data | Grid hücresi |
+| 38 | Building/TowerData.cs | SO | Kule verisi |
+| 39 | Building/TowerFusionData.cs | SO | Fusion kuralları |
+| 40 | Building/TowerUpgradeData.cs | SO | Kule upgrade verisi |
+| 41 | Building/TowerUpgradeManager.cs | Singleton | Upgrade UI yönetimi |
+| 42 | Building/TowerUpgradeButton.cs | UI | Upgrade butonu |
+| 43 | Building/TowerSaveData.cs | Data | Kule kayıt verisi |
+| 44 | Building/TowerDamageCoordinator.cs | Singleton | Hasar koordinatörü |
+| 45 | Building/ShamanManaTransfer.cs | MB | Mana transfer |
+| 46 | Building/ProjectileVisual.cs | MB | Lerp mermi görseli |
+| 47 | Building/BuildingTestInput.cs | Test | Yapı test inputu |
+| 48 | Building/Attacks/TowerAttackBehaviour.cs | Abstract MB | Kule saldırı base |
+| 49 | Building/Attacks/TowerAttackData.cs | Abstract SO | Kule saldırı base verisi |
+| 50 | Building/Attacks/TowerProjectileData.cs | SO | Kule mermi verisi |
+| 51 | Building/Attacks/TowerProjectileAttack.cs | MB | Kule mermi saldırısı |
+| 52 | Enemy/Enemy.cs | MB | Düşman runtime |
+| 53 | Enemy/EnemySpawner.cs | Singleton | Düşman spawn |
+| 54 | Enemy/EnemyData.cs | SO | Düşman verisi |
+| 55 | Utils/SpatialGrid.cs | Singleton | Uzamsal grid |
+| 56 | Utils/SimpleObjectPool.cs | Singleton | Obje havuzu |
+| 57 | Utils/SaveManager.cs | Singleton | Kayıt sistemi |
+| 58 | Utils/AdvancedBillboard.cs | MB | Gelişmiş billboard |
+| 59 | Utils/AutoSceneSetup.cs | Editor | Otomatik sahne kurulum |
+| 60 | Utils/PerformanceStats.cs | MB | FPS gösterici |
+| 61 | IsometricCharacterController.cs | MB | Karakter hareket |
+| 62 | IsometricCameraFollow.cs | MB | Kamera takip |
+| 63 | BillboardSprite.cs | MB | Basit billboard |
+| 64 | CharacterPush.cs | MB | Fizik itme |
+
+**Kısaltmalar**: SO = ScriptableObject, MB = MonoBehaviour

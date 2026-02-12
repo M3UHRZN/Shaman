@@ -16,12 +16,12 @@ MonoBehaviour:
   icon: {fileID: 0}
   visualPrefab: {fileID: 0}
   baseDamage: 10
-  baseCooldown: 2
+  baseCooldown: 10000
   baseRange: 15
-  projectileCount: 4
-  spreadAngle: 30
-  spreadPattern: 0
-  randomizeAngles: 0
+  projectileCount: 7
+  spreadAngle: 110.1
+  spreadPattern: 1
+  randomizeAngles: 1
   randomVariance: 10
   projectileSpeed: 10
   projectileLifetime: 1.5

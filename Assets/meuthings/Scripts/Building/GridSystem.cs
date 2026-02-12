@@ -112,7 +112,7 @@ public class GridSystem : MonoBehaviour
         if (!IsValidPosition(gridPos)) return;
         _cells[gridPos.x, gridPos.y].tower = tower;
     }
-    
+
     /// <summary>
     /// Hücreden kule kaldır.
     /// </summary>
@@ -120,6 +120,35 @@ public class GridSystem : MonoBehaviour
     {
         if (!IsValidPosition(gridPos)) return;
         _cells[gridPos.x, gridPos.y].tower = null;
+    }
+
+    /// <summary>
+    /// Atomik yerleştirme: Hücre boşsa kuleyi yerleştir ve true döndür.
+    /// Hücre doluysa hiçbir şey yapma ve false döndür.
+    /// Bu metod kontrol ve yerleştirmeyi tek adımda yapar, race condition'ı önler.
+    /// </summary>
+    public bool TryPlaceTower(Vector2Int gridPos, Tower tower)
+    {
+        if (!IsValidPosition(gridPos)) return false;
+        if (_cells[gridPos.x, gridPos.y].IsOccupied) return false;
+
+        _cells[gridPos.x, gridPos.y].tower = tower;
+        return true;
+    }
+
+    /// <summary>
+    /// Atomik fusion: Hücrede beklenen tower varsa onu kaldır ve yeni tower'ı yerleştir.
+    /// Beklenen tower değilse (başka biri araya girmişse) false döndür.
+    /// </summary>
+    public bool TrySwapTower(Vector2Int gridPos, Tower expectedOldTower, Tower newTower)
+    {
+        if (!IsValidPosition(gridPos)) return false;
+
+        Tower current = _cells[gridPos.x, gridPos.y].tower;
+        if (current != expectedOldTower) return false;
+
+        _cells[gridPos.x, gridPos.y].tower = newTower;
+        return true;
     }
     
     /// <summary>
