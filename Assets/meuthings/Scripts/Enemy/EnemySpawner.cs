@@ -175,14 +175,19 @@ public class EnemySpawner : MonoBehaviour
     /// </summary>
     public void SpawnEnemy()
     {
-        if (enemyTypes == null || enemyTypes.Length == 0) return;
+        SpawnEnemy(enemyTypes, new Vector3(mapCenter.x, 0f, mapCenter.y), new Vector3(mapSize.x, 0f, mapSize.y));
+    }
+
+    public void SpawnEnemy(EnemyData[] overrideEnemyTypes, Vector3 overrideCenter, Vector3 overrideSize)
+    {
+        if (overrideEnemyTypes == null || overrideEnemyTypes.Length == 0) return;
         
         // Rastgele düşman türü seç
-        EnemyData enemyData = enemyTypes[Random.Range(0, enemyTypes.Length)];
+        EnemyData enemyData = overrideEnemyTypes[Random.Range(0, overrideEnemyTypes.Length)];
         
         // Harita sınırları içinde tamamen rastgele bir nokta seç
-        float randomX = Random.Range(mapCenter.x - mapSize.x / 2f, mapCenter.x + mapSize.x / 2f);
-        float randomZ = Random.Range(mapCenter.y - mapSize.y / 2f, mapCenter.y + mapSize.y / 2f);
+        float randomX = Random.Range(overrideCenter.x - overrideSize.x / 2f, overrideCenter.x + overrideSize.x / 2f);
+        float randomZ = Random.Range(overrideCenter.z - overrideSize.z / 2f, overrideCenter.z + overrideSize.z / 2f);
         Vector3 spawnPos = new Vector3(randomX, 0f, randomZ);
         
         // Düşman oluştur
@@ -207,10 +212,26 @@ public class EnemySpawner : MonoBehaviour
     /// </summary>
     public void StartWave(int waveNumber, int enemyCount)
     {
-        StartCoroutine(SpawnWave(waveNumber, enemyCount));
+        StartCoroutine(SpawnWave(
+            waveNumber,
+            enemyCount,
+            spawnInterval,
+            enemyTypes,
+            new Vector3(mapCenter.x, 0f, mapCenter.y),
+            new Vector3(mapSize.x, 0f, mapSize.y)));
+    }
+
+    /// <summary>
+    /// Dış sistemler için parametreli wave başlat.
+    /// </summary>
+    public void StartWave(int waveNumber, int enemyCount, float spawnIntervalOverride, EnemyData[] overrideEnemyTypes, Vector3 overrideCenter, Vector3 overrideSize)
+    {
+        float intervalToUse = spawnIntervalOverride > 0f ? spawnIntervalOverride : spawnInterval;
+        EnemyData[] typesToUse = (overrideEnemyTypes != null && overrideEnemyTypes.Length > 0) ? overrideEnemyTypes : enemyTypes;
+        StartCoroutine(SpawnWave(waveNumber, enemyCount, intervalToUse, typesToUse, overrideCenter, overrideSize));
     }
     
-    private IEnumerator SpawnWave(int waveNumber, int enemyCount)
+    private IEnumerator SpawnWave(int waveNumber, int enemyCount, float interval, EnemyData[] waveEnemyTypes, Vector3 waveCenter, Vector3 waveSize)
     {
         _isSpawningWave = true;
         currentWave = waveNumber;
@@ -229,8 +250,8 @@ public class EnemySpawner : MonoBehaviour
                 yield return new WaitForSeconds(1f);
             }
 
-            SpawnEnemy();
-            yield return new WaitForSeconds(spawnInterval);
+            SpawnEnemy(waveEnemyTypes, waveCenter, waveSize);
+            yield return new WaitForSeconds(interval);
         }
         
         _isSpawningWave = false;
@@ -264,6 +285,7 @@ public class EnemySpawner : MonoBehaviour
     
     public int ActiveEnemyCount => activeEnemies.Count;
     public int CurrentWave => currentWave;
+    public bool IsSpawningWave => _isSpawningWave;
 
     public void SetSpawnPaused(bool isPaused)
     {
