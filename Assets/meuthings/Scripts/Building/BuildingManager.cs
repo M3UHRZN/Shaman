@@ -52,6 +52,7 @@ public class BuildingManager : MonoBehaviour
     public bool IsBuilding => _isBuilding;
     public bool IsBuildingModeActive => _isBuilding; // For TowerUpgradeManager compatibility
     public TowerData SelectedTower => _selectedTower;
+    public bool IsPlacementInputLocked => _placementLocked;
     
     private void Awake()
     {
@@ -240,6 +241,20 @@ public class BuildingManager : MonoBehaviour
         {
             _currentTowerIndex = index;
             StartBuilding(availableTowers[index]);
+        }
+    }
+
+    /// <summary>
+    /// Dış sistemler için yerleştirme giriş kilidi.
+    /// true iken place input ve hızlı click placement engellenir.
+    /// </summary>
+    public void SetPlacementInputLocked(bool isLocked)
+    {
+        _placementLocked = isLocked;
+
+        if (isLocked && _isBuilding)
+        {
+            CancelBuilding();
         }
     }
     
