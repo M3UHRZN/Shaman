@@ -22,6 +22,7 @@ public class IsometricCharacterController : MonoBehaviour
     private InputAction _moveAction;
     private Vector3 _velocity;
     private Vector2 _moveInput;
+    private bool _movementLocked;
 
     // Auto-movement variables
     private bool _isAutoMoving;
@@ -55,6 +56,12 @@ public class IsometricCharacterController : MonoBehaviour
 
     private void HandleMovement()
     {
+        if (_movementLocked)
+        {
+            _controller.Move(Vector3.zero);
+            return;
+        }
+
         // 1. Manuel Giriş Kontrolü (WASD / Stick)
         Vector3 input = new Vector3(_moveInput.x, 0f, _moveInput.y).normalized;
         
@@ -122,6 +129,16 @@ public class IsometricCharacterController : MonoBehaviour
         _onAutoMoveComplete = null;
     }
 
+    public void SetMovementLocked(bool isLocked)
+    {
+        _movementLocked = isLocked;
+        if (isLocked)
+        {
+            CancelAutoMove();
+            _moveInput = Vector2.zero;
+        }
+    }
+
     private void CompleteAutoMove()
     {
         _isAutoMoving = false;
@@ -139,6 +156,12 @@ public class IsometricCharacterController : MonoBehaviour
     // PlayerInput Send Messages için (opsiyonel)
     public void OnMove(InputValue value)
     {
+        if (_movementLocked)
+        {
+            _moveInput = Vector2.zero;
+            return;
+        }
+
         _moveInput = value.Get<Vector2>();
     }
 }
