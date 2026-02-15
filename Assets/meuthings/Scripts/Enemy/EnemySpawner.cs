@@ -50,7 +50,15 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private float nextSpawnTime;
     [SerializeField] private int currentWave = 0;
 
-    private bool _externalSpawnPaused;
+    [System.Serializable]
+    public struct RitualWaveConfig
+    {
+        public int waveNumber;
+        public int enemyCount;
+        public float preparationDuration;
+        public bool returnToNormalSpawnModeOnComplete;
+        public bool normalSpawnModeUsesWaves;
+    }
     
     private void Awake()
     {
@@ -76,16 +84,16 @@ public class EnemySpawner : MonoBehaviour
     
     private bool _isSpawningWave = false;
     private float _waveTimer = 0f;
+    private bool _isSpawnPaused = false;
+    private Coroutine _currentWaveCoroutine;
+    private Coroutine _ritualRoutine;
 
     private void Update()
     {
+        if (_isSpawnPaused) return;
+
         // Ölü düşmanları listeden temizle
         activeEnemies.RemoveAll(e => e == null || e.IsDead);
-
-        if (_externalSpawnPaused)
-        {
-            return;
-        }
         
         if (useWaves)
         {
@@ -125,7 +133,7 @@ public class EnemySpawner : MonoBehaviour
             Debug.Log($"Wave {currentWave} Hesaplandı ({scalingType}): {count} düşman.");
             #endif
 
-            StartCoroutine(SpawnWave(currentWave, count));
+            StartWave(currentWave, count);
         }
     }
 
@@ -175,19 +183,14 @@ public class EnemySpawner : MonoBehaviour
     /// </summary>
     public void SpawnEnemy()
     {
-        SpawnEnemy(enemyTypes, new Vector3(mapCenter.x, 0f, mapCenter.y), new Vector3(mapSize.x, 0f, mapSize.y));
-    }
-
-    public void SpawnEnemy(EnemyData[] overrideEnemyTypes, Vector3 overrideCenter, Vector3 overrideSize)
-    {
-        if (overrideEnemyTypes == null || overrideEnemyTypes.Length == 0) return;
+        if (enemyTypes == null || enemyTypes.Length == 0) return;
         
         // Rastgele düşman türü seç
-        EnemyData enemyData = overrideEnemyTypes[Random.Range(0, overrideEnemyTypes.Length)];
+        EnemyData enemyData = enemyTypes[Random.Range(0, enemyTypes.Length)];
         
         // Harita sınırları içinde tamamen rastgele bir nokta seç
-        float randomX = Random.Range(overrideCenter.x - overrideSize.x / 2f, overrideCenter.x + overrideSize.x / 2f);
-        float randomZ = Random.Range(overrideCenter.z - overrideSize.z / 2f, overrideCenter.z + overrideSize.z / 2f);
+        float randomX = Random.Range(mapCenter.x - mapSize.x / 2f, mapCenter.x + mapSize.x / 2f);
+        float randomZ = Random.Range(mapCenter.y - mapSize.y / 2f, mapCenter.y + mapSize.y / 2f);
         Vector3 spawnPos = new Vector3(randomX, 0f, randomZ);
         
         // Düşman oluştur
@@ -212,26 +215,84 @@ public class EnemySpawner : MonoBehaviour
     /// </summary>
     public void StartWave(int waveNumber, int enemyCount)
     {
-        StartCoroutine(SpawnWave(
-            waveNumber,
-            enemyCount,
-            spawnInterval,
-            enemyTypes,
-            new Vector3(mapCenter.x, 0f, mapCenter.y),
-            new Vector3(mapSize.x, 0f, mapSize.y)));
+        StopCurrentWave();
+        _currentWaveCoroutine = StartCoroutine(SpawnWave(waveNumber, enemyCount));
     }
 
-    /// <summary>
-    /// Dış sistemler için parametreli wave başlat.
-    /// </summary>
-    public void StartWave(int waveNumber, int enemyCount, float spawnIntervalOverride, EnemyData[] overrideEnemyTypes, Vector3 overrideCenter, Vector3 overrideSize)
+    public void PauseSpawning(bool pause)
     {
-        float intervalToUse = spawnIntervalOverride > 0f ? spawnIntervalOverride : spawnInterval;
-        EnemyData[] typesToUse = (overrideEnemyTypes != null && overrideEnemyTypes.Length > 0) ? overrideEnemyTypes : enemyTypes;
-        StartCoroutine(SpawnWave(waveNumber, enemyCount, intervalToUse, typesToUse, overrideCenter, overrideSize));
+        _isSpawnPaused = pause;
+
+        if (pause)
+        {
+            StopCurrentWave();
+        }
+        else
+        {
+            nextSpawnTime = Time.time + spawnInterval;
+            _waveTimer = 0f;
+        }
+    }
+
+    public void StopCurrentWave()
+    {
+        if (_currentWaveCoroutine != null)
+        {
+            StopCoroutine(_currentWaveCoroutine);
+            _currentWaveCoroutine = null;
+        }
+
+        _isSpawningWave = false;
+    }
+
+    public void StartConfiguredWave(RitualWaveConfig config)
+    {
+        if (_ritualRoutine != null)
+        {
+            StopCoroutine(_ritualRoutine);
+        }
+
+        _ritualRoutine = StartCoroutine(RunConfiguredWave(config));
+    }
+
+    private IEnumerator RunConfiguredWave(RitualWaveConfig config)
+    {
+        // 1) Spawn durdur
+        PauseSpawning(true);
+
+        // 2) Mevcut düşmanları temizle
+        ClearAllEnemies();
+
+        // 3) Preparation sonrası ritual wave başlat
+        if (config.preparationDuration > 0f)
+        {
+            yield return new WaitForSeconds(config.preparationDuration);
+        }
+
+        PauseSpawning(false);
+        StartWave(config.waveNumber, config.enemyCount);
+
+        // Ritual wave'in bitmesini bekle
+        while (_isSpawningWave || activeEnemies.Count > 0)
+        {
+            yield return null;
+        }
+
+        // Ritual sonrası normal oyun spawn moduna dönüş explicit
+        if (config.returnToNormalSpawnModeOnComplete)
+        {
+            useWaves = config.normalSpawnModeUsesWaves;
+            PauseSpawning(false);
+        }
+        else
+        {
+            PauseSpawning(true);
+        }
+
+        _ritualRoutine = null;
     }
     
-    private IEnumerator SpawnWave(int waveNumber, int enemyCount, float interval, EnemyData[] waveEnemyTypes, Vector3 waveCenter, Vector3 waveSize)
+    private IEnumerator SpawnWave(int waveNumber, int enemyCount)
     {
         _isSpawningWave = true;
         currentWave = waveNumber;
@@ -250,11 +311,12 @@ public class EnemySpawner : MonoBehaviour
                 yield return new WaitForSeconds(1f);
             }
 
-            SpawnEnemy(waveEnemyTypes, waveCenter, waveSize);
-            yield return new WaitForSeconds(interval);
+            SpawnEnemy();
+            yield return new WaitForSeconds(spawnInterval);
         }
         
         _isSpawningWave = false;
+        _currentWaveCoroutine = null;
 
         #if UNITY_EDITOR
         Debug.Log($"Wave {waveNumber} spawn işlemi tamamlandı.");
@@ -266,6 +328,8 @@ public class EnemySpawner : MonoBehaviour
     /// </summary>
     public void ClearAllEnemies()
     {
+        PauseSpawning(true);
+
         foreach (Enemy enemy in activeEnemies)
         {
             if (enemy != null)
@@ -281,16 +345,14 @@ public class EnemySpawner : MonoBehaviour
             }
         }
         activeEnemies.Clear();
+
+        StopCurrentWave();
+        nextSpawnTime = Time.time + spawnInterval;
+        _waveTimer = 0f;
     }
     
     public int ActiveEnemyCount => activeEnemies.Count;
     public int CurrentWave => currentWave;
-    public bool IsSpawningWave => _isSpawningWave;
-
-    public void SetSpawnPaused(bool isPaused)
-    {
-        _externalSpawnPaused = isPaused;
-    }
 
     private void OnDrawGizmosSelected()
     {
