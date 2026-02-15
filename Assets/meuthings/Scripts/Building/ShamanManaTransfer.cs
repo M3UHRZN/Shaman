@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using System.Collections.Generic;
+using System.Reflection;
 
 /// <summary>
 /// Shaman'dan kulelere mana transferi.
@@ -18,9 +19,19 @@ public class ShamanManaTransfer : MonoBehaviour
     
     [Tooltip("Etkileşim tuşuyla doldurulan mana")]
     [SerializeField] private float interactFillAmount = 50f;
+
+    [Header("Etkileşim Router")]
+    [Tooltip("RitualWorldEventController referansı. NPC etkileşimi önceliği için kullanılır.")]
+    [SerializeField] private MonoBehaviour ritualWorldEventController;
     
     // PlayerStats referansı (otomatik bulunur)
     private PlayerStats _playerStats;
+    private PlayerInput _playerInput;
+    private InputAction _interactAction;
+    private MethodInfo _tryStartRitualMethod;
+    private MethodInfo _isPlayerInRangeMethod;
+    private PropertyInfo _isPlayerInRangeProperty;
+    private bool _isNpcInteractRange;
     
     // Eski API uyumu için property'ler (PlayerStats'a yönlendirir)
     public float CurrentMana => _playerStats != null ? _playerStats.CurrentMana : 0f;
@@ -42,6 +53,53 @@ public class ShamanManaTransfer : MonoBehaviour
         {
             Debug.LogWarning("ShamanManaTransfer: PlayerStats bulunamadı!");
         }
+
+        _playerInput = FindFirstObjectByType<PlayerInput>();
+        if (_playerInput != null)
+        {
+            var playerMap = _playerInput.actions.FindActionMap("Player");
+            if (playerMap != null)
+            {
+                _interactAction = playerMap.FindAction("Interact");
+                if (_interactAction != null)
+                {
+                    _interactAction.performed += OnInteractPressed;
+                    playerMap.Enable();
+                }
+                else
+                {
+                    Debug.LogWarning("ShamanManaTransfer: Player/Interact action bulunamadı!");
+                }
+            }
+            else
+            {
+                Debug.LogWarning("ShamanManaTransfer: Player action map bulunamadı!");
+            }
+        }
+        else
+        {
+            Debug.LogWarning("ShamanManaTransfer: PlayerInput bulunamadı!");
+        }
+
+        if (ritualWorldEventController != null)
+        {
+            var controllerType = ritualWorldEventController.GetType();
+            _tryStartRitualMethod = controllerType.GetMethod("TryStartRitual", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            _isPlayerInRangeMethod = controllerType.GetMethod("IsPlayerInInteractRange", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            _isPlayerInRangeProperty = controllerType.GetProperty("IsPlayerInInteractRange", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (_tryStartRitualMethod == null)
+            {
+                Debug.LogWarning("ShamanManaTransfer: RitualWorldEventController üzerinde TryStartRitual() bulunamadı!");
+            }
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_interactAction != null)
+        {
+            _interactAction.performed -= OnInteractPressed;
+        }
     }
     
     private void Update()
@@ -52,8 +110,6 @@ public class ShamanManaTransfer : MonoBehaviour
         UpdateTowersInRange();
         TransferManaToTowers();
         
-        // Etkileşim tuşu
-        HandleInteraction();
     }
     
     private void UpdateTowersInRange()
@@ -96,16 +152,61 @@ public class ShamanManaTransfer : MonoBehaviour
         }
     }
     
-    private void HandleInteraction()
+    private void OnInteractPressed(InputAction.CallbackContext context)
     {
-        var keyboard = Keyboard.current;
-        if (keyboard == null) return;
-        
-        // E tuşu ile mana doldur
-        if (keyboard.eKey.wasPressedThisFrame)
+        UpdateNpcInteractRangeFromController();
+
+        // Önce NPC etkileşimi (context router)
+        if (_isNpcInteractRange && TryStartRitual())
         {
-            FillNearestTower();
+            return;
         }
+
+        // NPC etkileşimi yoksa kule mana doldurma
+        FillNearestTower();
+    }
+
+    public void SetNpcInteractRange(bool isInRange)
+    {
+        _isNpcInteractRange = isInRange;
+    }
+
+    private void UpdateNpcInteractRangeFromController()
+    {
+        if (ritualWorldEventController == null) return;
+
+        if (_isPlayerInRangeMethod != null)
+        {
+            object methodResult = _isPlayerInRangeMethod.Invoke(ritualWorldEventController, null);
+            if (methodResult is bool inRangeFromMethod)
+            {
+                _isNpcInteractRange = inRangeFromMethod;
+                return;
+            }
+        }
+
+        if (_isPlayerInRangeProperty != null)
+        {
+            object propertyResult = _isPlayerInRangeProperty.GetValue(ritualWorldEventController);
+            if (propertyResult is bool inRangeFromProperty)
+            {
+                _isNpcInteractRange = inRangeFromProperty;
+            }
+        }
+    }
+
+    private bool TryStartRitual()
+    {
+        if (ritualWorldEventController == null || _tryStartRitualMethod == null) return false;
+
+        object result = _tryStartRitualMethod.Invoke(ritualWorldEventController, null);
+        if (result is bool started)
+        {
+            return started;
+        }
+
+        // Method bool dönmüyorsa çağrı yapıldı kabul et
+        return true;
     }
     
     private void FillNearestTower()
