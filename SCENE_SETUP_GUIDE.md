@@ -16,6 +16,28 @@ Sahnenizde aşağıdaki tüm öğelerin bulunduğundan emin olun:
 
 ---
 
+## 0. Proje Kurulum Bilgisi
+
+### 0.1 Gereksinimler
+
+- Unity Editor: **6000.3.5f1**
+- Universal Render Pipeline (paket, proje ile gelir)
+- Input System (paket, proje ile gelir)
+
+### 0.2 Projeyi Açma
+
+1. Unity Hub üzerinden `Add` ile proje klasörünü (`/workspace/Shaman`) ekleyin.
+2. Editör sürümü olarak `6000.3.5f1` seçin.
+3. Proje açıldıktan sonra `Assets/Scenes/SampleScene.unity` sahnesini açın.
+4. İlk açılışta paket import/asset refresh tamamlanana kadar bekleyin.
+
+### 0.3 Hızlı Çalıştırma
+
+- Editor içinden `Play` ile test.
+- Windows build test için repodaki `DevBuild/Shaman.exe` doğrudan çalıştırılabilir.
+
+---
+
 ## 1. Temel Sahne Öğeleri
 
 ### 1.1 Kamera Kurulumu
@@ -188,6 +210,36 @@ GameObject: "EnemySpawner"
         ├── Scaling Type: Linear/Polynomial/Exponential
         └── Base Enemies: 5
 ```
+
+#### Ritual Dünya Olayı (World Event)
+
+```
+GameObject: "RitualWorldEvent"
+├── RitualWorldEventManager (script)
+│   ├── Ritual Npc Prefab: [yardıma muhtaç NPC prefab]
+│   ├── Map Center / Map Size: NPC rastgele spawn alanı
+│   ├── Interact Distance: 3 (önerilen)
+│   ├── Arena Center / Arena Radius: ayin sınırı
+│   ├── Arena Blocker Root: sınır duvarı/VFX root'u
+│   ├── Preparation Duration: hazırlık süresi
+│   ├── Channel Duration: NPC yanında sabit kalma süresi
+│   └── Waves: dalga listesi (enemyCount + intermission)
+├── [Opsiyonel] RitualBoundaryController
+│   ├── Boundary Center
+│   ├── Boundary Radius
+│   └── Boundary Visual (duvar/VFX)
+└── [Opsiyonel] RitualUIController
+    └── Root (ritual UI canvas root)
+```
+
+**Akış özeti:**
+1. NPC harita içinde rastgele tek noktada spawn olur.
+2. Oyuncu NPC yanına gidip `E` (`Interact`) ile ayini başlatır.
+3. Mevcut düşmanlar temizlenir, spawn pause edilir, arena sınırı aktif olur.
+4. Hazırlık süresi başlar (UI mesaj + sayaç).
+5. Oyuncu NPC yanına otomatik ilerler, kısa channel süresinde hareket kilitlenir.
+6. Dalga planına göre düşmanlar spawn olur; dalga aralarında hazırlık penceresi açılır.
+7. Son dalga bitince event tamamlanır ve sınır kapanır.
 
 ---
 
