@@ -178,6 +178,7 @@ public class BuildingManager : MonoBehaviour
         {
             CancelBuilding();
             if (_playerController != null) _playerController.CancelAutoMove(); // İptal edilirse yürümeyi de durdur
+            if (_playerController != null) _playerController.SetMovementLocked(false);
 
             #if UNITY_EDITOR
             Debug.Log("Build iptal edildi");
@@ -581,6 +582,8 @@ public class BuildingManager : MonoBehaviour
 
             _playerController.MoveToTarget(targetWorldPos, buildRange - 0.5f, () =>
             {
+                _playerController.SetMovementLocked(true);
+
                 // Hedefe varınca hala build modundaysak
                 if (_isBuilding)
                 {
@@ -588,6 +591,28 @@ public class BuildingManager : MonoBehaviour
                     PlaceTower(targetGridPos);
                 }
             });
+        }
+    }
+
+    /// <summary>
+    /// Ritual intermission aşamasında oyuncu hareketini tekrar açar.
+    /// </summary>
+    public void OnRitualIntermission()
+    {
+        if (_playerController != null)
+        {
+            _playerController.SetMovementLocked(false);
+        }
+    }
+
+    /// <summary>
+    /// Ritual completion aşamasında oyuncu hareketini tekrar açar.
+    /// </summary>
+    public void OnRitualCompleted()
+    {
+        if (_playerController != null)
+        {
+            _playerController.SetMovementLocked(false);
         }
     }
 }
