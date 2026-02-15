@@ -110,7 +110,7 @@ public class RitualWorldEventManager : MonoBehaviour
 
         if (_enemySpawner != null)
         {
-            _enemySpawner.SetSpawnPaused(false);
+            _enemySpawner.PauseSpawning(false);
         }
 
         if (_playerController != null)
@@ -190,7 +190,7 @@ public class RitualWorldEventManager : MonoBehaviour
     {
         if (_enemySpawner != null)
         {
-            _enemySpawner.SetSpawnPaused(true);
+            _enemySpawner.PauseSpawning(true);
             _enemySpawner.ClearAllEnemies();
         }
 
@@ -242,7 +242,7 @@ public class RitualWorldEventManager : MonoBehaviour
 
         if (_enemySpawner != null)
         {
-            _enemySpawner.SetSpawnPaused(false);
+            _enemySpawner.PauseSpawning(false);
         }
 
         if (arenaBlockerRoot != null)
