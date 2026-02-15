@@ -123,6 +123,18 @@ public class GridSystem : MonoBehaviour
     }
 
     /// <summary>
+    /// Hücredeki kule beklenen kuleyse kaldır.
+    /// Başka bir kule varsa dokunma (fusion sonrası eski kulenin OnDestroy temizlemesini engeller).
+    /// </summary>
+    public void RemoveTowerIfMatches(Vector2Int gridPos, Tower expectedTower)
+    {
+        if (!IsValidPosition(gridPos)) return;
+        if (_cells[gridPos.x, gridPos.y].tower != expectedTower) return;
+
+        _cells[gridPos.x, gridPos.y].tower = null;
+    }
+
+    /// <summary>
     /// Atomik yerleştirme: Hücre boşsa kuleyi yerleştir ve true döndür.
     /// Hücre doluysa hiçbir şey yapma ve false döndür.
     /// Bu metod kontrol ve yerleştirmeyi tek adımda yapar, race condition'ı önler.

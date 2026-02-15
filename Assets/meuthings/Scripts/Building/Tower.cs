@@ -167,7 +167,7 @@ public class Tower : MonoBehaviour
 
         if (GridSystem.Instance != null)
         {
-            GridSystem.Instance.RemoveTower(_gridPosition);
+            GridSystem.Instance.RemoveTowerIfMatches(_gridPosition, this);
         }
     }
     
