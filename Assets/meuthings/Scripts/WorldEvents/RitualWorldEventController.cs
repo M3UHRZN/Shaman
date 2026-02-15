@@ -1,129 +1,273 @@
 using System.Collections;
 using UnityEngine;
 
+/// <summary>
+/// Ritual world event state akışını tek noktadan yönetir.
+/// </summary>
 public class RitualWorldEventController : MonoBehaviour
 {
-    public enum RitualPhase
+    public enum RitualWorldEventState
     {
         Idle,
+        NpcSpawned,
         Preparation,
         MoveToNpc,
-        Wave,
+        Channeling,
+        WaveCombat,
         Intermission,
-        Completed
+        Completed,
+        Failed
     }
 
-    [Header("Referanslar")]
-    [SerializeField] private RitualEventConfig config;
-    [SerializeField] private EnemySpawner enemySpawner;
-    [SerializeField] private RitualUIController ritualUI;
+    [Header("Ritual Referansları")]
+    [SerializeField] private Transform npcTransform;
+    [SerializeField] private IsometricCharacterController playerController;
+    [SerializeField] private RitualUIController ritualUIController;
+    [SerializeField] private RitualBoundaryController ritualBoundaryController;
 
-    [Header("Runtime")]
-    [SerializeField] private RitualPhase currentPhase = RitualPhase.Idle;
+    [Header("Süreler")]
+    [SerializeField] private float preparationDuration = 10f;
+    [SerializeField] private float channelingDuration = 3f;
+    [SerializeField] private float intermissionDuration = 5f;
 
-    private Coroutine _eventRoutine;
+    [Header("Wave Ayarları")]
+    [SerializeField] private int totalWaveCount = 3;
+    [SerializeField] private int baseEnemyCount = 4;
+    [SerializeField] private int enemyIncreasePerWave = 2;
+    [SerializeField] private float npcArrivalDistance = 2.25f;
 
-    public RitualPhase CurrentPhase => currentPhase;
+    private EnemySpawner _enemySpawner;
+    private BuildingManager _buildingManager;
+    private RitualWorldEventState _currentState = RitualWorldEventState.Idle;
+    private Coroutine _stateRoutine;
+    private int _currentWave;
+
+    public RitualWorldEventState CurrentState => _currentState;
+    public int CurrentWave => _currentWave;
 
     private void Awake()
     {
-        if (enemySpawner == null)
+        _enemySpawner = EnemySpawner.Instance;
+        _buildingManager = BuildingManager.Instance;
+
+        if (playerController == null)
         {
-            enemySpawner = EnemySpawner.Instance;
+            playerController = FindFirstObjectByType<IsometricCharacterController>();
         }
+
+        if (ritualUIController == null)
+        {
+            ritualUIController = FindFirstObjectByType<RitualUIController>();
+        }
+
+        if (ritualBoundaryController == null)
+        {
+            ritualBoundaryController = FindFirstObjectByType<RitualBoundaryController>();
+        }
+
+        ApplyStateSideEffects(_currentState);
     }
 
-    public void StartRitualEvent()
+    private void Update()
     {
-        if (_eventRoutine != null)
+        if (_currentState == RitualWorldEventState.MoveToNpc && npcTransform != null && playerController != null)
         {
-            StopCoroutine(_eventRoutine);
-        }
-
-        if (config == null || config.waves == null || config.waves.Length == 0)
-        {
-            Debug.LogWarning("RitualWorldEventController: Config veya wave bilgisi eksik.");
-            return;
-        }
-
-        if (enemySpawner == null)
-        {
-            Debug.LogWarning("RitualWorldEventController: EnemySpawner referansı eksik.");
-            return;
-        }
-
-        _eventRoutine = StartCoroutine(RunRitualEvent());
-    }
-
-    private IEnumerator RunRitualEvent()
-    {
-        yield return RunTimedPhase(RitualPhase.Preparation, config.preparationDuration, "Ayine Hazırlan");
-
-        if (config.moveToNpcDuration > 0f)
-        {
-            yield return RunTimedPhase(RitualPhase.MoveToNpc, config.moveToNpcDuration, "NPC'ye Git");
-        }
-
-        int waveCount = config.singleWaveMode ? 1 : config.waves.Length;
-
-        for (int waveIndex = 0; waveIndex < waveCount; waveIndex++)
-        {
-            RitualEventConfig.RitualWave wave = config.waves[waveIndex];
-            SetPhase(RitualPhase.Wave, $"Dalga {waveIndex + 1} Başlıyor");
-
-            if (wave.waveStartDelay > 0f)
+            float distance = Vector3.Distance(playerController.transform.position, npcTransform.position);
+            if (distance <= npcArrivalDistance)
             {
-                yield return RunCountdown(wave.waveStartDelay);
-            }
-
-            float difficultyMultiplier = config.GetDifficultyMultiplier(waveIndex);
-            int scaledEnemyCount = Mathf.Max(1, Mathf.RoundToInt(wave.enemyCount * difficultyMultiplier));
-
-            enemySpawner.StartWave(
-                waveIndex + 1,
-                scaledEnemyCount,
-                wave.spawnIntervalOverride,
-                wave.enemyTypeSet,
-                config.npcSpawnCenter,
-                config.npcSpawnSize);
-
-            ritualUI?.SetBottomText($"Dalga {waveIndex + 1} devam ediyor...");
-
-            yield return new WaitUntil(() => !enemySpawner.IsSpawningWave && enemySpawner.ActiveEnemyCount <= 0);
-
-            if (waveIndex < waveCount - 1 && config.intermissionDuration > 0f)
-            {
-                yield return RunTimedPhase(RitualPhase.Intermission, config.intermissionDuration, "Dalga Arası");
+                StartChannelingAndCombat();
             }
         }
 
-        SetPhase(RitualPhase.Completed, "Ayin Tamamlandı");
-        ritualUI?.SetBottomText("0.0s");
-        _eventRoutine = null;
+        if ((_currentState == RitualWorldEventState.Channeling || _currentState == RitualWorldEventState.WaveCombat) &&
+            ritualBoundaryController != null &&
+            playerController != null &&
+            !ritualBoundaryController.IsInsideBoundary(playerController.transform.position))
+        {
+            MarkFailed();
+        }
     }
 
-    private IEnumerator RunTimedPhase(RitualPhase phase, float duration, string phaseText)
+    /// <summary>
+    /// NPC spawn olduktan sonra çağrılır.
+    /// </summary>
+    public void NotifyNpcSpawned(Transform spawnedNpc)
     {
-        SetPhase(phase, phaseText);
-        yield return RunCountdown(duration);
+        npcTransform = spawnedNpc;
+        SetState(RitualWorldEventState.NpcSpawned);
     }
 
-    private IEnumerator RunCountdown(float duration)
+    /// <summary>
+    /// NPC ile etkileşimde preparation state'ini başlatır.
+    /// </summary>
+    public void NotifyNpcInteracted()
     {
-        float timer = duration;
+        if (_currentState != RitualWorldEventState.NpcSpawned) return;
+
+        SetState(RitualWorldEventState.Preparation);
+
+        if (_stateRoutine != null)
+        {
+            StopCoroutine(_stateRoutine);
+        }
+
+        _stateRoutine = StartCoroutine(PreparationRoutine());
+    }
+
+    /// <summary>
+    /// Wave tamamlandığında dış sistemlerden çağrılır.
+    /// </summary>
+    public void NotifyWaveCompleted()
+    {
+        if (_currentState != RitualWorldEventState.WaveCombat) return;
+
+        if (_enemySpawner != null && _enemySpawner.ActiveEnemyCount > 0) return;
+
+        if (_currentWave >= totalWaveCount)
+        {
+            SetState(RitualWorldEventState.Completed);
+            return;
+        }
+
+        SetState(RitualWorldEventState.Intermission);
+
+        if (_stateRoutine != null)
+        {
+            StopCoroutine(_stateRoutine);
+        }
+
+        _stateRoutine = StartCoroutine(IntermissionRoutine());
+    }
+
+    public void MarkFailed()
+    {
+        SetState(RitualWorldEventState.Failed);
+    }
+
+    private IEnumerator PreparationRoutine()
+    {
+        float timer = preparationDuration;
         while (timer > 0f)
         {
-            ritualUI?.SetBottomText($"{timer:0.0}s");
+            ritualUIController?.UpdatePreparationTimer(timer);
             timer -= Time.deltaTime;
             yield return null;
         }
 
-        ritualUI?.SetBottomText("0.0s");
+        SetState(RitualWorldEventState.MoveToNpc);
+        MovePlayerToNpc();
     }
 
-    private void SetPhase(RitualPhase phase, string phaseText)
+    private IEnumerator ChannelingRoutine()
     {
-        currentPhase = phase;
-        ritualUI?.SetPhaseFromState(phase, phaseText);
+        float timer = channelingDuration;
+        while (timer > 0f)
+        {
+            ritualUIController?.UpdatePreparationTimer(timer);
+            timer -= Time.deltaTime;
+            yield return null;
+        }
+
+        BeginWaveCombat();
+    }
+
+    private IEnumerator IntermissionRoutine()
+    {
+        float timer = intermissionDuration;
+        while (timer > 0f)
+        {
+            ritualUIController?.UpdateIntermissionTimer(timer);
+            timer -= Time.deltaTime;
+            yield return null;
+        }
+
+        StartChannelingAndCombat();
+    }
+
+    private void MovePlayerToNpc()
+    {
+        if (npcTransform == null || playerController == null)
+        {
+            MarkFailed();
+            return;
+        }
+
+        playerController.MoveToTarget(npcTransform.position, npcArrivalDistance, StartChannelingAndCombat);
+    }
+
+    private void StartChannelingAndCombat()
+    {
+        if (_currentState != RitualWorldEventState.MoveToNpc && _currentState != RitualWorldEventState.Intermission)
+        {
+            return;
+        }
+
+        SetState(RitualWorldEventState.Channeling);
+
+        if (_stateRoutine != null)
+        {
+            StopCoroutine(_stateRoutine);
+        }
+
+        _stateRoutine = StartCoroutine(ChannelingRoutine());
+    }
+
+    private void BeginWaveCombat()
+    {
+        _currentWave++;
+        SetState(RitualWorldEventState.WaveCombat);
+
+        int enemyCount = Mathf.Max(1, baseEnemyCount + ((_currentWave - 1) * enemyIncreasePerWave));
+        ritualUIController?.UpdateWaveInfo(_currentWave, totalWaveCount);
+
+        if (_enemySpawner != null)
+        {
+            _enemySpawner.StartWave(_currentWave, enemyCount);
+        }
+    }
+
+    private void SetState(RitualWorldEventState newState)
+    {
+        if (_currentState == newState) return;
+
+        RitualWorldEventState oldState = _currentState;
+        _currentState = newState;
+
+        ApplyStateSideEffects(newState);
+
+        #if UNITY_EDITOR
+        Debug.Log($"[RitualWorldEventController] State Transition: {oldState} -> {newState}");
+        #endif
+    }
+
+    private void ApplyStateSideEffects(RitualWorldEventState state)
+    {
+        bool ritualLocked = state == RitualWorldEventState.Channeling ||
+                            state == RitualWorldEventState.WaveCombat ||
+                            state == RitualWorldEventState.Intermission;
+
+        _buildingManager?.SetPlacementInputLocked(ritualLocked);
+        ritualBoundaryController?.SetBoundaryActive(ritualLocked);
+        ritualUIController?.SetVisible(state != RitualWorldEventState.Idle && state != RitualWorldEventState.Failed);
+        ritualUIController?.UpdateState(state);
+
+        if (state == RitualWorldEventState.Completed || state == RitualWorldEventState.Failed)
+        {
+            if (_stateRoutine != null)
+            {
+                StopCoroutine(_stateRoutine);
+                _stateRoutine = null;
+            }
+
+            playerController?.CancelAutoMove();
+            _buildingManager?.SetPlacementInputLocked(false);
+            ritualBoundaryController?.SetBoundaryActive(false);
+        }
+
+        if (state == RitualWorldEventState.NpcSpawned)
+        {
+            _currentWave = 0;
+            ritualUIController?.UpdateWaveInfo(_currentWave, totalWaveCount);
+        }
     }
 }
