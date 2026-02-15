@@ -49,6 +49,8 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private List<Enemy> activeEnemies = new List<Enemy>();
     [SerializeField] private float nextSpawnTime;
     [SerializeField] private int currentWave = 0;
+
+    private bool _externalSpawnPaused;
     
     private void Awake()
     {
@@ -79,6 +81,11 @@ public class EnemySpawner : MonoBehaviour
     {
         // Ölü düşmanları listeden temizle
         activeEnemies.RemoveAll(e => e == null || e.IsDead);
+
+        if (_externalSpawnPaused)
+        {
+            return;
+        }
         
         if (useWaves)
         {
@@ -257,6 +264,11 @@ public class EnemySpawner : MonoBehaviour
     
     public int ActiveEnemyCount => activeEnemies.Count;
     public int CurrentWave => currentWave;
+
+    public void SetSpawnPaused(bool isPaused)
+    {
+        _externalSpawnPaused = isPaused;
+    }
 
     private void OnDrawGizmosSelected()
     {
