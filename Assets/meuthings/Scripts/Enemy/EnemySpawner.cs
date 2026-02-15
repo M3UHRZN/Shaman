@@ -49,6 +49,16 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private List<Enemy> activeEnemies = new List<Enemy>();
     [SerializeField] private float nextSpawnTime;
     [SerializeField] private int currentWave = 0;
+
+    [System.Serializable]
+    public struct RitualWaveConfig
+    {
+        public int waveNumber;
+        public int enemyCount;
+        public float preparationDuration;
+        public bool returnToNormalSpawnModeOnComplete;
+        public bool normalSpawnModeUsesWaves;
+    }
     
     private void Awake()
     {
@@ -74,9 +84,14 @@ public class EnemySpawner : MonoBehaviour
     
     private bool _isSpawningWave = false;
     private float _waveTimer = 0f;
+    private bool _isSpawnPaused = false;
+    private Coroutine _currentWaveCoroutine;
+    private Coroutine _ritualRoutine;
 
     private void Update()
     {
+        if (_isSpawnPaused) return;
+
         // Ölü düşmanları listeden temizle
         activeEnemies.RemoveAll(e => e == null || e.IsDead);
         
@@ -118,7 +133,7 @@ public class EnemySpawner : MonoBehaviour
             Debug.Log($"Wave {currentWave} Hesaplandı ({scalingType}): {count} düşman.");
             #endif
 
-            StartCoroutine(SpawnWave(currentWave, count));
+            StartWave(currentWave, count);
         }
     }
 
@@ -200,7 +215,81 @@ public class EnemySpawner : MonoBehaviour
     /// </summary>
     public void StartWave(int waveNumber, int enemyCount)
     {
-        StartCoroutine(SpawnWave(waveNumber, enemyCount));
+        StopCurrentWave();
+        _currentWaveCoroutine = StartCoroutine(SpawnWave(waveNumber, enemyCount));
+    }
+
+    public void PauseSpawning(bool pause)
+    {
+        _isSpawnPaused = pause;
+
+        if (pause)
+        {
+            StopCurrentWave();
+        }
+        else
+        {
+            nextSpawnTime = Time.time + spawnInterval;
+            _waveTimer = 0f;
+        }
+    }
+
+    public void StopCurrentWave()
+    {
+        if (_currentWaveCoroutine != null)
+        {
+            StopCoroutine(_currentWaveCoroutine);
+            _currentWaveCoroutine = null;
+        }
+
+        _isSpawningWave = false;
+    }
+
+    public void StartConfiguredWave(RitualWaveConfig config)
+    {
+        if (_ritualRoutine != null)
+        {
+            StopCoroutine(_ritualRoutine);
+        }
+
+        _ritualRoutine = StartCoroutine(RunConfiguredWave(config));
+    }
+
+    private IEnumerator RunConfiguredWave(RitualWaveConfig config)
+    {
+        // 1) Spawn durdur
+        PauseSpawning(true);
+
+        // 2) Mevcut düşmanları temizle
+        ClearAllEnemies();
+
+        // 3) Preparation sonrası ritual wave başlat
+        if (config.preparationDuration > 0f)
+        {
+            yield return new WaitForSeconds(config.preparationDuration);
+        }
+
+        PauseSpawning(false);
+        StartWave(config.waveNumber, config.enemyCount);
+
+        // Ritual wave'in bitmesini bekle
+        while (_isSpawningWave || activeEnemies.Count > 0)
+        {
+            yield return null;
+        }
+
+        // Ritual sonrası normal oyun spawn moduna dönüş explicit
+        if (config.returnToNormalSpawnModeOnComplete)
+        {
+            useWaves = config.normalSpawnModeUsesWaves;
+            PauseSpawning(false);
+        }
+        else
+        {
+            PauseSpawning(true);
+        }
+
+        _ritualRoutine = null;
     }
     
     private IEnumerator SpawnWave(int waveNumber, int enemyCount)
@@ -227,6 +316,7 @@ public class EnemySpawner : MonoBehaviour
         }
         
         _isSpawningWave = false;
+        _currentWaveCoroutine = null;
 
         #if UNITY_EDITOR
         Debug.Log($"Wave {waveNumber} spawn işlemi tamamlandı.");
@@ -238,6 +328,8 @@ public class EnemySpawner : MonoBehaviour
     /// </summary>
     public void ClearAllEnemies()
     {
+        PauseSpawning(true);
+
         foreach (Enemy enemy in activeEnemies)
         {
             if (enemy != null)
@@ -253,6 +345,10 @@ public class EnemySpawner : MonoBehaviour
             }
         }
         activeEnemies.Clear();
+
+        StopCurrentWave();
+        nextSpawnTime = Time.time + spawnInterval;
+        _waveTimer = 0f;
     }
     
     public int ActiveEnemyCount => activeEnemies.Count;
