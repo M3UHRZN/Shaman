@@ -23,6 +23,9 @@ public class IsometricCharacterController : MonoBehaviour
     private Vector3 _velocity;
     private Vector2 _moveInput;
 
+    // Hareket kilidi (Ritual sistemi vb. tarafından kullanılır)
+    private bool _movementEnabled = true;
+
     // Auto-movement variables
     private bool _isAutoMoving;
     private Vector3 _autoMoveTarget;
@@ -55,9 +58,13 @@ public class IsometricCharacterController : MonoBehaviour
 
     private void HandleMovement()
     {
-        // 1. Manuel Giriş Kontrolü (WASD / Stick)
-        Vector3 input = new Vector3(_moveInput.x, 0f, _moveInput.y).normalized;
-        
+        // 1. Manuel Giriş Kontrolü (WASD / Stick) - sadece hareket açıkken
+        Vector3 input = Vector3.zero;
+        if (_movementEnabled)
+        {
+            input = new Vector3(_moveInput.x, 0f, _moveInput.y).normalized;
+        }
+
         // Eğer oyuncu manuel giriş yaparsa, otomatik hareketi iptal et
         if (input.magnitude >= 0.1f)
         {
@@ -65,15 +72,15 @@ public class IsometricCharacterController : MonoBehaviour
             {
                 CancelAutoMove();
             }
-            
+
             float rad = movementAngleOffset * Mathf.Deg2Rad;
             float x = input.x * Mathf.Cos(rad) - input.z * Mathf.Sin(rad);
             float z = input.x * Mathf.Sin(rad) + input.z * Mathf.Cos(rad);
-            
+
             Vector3 moveDir = new Vector3(x, 0f, z);
             MoveAndRotate(moveDir);
         }
-        // 2. Otomatik Hareket
+        // 2. Otomatik Hareket (hareket kapalı olsa bile çalışır)
         else if (_isAutoMoving)
         {
             Vector3 offset = _autoMoveTarget - transform.position;
@@ -136,6 +143,15 @@ public class IsometricCharacterController : MonoBehaviour
         _controller.Move(_velocity * Time.deltaTime);
     }
     
+    /// <summary>
+    /// Oyuncu hareketini etkinleştir/devre dışı bırak.
+    /// Ritual sistemi gibi mekanikler tarafından kullanılır.
+    /// </summary>
+    public void SetMovementEnabled(bool enabled)
+    {
+        _movementEnabled = enabled;
+    }
+
     // PlayerInput Send Messages için (opsiyonel)
     public void OnMove(InputValue value)
     {

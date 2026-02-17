@@ -16,7 +16,7 @@ MonoBehaviour:
   icon: {fileID: 0}
   visualPrefab: {fileID: 0}
   baseDamage: 10
-  baseCooldown: 10000
+  baseCooldown: 1
   baseRange: 15
   projectileCount: 7
   spreadAngle: 110.1

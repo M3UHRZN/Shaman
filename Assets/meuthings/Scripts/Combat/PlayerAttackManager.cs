@@ -15,6 +15,14 @@ public class PlayerAttackManager : MonoBehaviour
     // Aktif saldırıları dışarıdan okumak için
     public List<AttackBehaviour> ActiveAttacks => activeAttacks;
 
+    // Ritual gibi sistemler tarafından kullanılır - saldırıları tamamen durdurur
+    private bool _attacksEnabled = true;
+
+    /// <summary>
+    /// Oyuncu saldırılarını aç/kapa. Ritual gibi sistemler tarafından kullanılır.
+    /// </summary>
+    public void SetAttacksEnabled(bool enabled) => _attacksEnabled = enabled;
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -45,6 +53,8 @@ public class PlayerAttackManager : MonoBehaviour
 
     private void Update()
     {
+        if (!_attacksEnabled) return;
+
         // Tüm aktif saldırıları güncelle
         for (int i = activeAttacks.Count - 1; i >= 0; i--)
         {

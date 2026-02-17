@@ -48,10 +48,18 @@ public class BuildingManager : MonoBehaviour
 
     // Hızlı tıklama koruması - yerleştirme kilidi
     private bool _placementLocked; // true ise yerleştirme yapılamaz (mouse bırakılana kadar)
-    
+
+    // Ritual sistemi tarafından kullanılır - build modu tamamen kilitlenir
+    private bool _isBuildingLocked;
+
     public bool IsBuilding => _isBuilding;
     public bool IsBuildingModeActive => _isBuilding; // For TowerUpgradeManager compatibility
     public TowerData SelectedTower => _selectedTower;
+
+    /// <summary>
+    /// Build modu kilitli mi? (UI feedback için)
+    /// </summary>
+    public bool IsBuildingLocked => _isBuildingLocked;
     
     private void Awake()
     {
@@ -147,6 +155,9 @@ public class BuildingManager : MonoBehaviour
     
     private void OnBuildPressed(InputAction.CallbackContext context)
     {
+        // Ritual sırasında build modu kilitli
+        if (_isBuildingLocked) return;
+
         if (_isBuilding)
         {
             CancelBuilding();
@@ -207,6 +218,8 @@ public class BuildingManager : MonoBehaviour
     
     public void StartBuilding(TowerData tower)
     {
+        if (_isBuildingLocked) return;
+
         if (tower == null || tower.prefab == null)
         {
             Debug.LogWarning("Tower veya prefab null!");
@@ -242,7 +255,21 @@ public class BuildingManager : MonoBehaviour
             StartBuilding(availableTowers[index]);
         }
     }
-    
+
+    /// <summary>
+    /// Build modunu kilitle/aç. Ritual gibi sistemler tarafından kullanılır.
+    /// Kilitlendiğinde B tuşu ile build moduna girilemez ve mevcut build iptal edilir.
+    /// </summary>
+    public void SetBuildingLocked(bool locked)
+    {
+        _isBuildingLocked = locked;
+
+        if (locked && _isBuilding)
+        {
+            CancelBuilding();
+        }
+    }
+
     private void CreateGhost()
     {
         if (_ghostObject != null)

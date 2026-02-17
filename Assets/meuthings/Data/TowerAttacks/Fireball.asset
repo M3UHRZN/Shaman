@@ -21,7 +21,7 @@ MonoBehaviour:
   targetLayer:
     serializedVersion: 2
     m_Bits: 1024
-  manaCost: 0
+  manaCost: 2
   damagePerLevel: 2
   baseSpeed: 15
   speedCurve:

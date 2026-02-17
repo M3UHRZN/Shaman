@@ -16,7 +16,7 @@ MonoBehaviour:
   icon: {fileID: 0}
   visualPrefab: {fileID: 1906560575672793730, guid: 709e5f6ca0edcb94d9d7bb45f424f7e5, type: 3}
   baseDamage: 0
-  baseCooldown: 5
+  baseCooldown: 10
   baseRange: 20
   projectileCount: 1
   delayBetweenShots: 0.1

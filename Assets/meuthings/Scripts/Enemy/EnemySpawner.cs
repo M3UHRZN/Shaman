@@ -11,6 +11,9 @@ public class EnemySpawner : MonoBehaviour
     public static EnemySpawner Instance { get; private set; }
     
 
+    // Spawn duraklatma (Ritual sistemi tarafından kullanılır)
+    private bool _isPaused;
+
     [Header("Spawn Ayarları")]
     [SerializeField] private EnemyData[] enemyTypes;
     
@@ -77,6 +80,8 @@ public class EnemySpawner : MonoBehaviour
 
     private void Update()
     {
+        if (_isPaused) return;
+
         // Ölü düşmanları listeden temizle
         activeEnemies.RemoveAll(e => e == null || e.IsDead);
         
@@ -255,6 +260,22 @@ public class EnemySpawner : MonoBehaviour
         activeEnemies.Clear();
     }
     
+    /// <summary>
+    /// Spawn sistemini duraklatır/devam ettirir.
+    /// Ritual sistemi tarafından kullanılır.
+    /// </summary>
+    public void SetPaused(bool paused) { _isPaused = paused; }
+
+    /// <summary>
+    /// Aktif dalga coroutine'ini durdurur.
+    /// Ritual başlarken devam eden spawn'ları engellemek için kullanılır.
+    /// </summary>
+    public void StopActiveWave()
+    {
+        StopAllCoroutines();
+        _isSpawningWave = false;
+    }
+
     public int ActiveEnemyCount => activeEnemies.Count;
     public int CurrentWave => currentWave;
 

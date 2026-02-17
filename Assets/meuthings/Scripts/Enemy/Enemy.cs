@@ -34,6 +34,8 @@ public class Enemy : MonoBehaviour
     [SerializeField] private Transform _targetPlayer;
     [SerializeField] private bool _isAttackingTower = false;
     [SerializeField] private float _lastAttackTime = 0f;
+    private RitualNPC _targetNPC;
+    private bool _isAttackingNPC = false;
     
     private CapsuleCollider _collider;
     
@@ -114,7 +116,9 @@ public class Enemy : MonoBehaviour
         
         _target = null;
         _targetTower = null;
+        _targetNPC = null;
         _isAttackingTower = false;
+        _isAttackingNPC = false;
         _separationNeighbors.Clear();
     }
 
@@ -165,8 +169,9 @@ public class Enemy : MonoBehaviour
             _nextLogicUpdateTime = Time.time + LOGIC_UPDATE_INTERVAL + UnityEngine.Random.Range(0f, 0.05f); // Dağıtık update
             
             // Hedef kontrolü
-            if (_target == null || (_targetTower != null && _targetTower.IsDead) || 
-                (_targetPlayer != null && PlayerStats.Instance != null && PlayerStats.Instance.IsDead))
+            if (_target == null || (_targetTower != null && _targetTower.IsDead) ||
+                (_targetPlayer != null && PlayerStats.Instance != null && PlayerStats.Instance.IsDead) ||
+                (_targetNPC != null && _targetNPC.IsDead))
             {
                 FindTarget();
             }
@@ -274,7 +279,7 @@ public class Enemy : MonoBehaviour
         float rangeSqr = _data.attackRange * _data.attackRange;
         if (_data != null && (_data.attackType == EnemyAttackType.Ranged || _data.attackType == EnemyAttackType.Both))
         {
-            if ((_isAttackingTower || _targetPlayer != null) && distSqr <= rangeSqr)
+            if ((_isAttackingTower || _isAttackingNPC || _targetPlayer != null) && distSqr <= rangeSqr)
             {
                 _moveDirection = Vector3.zero;
                 return;
@@ -381,12 +386,16 @@ public class Enemy : MonoBehaviour
     {
         if (_data == null) return;
         if (Time.time - _lastAttackTime < 1f / _data.attackSpeed) return;
-        
+
         _lastAttackTime = Time.time;
-        
+
         if (_isAttackingTower && _targetTower != null && !_targetTower.IsDead)
         {
             _targetTower.TakeDamage(_data.towerDamage);
+        }
+        else if (_isAttackingNPC && _targetNPC != null && !_targetNPC.IsDead)
+        {
+            _targetNPC.TakeDamage(_data.playerDamage);
         }
         else if (_targetPlayer != null && PlayerStats.Instance != null && !PlayerStats.Instance.IsDead)
         {
@@ -401,12 +410,16 @@ public class Enemy : MonoBehaviour
     {
         if (_data == null) return;
         if (Time.time - _lastAttackTime < 1f / _data.attackSpeed) return;
-        
+
         _lastAttackTime = Time.time;
-        
+
         if (_isAttackingTower && _targetTower != null && !_targetTower.IsDead)
         {
             _targetTower.TakeDamage(_data.towerDamage);
+        }
+        else if (_isAttackingNPC && _targetNPC != null && !_targetNPC.IsDead)
+        {
+            _targetNPC.TakeDamage(_data.playerDamage);
         }
         else if (_targetPlayer != null && PlayerStats.Instance != null && !PlayerStats.Instance.IsDead)
         {
@@ -426,8 +439,10 @@ public class Enemy : MonoBehaviour
     {
         _targetTower = null;
         _targetPlayer = null;
+        _targetNPC = null;
         _isAttackingTower = false;
-        
+        _isAttackingNPC = false;
+
         if (_data == null) return;
         
         // PlayerOnly: Sadece oyuncuya git
@@ -449,45 +464,97 @@ public class Enemy : MonoBehaviour
     }
     
     /// <summary>
-    /// Oyuncu hedefini bul.
-    /// </summary>
-    /// <summary>
-    /// Oyuncu hedefini bul.
+    /// Oyuncu veya NPC hedefini bul. Hangisi yakınsa onu seç.
+    /// Ritual aktifken NPC de potansiyel hedef olarak değerlendirilir.
     /// </summary>
     private void FindPlayerTarget()
     {
-        // Optimization: GameObject.Find yerine Singleton kullanımı
+        Transform playerTransform = null;
+        bool playerAlive = false;
+
         if (PlayerStats.Instance != null && !PlayerStats.Instance.IsDead)
         {
-            _target = PlayerStats.Instance.transform;
-            _targetPlayer = PlayerStats.Instance.transform;
+            playerTransform = PlayerStats.Instance.transform;
+            playerAlive = true;
+        }
+
+        // NPC hedef adayı
+        RitualNPC npc = RitualNPC.ActiveInstance;
+        bool npcAlive = npc != null && !npc.IsDead;
+
+        // Her iki hedef de yoksa
+        if (!playerAlive && !npcAlive)
+        {
+            _target = null;
+            return;
+        }
+
+        // Sadece oyuncu varsa
+        if (playerAlive && !npcAlive)
+        {
+            _target = playerTransform;
+            _targetPlayer = playerTransform;
+            _targetNPC = null;
             _isAttackingTower = false;
+            _isAttackingNPC = false;
+            return;
+        }
+
+        // Sadece NPC varsa
+        if (!playerAlive && npcAlive)
+        {
+            _target = npc.transform;
+            _targetNPC = npc;
+            _targetPlayer = null;
+            _isAttackingTower = false;
+            _isAttackingNPC = true;
+            return;
+        }
+
+        // Her ikisi de varsa: mesafe karşılaştırması (yakın olanı seç)
+        float playerDistSqr = (playerTransform.position - transform.position).sqrMagnitude;
+        float npcDistSqr = (npc.transform.position - transform.position).sqrMagnitude;
+
+        if (npcDistSqr < playerDistSqr)
+        {
+            // NPC daha yakın
+            _target = npc.transform;
+            _targetNPC = npc;
+            _targetPlayer = null;
+            _isAttackingTower = false;
+            _isAttackingNPC = true;
         }
         else
         {
-            _target = null;
+            // Oyuncu daha yakın (veya eşit)
+            _target = playerTransform;
+            _targetPlayer = playerTransform;
+            _targetNPC = null;
+            _isAttackingTower = false;
+            _isAttackingNPC = false;
         }
     }
     
     /// <summary>
-    /// Akıllı hedef bulma: Kule varsa kule, yoksa oyuncu (pasif kuleleri görmezden gel).
+    /// Akıllı hedef bulma: Kule varsa kule, yoksa oyuncu/NPC (pasif kuleleri görmezden gel).
+    /// Öncelik: Aktif Kule > (NPC vs Player yakın olan)
     /// </summary>
     private void FindSmartTarget()
     {
-        // Throttling kontrolü (UpdateSmartTarget zaten kontrol ediyor ama burada da bulunsun)
-        
         // Önce aktif kuleleri kontrol et
         Tower nearestActiveTower = FindNearestActiveTower();
-        
+
         if (nearestActiveTower != null)
         {
             _target = nearestActiveTower.transform;
             _targetTower = nearestActiveTower;
+            _targetNPC = null;
             _isAttackingTower = true;
+            _isAttackingNPC = false;
             return;
         }
-        
-        // Aktif kule yoksa oyuncuya git
+
+        // Aktif kule yoksa oyuncu/NPC'den yakın olanı seç
         FindPlayerTarget();
     }
     
@@ -533,15 +600,23 @@ public class Enemy : MonoBehaviour
     
     /// <summary>
     /// Smart düşmanlar için hedef güncelleme (kule spawn olursa hedef değiştir).
+    /// NPC hedefi de değerlendirilir.
     /// </summary>
     private void UpdateSmartTarget()
     {
         // Throttling: Her karenin çalışmasına gerek yok (Performans)
         if (Time.time < _nextTargetSearchTime) return;
         _nextTargetSearchTime = Time.time + 0.2f + UnityEngine.Random.Range(0f, 0.1f); // 0.2-0.3s arası rastgele
-        
-        // Şu an oyuncuya gidiyorsa, yakında aktif kule var mı kontrol et
-        if (!_isAttackingTower && _targetPlayer != null)
+
+        // NPC'ye saldırıyorsa ve NPC öldüyse, yeni hedef bul
+        if (_isAttackingNPC && (_targetNPC == null || _targetNPC.IsDead))
+        {
+            FindSmartTarget();
+            return;
+        }
+
+        // Oyuncuya veya NPC'ye gidiyorsa, yakında aktif kule var mı kontrol et
+        if (!_isAttackingTower && (_targetPlayer != null || _isAttackingNPC))
         {
             Tower nearbyTower = FindNearestActiveTower();
             if (nearbyTower != null)
@@ -549,7 +624,14 @@ public class Enemy : MonoBehaviour
                 // Yeni kule bulundu, hedef değiştir
                 _target = nearbyTower.transform;
                 _targetTower = nearbyTower;
+                _targetNPC = null;
                 _isAttackingTower = true;
+                _isAttackingNPC = false;
+            }
+            else
+            {
+                // Kule yok ama NPC/Player arasında yakın olan değişmiş olabilir
+                FindPlayerTarget();
             }
         }
         // Şu an kuleye saldırıyorsa, kule pasif oldu mu kontrol et
@@ -557,7 +639,7 @@ public class Enemy : MonoBehaviour
         {
             if (_targetTower.IsPassive || _targetTower.IsDead)
             {
-                // Kule pasif oldu, oyuncuya dön
+                // Kule pasif/ölü, NPC/oyuncu arasından seç
                 FindPlayerTarget();
             }
         }
@@ -765,6 +847,10 @@ public class Enemy : MonoBehaviour
             if (_isAttackingTower)
             {
                 Gizmos.color = Color.cyan; // Kuleye saldırıyor
+            }
+            else if (_isAttackingNPC)
+            {
+                Gizmos.color = Color.yellow; // NPC'ye saldırıyor
             }
             else
             {
