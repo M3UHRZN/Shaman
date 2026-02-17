@@ -6,6 +6,9 @@ using System.Collections.Generic;
 /// Ayin (Ritual) dünya olayı yöneticisi.
 /// NPC spawn, state machine, dalga yönetimi ve tüm ritual akışını kontrol eder.
 /// ChangeState() pattern ile tüm state geçişleri tek noktadan yönetilir.
+///
+/// Sistem kontrolü (hareket, build, saldırı, spawner) GameStateManager profilleri
+/// tarafından yapılır. RitualManager sadece ritual-spesifik mantığı yönetir.
 /// </summary>
 public class RitualManager : MonoBehaviour
 {
@@ -51,6 +54,16 @@ public class RitualManager : MonoBehaviour
     [Tooltip("Düşmanlar arası spawn gecikmesi")]
     [SerializeField] private float _enemySpawnInterval = 0.3f;
 
+    [Header("Hover Efekti")]
+    [Tooltip("Oyuncunun NPC'nin kaç metre üstünde uçacağı")]
+    [SerializeField] private float _hoverHeight = 2.5f;
+
+    [Tooltip("Yukarı-aşağı salınım mesafesi")]
+    [SerializeField] private float _hoverAmplitude = 0.3f;
+
+    [Tooltip("Salınım hızı (Hz)")]
+    [SerializeField] private float _hoverFrequency = 1.5f;
+
     // Runtime state
     private RitualState _currentState = RitualState.INACTIVE;
     private float _nextNPCSpawnCheck;
@@ -66,6 +79,11 @@ public class RitualManager : MonoBehaviour
     private readonly List<Enemy> _ritualEnemies = new List<Enemy>();
     private bool _isSpawningWave;
     private Coroutine _waveCoroutine;
+
+    // Hover efekti
+    private bool _isPlayerHovering;
+    private CharacterController _playerCharacterController;
+    private float _hoverStartTime;
 
     public RitualState CurrentState => _currentState;
     public bool IsRitualActive => _currentState != RitualState.INACTIVE && _currentState != RitualState.NPC_SPAWNED;
@@ -277,12 +295,11 @@ public class RitualManager : MonoBehaviour
 
     private void DoRitualStarting()
     {
-        // 1. Tüm mevcut düşmanları temizle + ana spawner'ı durdur
+        // 1. Ritual-spesifik: Mevcut düşmanları temizle + ana spawner dalga durdur
         if (EnemySpawner.Instance != null)
         {
             EnemySpawner.Instance.StopActiveWave();
             EnemySpawner.Instance.ClearAllEnemies();
-            EnemySpawner.Instance.SetPaused(true);
         }
 
         // 2. Duyuru göster
@@ -295,14 +312,14 @@ public class RitualManager : MonoBehaviour
         if (_activeNPC != null)
             _activeNPC.SetTargetable(true);
 
-        // 4. Oyuncu saldırılarını kapat
-        if (PlayerAttackManager.Instance != null)
-            PlayerAttackManager.Instance.SetAttacksEnabled(false);
-
         // 4. Sınır oluştur
         SpawnBoundary();
 
-        // 4. Hemen hazırlık fazına geç
+        // 5. GameStateManager → Preparation profili (hareket ON, build ON, saldırı OFF, spawner OFF)
+        if (GameStateManager.Instance != null)
+            GameStateManager.Instance.ChangeState(GameState.Ritual_Preparation);
+
+        // 6. Hemen hazırlık fazına geç
         ChangeState(RitualState.PREPARATION);
     }
 
@@ -333,15 +350,10 @@ public class RitualManager : MonoBehaviour
 
         _isFirstPreparation = false;
 
-        // Oyuncu serbest (dalgalar arası tekrar gelince de)
-        if (_playerController != null)
-        {
-            _playerController.SetMovementEnabled(true);
-        }
-
-        // Build modunu aç (hazırlık fazında inşa serbest)
-        if (BuildingManager.Instance != null)
-            BuildingManager.Instance.SetBuildingLocked(false);
+        // GSM profili zaten hareket ve build'i açıyor (Ritual_Preparation)
+        // Dalgalar arası tekrar Preparation'a dönüldüğünde profili tekrar uygula
+        if (GameStateManager.Instance != null)
+            GameStateManager.Instance.ChangeState(GameState.Ritual_Preparation);
 
         string message = _currentWave == 0
             ? "Kulelerinizi yerleştirin!"
@@ -379,16 +391,13 @@ public class RitualManager : MonoBehaviour
 
     private void DoEnterPlayerLocked()
     {
-        // Build modunu kilitle (kule yerleştirme engelle)
-        if (BuildingManager.Instance != null)
-            BuildingManager.Instance.SetBuildingLocked(true);
+        // GSM profili: hareket OFF, build OFF, saldırı OFF, spawner OFF
+        if (GameStateManager.Instance != null)
+            GameStateManager.Instance.ChangeState(GameState.Ritual_Wave);
 
         if (_playerController != null)
         {
-            // ÖNCE hareketi kapat → WASD auto-move'u iptal edemez
-            _playerController.SetMovementEnabled(false);
-
-            // SONRA auto-move başlat (movementEnabled kapalı olsa bile çalışır)
+            // Auto-move başlat (movementEnabled kapalı olsa bile çalışır)
             _playerController.MoveToTarget(_ritualCenter, 1.5f, OnPlayerReachedNPC);
         }
         else
@@ -430,6 +439,9 @@ public class RitualManager : MonoBehaviour
         #if UNITY_EDITOR
         Debug.Log($"RitualManager: Dalga {_currentWave}/{_ritualData.totalWaves} - {enemyCount} düşman");
         #endif
+
+        // Hover efektini başlat - oyuncu NPC üstünde uçar
+        StartPlayerHover();
 
         _waveCoroutine = StartCoroutine(SpawnWaveCoroutine(enemyCount));
     }
@@ -487,6 +499,9 @@ public class RitualManager : MonoBehaviour
             _ritualUI.UpdateWaveInfo(_currentWave, _ritualData.totalWaves, _ritualEnemies.Count);
         }
 
+        // Hover efektini güncelle (sine wave)
+        UpdatePlayerHover();
+
         // Tüm düşmanlar öldü mü?
         if (!_isSpawningWave && _ritualEnemies.Count == 0)
         {
@@ -500,6 +515,9 @@ public class RitualManager : MonoBehaviour
 
     private void DoWaveComplete()
     {
+        // Hover efektini durdur - oyuncu zemine iner
+        StopPlayerHover();
+
         if (_ritualUI != null)
         {
             _ritualUI.ShowWaveInfo(false);
@@ -608,21 +626,23 @@ public class RitualManager : MonoBehaviour
         }
         _isSpawningWave = false;
 
-        // 2. Auto-move'u iptal et (phantom wave önleme)
+        // 2. Hover efektini durdur (güvenlik - CC'yi geri aç)
+        StopPlayerHover();
+
+        // 3. Auto-move'u iptal et (phantom wave önleme)
         if (_playerController != null)
         {
             _playerController.CancelAutoMove();
-            _playerController.SetMovementEnabled(true);
         }
 
-        // 3. Sınırı kaldır
+        // 4. Sınırı kaldır
         if (_activeBoundary != null)
         {
             _activeBoundary.Cleanup();
             _activeBoundary = null;
         }
 
-        // 4. NPC'yi hedef alınamaz yap ve yok et
+        // 5. NPC'yi hedef alınamaz yap ve yok et
         if (_activeNPC != null)
         {
             _activeNPC.SetTargetable(false);
@@ -630,29 +650,102 @@ public class RitualManager : MonoBehaviour
             _activeNPC = null;
         }
 
-        // 5. UI temizle
+        // 6. UI temizle
         if (_ritualUI != null)
         {
             _ritualUI.HideAll();
         }
 
-        // 6. Build kilidini aç + Oyuncu saldırılarını aç
-        if (BuildingManager.Instance != null)
-            BuildingManager.Instance.SetBuildingLocked(false);
-        if (PlayerAttackManager.Instance != null)
-            PlayerAttackManager.Instance.SetAttacksEnabled(true);
-
-        // 7. Ana spawner'ı devam ettir
-        if (EnemySpawner.Instance != null)
-        {
-            EnemySpawner.Instance.SetPaused(false);
-        }
+        // 7. GameStateManager → FreeRoam profili (her şeyi normale döndür)
+        if (GameStateManager.Instance != null)
+            GameStateManager.Instance.ChangeState(GameState.FreeRoam);
 
         // 8. State → INACTIVE (ChangeState kullanmıyoruz çünkü cleanup zaten çalışıyor)
         _currentState = RitualState.INACTIVE;
 
         // 9. Yeni NPC spawn kontrolünü ertele
         _nextNPCSpawnCheck = Time.time + _npcSpawnInterval;
+    }
+
+    // ============================================================
+    // HOVER EFEKTİ
+    // ============================================================
+
+    /// <summary>
+    /// Oyuncuyu NPC'nin üstüne taşı ve hover moduna al.
+    /// CharacterController devre dışı bırakılır (transform.position doğrudan ayarlanır).
+    /// </summary>
+    private void StartPlayerHover()
+    {
+        if (_playerController == null || _activeNPC == null) return;
+        if (_isPlayerHovering) return;
+
+        _isPlayerHovering = true;
+        _hoverStartTime = Time.time;
+
+        // CharacterController'ı devre dışı bırak (yoksa transform.position değişmez)
+        _playerCharacterController = _playerController.Controller;
+        if (_playerCharacterController != null)
+            _playerCharacterController.enabled = false;
+
+        // Oyuncuyu NPC'nin üstüne taşı
+        Vector3 npcPos = _activeNPC.transform.position;
+        _playerController.transform.position = new Vector3(
+            npcPos.x,
+            npcPos.y + _hoverHeight,
+            npcPos.z
+        );
+
+        #if UNITY_EDITOR
+        Debug.Log("RitualManager: Hover efekti başladı");
+        #endif
+    }
+
+    /// <summary>
+    /// Sine wave ile yukarı-aşağı salınım uygula.
+    /// WAVE_ACTIVE Update'inde her frame çağrılır.
+    /// </summary>
+    private void UpdatePlayerHover()
+    {
+        if (!_isPlayerHovering || _playerController == null || _activeNPC == null) return;
+
+        float elapsed = Time.time - _hoverStartTime;
+        float sineOffset = Mathf.Sin(elapsed * _hoverFrequency * 2f * Mathf.PI) * _hoverAmplitude;
+
+        Vector3 npcPos = _activeNPC.transform.position;
+        _playerController.transform.position = new Vector3(
+            npcPos.x,
+            npcPos.y + _hoverHeight + sineOffset,
+            npcPos.z
+        );
+    }
+
+    /// <summary>
+    /// Hover modunu kapat. Oyuncuyu zemine indir ve CharacterController'ı geri aç.
+    /// </summary>
+    private void StopPlayerHover()
+    {
+        if (!_isPlayerHovering) return;
+        _isPlayerHovering = false;
+
+        // CharacterController'ı geri aç
+        if (_playerCharacterController != null)
+        {
+            // Oyuncuyu zemine indir (NPC pozisyonunun yanına)
+            if (_playerController != null)
+            {
+                Vector3 landPos = _playerController.transform.position;
+                landPos.y = 0f;
+                _playerController.transform.position = landPos;
+            }
+
+            _playerCharacterController.enabled = true;
+            _playerCharacterController = null;
+        }
+
+        #if UNITY_EDITOR
+        Debug.Log("RitualManager: Hover efekti bitti");
+        #endif
     }
 
     // ============================================================

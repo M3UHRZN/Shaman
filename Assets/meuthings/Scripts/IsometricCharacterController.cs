@@ -19,6 +19,11 @@ public class IsometricCharacterController : MonoBehaviour
 
     private CharacterController _controller;
     private PlayerInput _playerInput;
+
+    /// <summary>
+    /// CharacterController referansı (hover efekti gibi özel durumlar için).
+    /// </summary>
+    public CharacterController Controller => _controller;
     private InputAction _moveAction;
     private Vector3 _velocity;
     private Vector2 _moveInput;
