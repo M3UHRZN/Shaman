@@ -16,6 +16,17 @@ public class TowerUpgradeData : ScriptableObject
     public bool isStackable = false;
     public int maxStacks = 1;
 
+
+    [Header("Item Maliyeti (Yetenek Ağacı)")]
+    public System.Collections.Generic.List<ItemCost> itemCosts = new System.Collections.Generic.List<ItemCost>();
+
+    [System.Serializable]
+    public class ItemCost
+    {
+        public ItemData item;
+        public int amount;
+    }
+
     [Header("Tower Stat Bonuses")]
     public float hpBonus = 0f;
     public float hpMultiplier = 1f;

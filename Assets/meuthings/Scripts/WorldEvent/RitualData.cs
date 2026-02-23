@@ -58,6 +58,11 @@ public class RitualData : ScriptableObject
     [Tooltip("Tamamlama XP ödülü")]
     public float xpReward = 200f;
 
+
+    [Header("Item Ödülleri")]
+    [Tooltip("Ritual tamamlandığında kazanılacak itemlar")]
+    public LootTableData completionLootTable;
+
     /// <summary>
     /// Belirtilen dalga için düşman sayısını hesaplar (zaman çarpanı dahil).
     /// </summary>

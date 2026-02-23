@@ -553,6 +553,21 @@ public class RitualManager : MonoBehaviour
             PlayerStats.Instance.AddXP(_ritualData.xpReward);
         }
 
+
+        if (_ritualData.completionLootTable != null && PlayerInventory.Instance != null)
+        {
+            foreach (var entry in _ritualData.completionLootTable.entries)
+            {
+                if (entry == null || entry.item == null) continue;
+                if (Random.value >= entry.dropChance) continue;
+
+                int amount = Random.Range(entry.minAmount, entry.maxAmount + 1);
+                if (amount <= 0) continue;
+
+                PlayerInventory.Instance.AddItem(entry.item, amount);
+            }
+        }
+
         // UI
         if (_ritualUI != null)
         {

@@ -188,6 +188,10 @@ public class Tower : MonoBehaviour
 
         // Dynamic Attack Setup
         ConfigureAttackBehaviours();
+
+        // Tür bazlı upgrade'leri uygula
+        if (TowerTypeUpgradeManager.Instance != null)
+            TowerTypeUpgradeManager.Instance.ApplyTypeUpgradesToTower(this);
     }
 
     private void ResetUpgradeState()
@@ -487,7 +491,12 @@ public class Tower : MonoBehaviour
                 TowerUpgradeData upgrade = Resources.Load<TowerUpgradeData>($"TowerUpgrades/{upgradeName}");
                 if (upgrade != null)
                 {
-                    ApplyUpgrade(upgrade);
+                    bool isTypeUpgrade = TowerTypeUpgradeManager.Instance != null &&
+                                         TowerTypeUpgradeManager.Instance.IsUpgradeUnlocked(_data, upgrade);
+                    if (!isTypeUpgrade)
+                    {
+                        ApplyUpgrade(upgrade);
+                    }
                 }
                 else
                 {

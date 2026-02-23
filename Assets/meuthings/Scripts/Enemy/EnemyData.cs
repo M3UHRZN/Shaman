@@ -79,6 +79,11 @@ public class EnemyData : ScriptableObject
     [Tooltip("Saniyede saldırı sayısı (ranged için)")]
     public float attackSpeed = 1f;
     
+
+    [Header("Loot")]
+    [Tooltip("Düşman öldüğünde düşebilecek item tablosu")]
+    public LootTableData lootTable;
+
     [Header("Görsel")]
     public Color enemyColor = Color.red;
 }

@@ -451,12 +451,25 @@ public class BuildingManager : MonoBehaviour
             // Eski tower'ı yok et
             Destroy(existingTower.gameObject);
 
-            // Upgrade'leri transfer et
+            // Önce tür bazlı upgrade'ler
+            if (TowerTypeUpgradeManager.Instance != null)
+            {
+                TowerTypeUpgradeManager.Instance.ApplyTypeUpgradesToTower(newTower);
+            }
+
+            // Sonra per-instance upgrade'leri transfer et
             if (upgradesToTransfer != null)
             {
                 foreach (var upgrade in upgradesToTransfer)
                 {
-                    if (upgrade != null) newTower.ApplyUpgrade(upgrade);
+                    if (upgrade == null) continue;
+
+                    bool isTypeUpgrade = TowerTypeUpgradeManager.Instance != null &&
+                                         TowerTypeUpgradeManager.Instance.IsUpgradeUnlocked(newTower.Data, upgrade);
+                    if (!isTypeUpgrade)
+                    {
+                        newTower.ApplyUpgrade(upgrade);
+                    }
                 }
             }
 
@@ -541,12 +554,21 @@ public class BuildingManager : MonoBehaviour
         newTower.Initialize(data, gridPos);
         GridSystem.Instance.PlaceTower(gridPos, newTower);
 
+        if (TowerTypeUpgradeManager.Instance != null)
+        {
+            TowerTypeUpgradeManager.Instance.ApplyTypeUpgradesToTower(newTower);
+        }
+
         // Upgrade'leri transfer et
         if (upgradesToTransfer != null && upgradesToTransfer.Count > 0)
         {
             foreach (var upgrade in upgradesToTransfer)
             {
-                if (upgrade != null)
+                if (upgrade == null) continue;
+
+                bool isTypeUpgrade = TowerTypeUpgradeManager.Instance != null &&
+                                     TowerTypeUpgradeManager.Instance.IsUpgradeUnlocked(newTower.Data, upgrade);
+                if (!isTypeUpgrade)
                 {
                     newTower.ApplyUpgrade(upgrade);
                 }
@@ -571,6 +593,12 @@ public class BuildingManager : MonoBehaviour
         {
             if (rule.Matches(tower1, tower2))
             {
+                if (FusionUnlockManager.Instance != null &&
+                    !FusionUnlockManager.Instance.IsFusionUnlocked(rule))
+                {
+                    return null;
+                }
+
                 return rule.resultTower;
             }
         }

@@ -182,6 +182,12 @@ public class EnemySpawner : MonoBehaviour
         float randomX = Random.Range(mapCenter.x - mapSize.x / 2f, mapCenter.x + mapSize.x / 2f);
         float randomZ = Random.Range(mapCenter.y - mapSize.y / 2f, mapCenter.y + mapSize.y / 2f);
         Vector3 spawnPos = new Vector3(randomX, 0f, randomZ);
+
+        // Safe zone içinde spawn engelle
+        if (SafeZone.Instance != null && SafeZone.Instance.IsInsideZone(spawnPos))
+        {
+            return;
+        }
         
         // Düşman oluştur
         if (enemyData.prefab != null && SimpleObjectPool.Instance != null)

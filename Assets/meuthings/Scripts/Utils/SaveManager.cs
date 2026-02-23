@@ -26,6 +26,9 @@ public class SaveManager : MonoBehaviour
         public PlayerSaveData playerData;
         public BuildingSaveData buildingData;
         public PlayerAttackUpgradeSaveData attackUpgradeData;
+        public InventorySaveData inventoryData;
+        public TowerTypeUpgradeSaveData towerTypeUpgradeData;
+        public FusionUnlockSaveData fusionUnlockData;
         public string timestamp;
     }
 
@@ -55,6 +58,9 @@ public class SaveManager : MonoBehaviour
             playerData = PlayerStats.Instance.GetSaveData(),
             buildingData = GetBuildingData(),
             attackUpgradeData = GetAttackUpgradeData(),
+            inventoryData = PlayerInventory.Instance != null ? PlayerInventory.Instance.GetSaveData() : null,
+            towerTypeUpgradeData = TowerTypeUpgradeManager.Instance != null ? TowerTypeUpgradeManager.Instance.GetSaveData() : null,
+            fusionUnlockData = FusionUnlockManager.Instance != null ? FusionUnlockManager.Instance.GetSaveData() : null,
             timestamp = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
         };
 
@@ -79,7 +85,19 @@ public class SaveManager : MonoBehaviour
         // Player verilerini yükle
         PlayerStats.Instance.LoadSaveData(saveData.playerData);
 
-        // Building verilerini yükle
+        // Item verilerini yükle
+        if (PlayerInventory.Instance != null)
+            PlayerInventory.Instance.LoadSaveData(saveData.inventoryData);
+
+        // Fusion kilitlerini yükle
+        if (FusionUnlockManager.Instance != null)
+            FusionUnlockManager.Instance.LoadSaveData(saveData.fusionUnlockData);
+
+        // Tür bazlı kule upgrade verilerini yükle
+        if (TowerTypeUpgradeManager.Instance != null)
+            TowerTypeUpgradeManager.Instance.LoadSaveData(saveData.towerTypeUpgradeData);
+
+        // Kuleleri yükle
         LoadBuildingData(saveData.buildingData);
 
         // Attack upgrade verilerini yükle
