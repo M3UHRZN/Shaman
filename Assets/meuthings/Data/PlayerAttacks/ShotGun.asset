@@ -19,7 +19,7 @@ MonoBehaviour:
   baseCooldown: 1
   baseRange: 15
   projectileCount: 7
-  spreadAngle: 110.1
+  spreadAngle: 40
   spreadPattern: 1
   randomizeAngles: 1
   randomVariance: 10

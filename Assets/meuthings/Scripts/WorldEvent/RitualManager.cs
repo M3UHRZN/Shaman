@@ -569,7 +569,7 @@ public class RitualManager : MonoBehaviour
     // BAŞARISIZLIK: Oyuncu Ölürse
     // ============================================================
 
-    private void OnPlayerDeath()
+private void OnPlayerDeath()
     {
         if (!IsRitualActive) return;
 
@@ -577,19 +577,7 @@ public class RitualManager : MonoBehaviour
         Debug.Log("RitualManager: Oyuncu öldü - Ayin iptal!");
         #endif
 
-        // Mana sıfırla
-        if (PlayerStats.Instance != null)
-        {
-            PlayerStats.Instance.ModifyMana(-PlayerStats.Instance.CurrentMana);
-        }
-
-        // Tüm kuleleri yok et
-        DestroyAllTowers();
-
-        // Düşmanlar kalır (temizlemiyoruz), sadece ritual listesinden çıkar
-        _ritualEnemies.Clear();
-
-        CleanupRitual();
+        HandleRitualFailure("Oyuncu Öldü! Ayin Başarısız!");
     }
 
     private void DestroyAllTowers()
@@ -757,7 +745,7 @@ public class RitualManager : MonoBehaviour
         _ritualEnemies.Remove(enemy);
     }
 
-    private void OnNPCDeath(RitualNPC npc)
+private void OnNPCDeath(RitualNPC npc)
     {
         if (!IsRitualActive) return;
 
@@ -765,26 +753,7 @@ public class RitualManager : MonoBehaviour
         Debug.Log("RitualManager: NPC öldü - Ayin başarısız!");
         #endif
 
-        // UI duyurusu
-        if (_ritualUI != null)
-        {
-            _ritualUI.ShowAnnouncement("NPC Öldü! Ayin Başarısız!", 3f);
-        }
-
-        // Ritual düşmanlarını temizle (pool'a geri dön)
-        foreach (var enemy in _ritualEnemies)
-        {
-            if (enemy != null && !enemy.IsDead)
-            {
-                if (SimpleObjectPool.Instance != null)
-                    SimpleObjectPool.Instance.ReturnToPool(enemy.gameObject);
-                else
-                    Destroy(enemy.gameObject);
-            }
-        }
-        _ritualEnemies.Clear();
-
-        CleanupRitual();
+        HandleRitualFailure("NPC Öldü! Ayin Başarısız!");
     }
 
     // ============================================================
@@ -803,5 +772,31 @@ public class RitualManager : MonoBehaviour
             Gizmos.color = Color.magenta;
             Gizmos.DrawWireSphere(_ritualCenter, _ritualData.boundaryRadius);
         }
+    }
+
+
+/// <summary>
+    /// Ayin başarısızlık ortak mantığı. Oyuncu ölümü veya NPC ölümünde çağrılır.
+    /// </summary>
+/// <summary>
+    /// Ayin başarısızlık ortak mantığı. Oyuncu ölümü veya NPC ölümünde çağrılır.
+    /// </summary>
+    private void HandleRitualFailure(string message)
+    {
+        // UI duyurusu
+        if (_ritualUI != null)
+            _ritualUI.ShowAnnouncement(message, 3f);
+
+        // Mana sıfırla
+        if (PlayerStats.Instance != null)
+            PlayerStats.Instance.ModifyMana(-PlayerStats.Instance.CurrentMana);
+
+        // Tüm kuleleri yok et
+        DestroyAllTowers();
+
+        // Düşmanlar sahnede kalır, sadece listeden çıkar
+        _ritualEnemies.Clear();
+
+        CleanupRitual();
     }
 }
