@@ -12,9 +12,10 @@
       "depth": 0,
       "source": "git",
       "dependencies": {
-        "com.unity.nuget.newtonsoft-json": "3.0.2"
+        "com.unity.nuget.newtonsoft-json": "3.0.2",
+        "com.unity.test-framework": "1.1.31"
       },
-      "hash": "6b1c2c97c436feaa61acf030bc03c1e6afe680ba"
+      "hash": "d76a8df311c48263872be0cd3e6a8ef1a0fa8e59"
     },
     "com.unity.2d.animation": {
       "version": "13.0.3",

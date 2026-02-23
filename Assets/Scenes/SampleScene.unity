@@ -1717,7 +1717,7 @@ MonoBehaviour:
   _enemySpawnInterval: 0.3
   _hoverHeight: 2.5
   _hoverAmplitude: 0.3
-  _hoverFrequency: 1.5
+  _hoverFrequency: 0.5
 --- !u!4 &398619818
 Transform:
   m_ObjectHideFlags: 0
