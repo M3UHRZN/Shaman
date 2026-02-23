@@ -451,7 +451,7 @@ public class BuildingManager : MonoBehaviour
             // Eski tower'ı yok et
             Destroy(existingTower.gameObject);
 
-            // Upgrade'leri transfer et
+            // Upgrade'leri transfer et (per-instance)
             if (upgradesToTransfer != null)
             {
                 foreach (var upgrade in upgradesToTransfer)
@@ -459,6 +459,10 @@ public class BuildingManager : MonoBehaviour
                     if (upgrade != null) newTower.ApplyUpgrade(upgrade);
                 }
             }
+
+            // Tür bazlı upgrade'leri uygula
+            if (TowerTypeUpgradeManager.Instance != null)
+                TowerTypeUpgradeManager.Instance.ApplyTypeUpgradesToTower(newTower);
 
             #if UNITY_EDITOR
             Debug.Log($"Fusion: {fusionResult.towerName} (Upgrade: {upgradesToTransfer?.Count ?? 0})");
@@ -571,6 +575,11 @@ public class BuildingManager : MonoBehaviour
         {
             if (rule.Matches(tower1, tower2))
             {
+                // Fusion kilidi kontrolü
+                if (FusionUnlockManager.Instance != null &&
+                    !FusionUnlockManager.Instance.IsFusionUnlocked(rule))
+                    return null;
+
                 return rule.resultTower;
             }
         }

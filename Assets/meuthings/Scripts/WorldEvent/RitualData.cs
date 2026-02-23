@@ -48,6 +48,10 @@ public class RitualData : ScriptableObject
     [Tooltip("Oyun süresine göre zorluk çarpanı (saniye). Ör: 300 = her 5dk +%100 düşman")]
     public float timeScalingFactor = 300f;
 
+    [Header("Item Ödülleri")]
+    [Tooltip("Ritual bitince verilecek itemlar (null ise item ödülü yok)")]
+    public LootTableData completionLootTable;
+
     [Header("Ödüller")]
     [Tooltip("Tamamlama altın ödülü")]
     public int goldReward = 100;
