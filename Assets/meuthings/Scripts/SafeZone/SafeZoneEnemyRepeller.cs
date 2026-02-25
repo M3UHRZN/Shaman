@@ -8,7 +8,6 @@ using System.Collections.Generic;
 public class SafeZoneEnemyRepeller : MonoBehaviour
 {
     [Header("Ayarlar")]
-    [SerializeField] private float _repelForce = 10f;
     [SerializeField] private float _checkInterval = 0.2f;
 
     private float _nextCheckTime;

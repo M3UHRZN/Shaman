@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: RuhParcasi
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemName: "Ruh Par\xE7as\u0131"
-  icon: {fileID: 0}
+  icon: {fileID: 7293598183456022363, guid: 1ddc9afd21fec77489b1248d18f31b68, type: 3}
   description: 
   rarity: 3
   isStackable: 1

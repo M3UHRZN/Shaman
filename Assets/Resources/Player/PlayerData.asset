@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ed3cb423d935813468f0554bc7694b0a, type: 3}
   m_Name: PlayerData
   m_EditorClassIdentifier: Assembly-CSharp::PlayerData
-  maxHealth: 1e+31
-  healthRegen: 1e+12
-  maxMana: 1e+22
-  manaRegen: 1
-  startingGold: 0
+  maxHealth: 100
+  healthRegen: 1
+  maxMana: 3.4028235e+38
+  manaRegen: 3.402823e+38
+  startingGold: 100
   startingSoul: 0
   startingLevel: 1
   baseXPToNextLevel: 100

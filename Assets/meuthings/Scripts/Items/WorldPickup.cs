@@ -17,7 +17,6 @@ public class WorldPickup : MonoBehaviour
     [SerializeField] private float _collectRange = 0.5f;
 
     private Transform _playerTransform;
-    private bool _isBeingCollected;
 
     /// <summary>
     /// Pool'dan spawn edildiğinde çağrılır.
@@ -26,7 +25,6 @@ public class WorldPickup : MonoBehaviour
     {
         _itemData = item;
         _amount = amount;
-        _isBeingCollected = false;
     }
 
     private void Update()
@@ -50,7 +48,6 @@ public class WorldPickup : MonoBehaviour
         // Mıknatıs efekti
         if (distSqr <= magnetRangeSqr)
         {
-            _isBeingCollected = true;
             transform.position = Vector3.MoveTowards(
                 transform.position,
                 _playerTransform.position,

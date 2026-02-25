@@ -8,9 +8,10 @@ using System;
 /// </summary>
 public enum NodeState
 {
-    Locked,     // Gri, tıklanamaz — prerequisite'ler karşılanmamış
-    Available,  // Renkli, tıklanabilir — açılabilir
-    Purchased   // Yeşil/altın border — zaten açılmış
+    Locked,       // Gri, tıklanamaz — prerequisite'ler karşılanmamış
+    Unavailable,  // Koyu kırmızı, tıklanamaz — prerequisite'ler karşılanmış ama kaynak yok
+    Available,    // Renkli, tıklanabilir — açılabilir
+    Purchased     // Yeşil/altın border — zaten açılmış
 }
 
 /// <summary>
@@ -27,12 +28,28 @@ public class SkillTreeNodeUI : MonoBehaviour
 
     [Header("Durum Renkleri")]
     [SerializeField] private Color _lockedColor = new Color(0.3f, 0.3f, 0.3f, 0.8f);
+    [SerializeField] private Color _unavailableColor = new Color(0.6f, 0.25f, 0.15f, 0.9f);
     [SerializeField] private Color _availableColor = new Color(0.2f, 0.5f, 0.8f, 1f);
     [SerializeField] private Color _purchasedColor = new Color(0.2f, 0.8f, 0.3f, 1f);
 
     private SkillTreeNode _nodeData;
     private NodeState _currentState;
     private Action _onClick;
+
+    private void Awake()
+    {
+        // _background prefab'da atanmamışsa otomatik bul
+        if (_background == null)
+        {
+            // Önce "BackGround" isimli child'ı dene
+            var bgChild = transform.Find("BackGround");
+            if (bgChild != null)
+                _background = bgChild.GetComponent<Image>();
+        }
+        // Hâlâ null ise root Image'ı kullan
+        if (_background == null)
+            _background = GetComponent<Image>();
+    }
 
     /// <summary>
     /// Node'u başlat.
@@ -62,31 +79,46 @@ public class SkillTreeNodeUI : MonoBehaviour
     {
         _currentState = state;
 
-        if (_background != null)
+        Color stateColor;
+        switch (state)
         {
-            switch (state)
-            {
-                case NodeState.Locked:
-                    _background.color = _lockedColor;
-                    break;
-                case NodeState.Available:
-                    _background.color = _availableColor;
-                    break;
-                case NodeState.Purchased:
-                    _background.color = _purchasedColor;
-                    break;
-            }
+            case NodeState.Locked:      stateColor = _lockedColor; break;
+            case NodeState.Unavailable: stateColor = _unavailableColor; break;
+            case NodeState.Available:   stateColor = _availableColor; break;
+            case NodeState.Purchased:   stateColor = _purchasedColor; break;
+            default:                    stateColor = _lockedColor; break;
         }
 
+        // Background Image'ı boyars
+        if (_background != null)
+            _background.color = stateColor;
+
+        // Root Image da varsa onu da boyars (prefab'da root + child ayrı Image olabilir)
+        Image rootImage = GetComponent<Image>();
+        if (rootImage != null && rootImage != _background)
+            rootImage.color = stateColor;
+
+        // Button — interactable + renk tint'ini devre dışı bırak
         if (_button != null)
         {
             _button.interactable = state == NodeState.Available;
+
+            // Button kendi ColorBlock'uyla rengi override etmesin
+            var colors = _button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = Color.white;
+            colors.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
+            colors.selectedColor = Color.white;
+            colors.disabledColor = Color.white; // Kendi gri tintini uygulamaması için
+            colors.colorMultiplier = 1f;
+            _button.colors = colors;
         }
 
-        // İkon gri filtre (kilitli ise)
+        // İkon rengi: kilitli/yetersiz ise gri/soluk, aksi halde beyaz
         if (_icon != null)
         {
-            _icon.color = state == NodeState.Locked ? Color.gray : Color.white;
+            _icon.color = (state == NodeState.Locked || state == NodeState.Unavailable)
+                ? Color.gray : Color.white;
         }
     }
 

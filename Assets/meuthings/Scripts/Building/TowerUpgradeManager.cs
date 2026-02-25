@@ -76,13 +76,14 @@ public class TowerUpgradeManager : MonoBehaviour
         }
         
         // Sol tıklama ile kule seçimi (building mode değilken)
-        if (Mouse.current.leftButton.wasPressedThisFrame && !BuildingManager.Instance.IsBuildingModeActive)
+        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && 
+            (BuildingManager.Instance == null || !BuildingManager.Instance.IsBuildingModeActive))
         {
             TrySelectTower();
         }
 
         // Sağ tık ile panel kapatma
-        if (Mouse.current.rightButton.wasPressedThisFrame)
+        if (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame)
         {
             CloseUpgradePanel();
         }

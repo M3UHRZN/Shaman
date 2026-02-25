@@ -32,7 +32,7 @@ MonoBehaviour:
   manaCapacityMultiplier: 1
   manaEfficiencyMultiplier: 1
   damageMultiplier: 1
-  cooldownMultiplier: 0.8
+  cooldownMultiplier: 0.01
   rangeBonus: 0
   enablePierce: 0
   pierceCount: 0
@@ -59,6 +59,7 @@ MonoBehaviour:
   healthRegenPerSecond: 0
   enableManaRegen: 0
   manaRegenPerSecond: 0
-  upgradeParticleEffect: {fileID: 0}
-  towerGlowColor: {r: 1, g: 1, b: 1, a: 1}
-  glowIntensity: 0
+  itemCosts: []
+  upgradeParticleEffect: {fileID: 8172849020266659018, guid: 2af5562ce69fc2d448481a1587a352a5, type: 3}
+  towerGlowColor: {r: 0, g: 1, b: 0, a: 1}
+  glowIntensity: 200

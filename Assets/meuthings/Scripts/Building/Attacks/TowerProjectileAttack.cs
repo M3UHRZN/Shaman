@@ -94,21 +94,19 @@ public class TowerProjectileAttack : TowerAttackBehaviour
     private List<Transform> FindAdditionalTargets(Transform primary, float range, int count)
     {
         List<Transform> targets = new List<Transform>();
-        
-        Collider[] colliders = Physics.OverlapSphere(transform.position, range, (int)TargetLayerMask);
-        
-        foreach (var col in colliders)
+
+        if (SpatialGrid.Instance == null) return targets;
+
+        var enemies = SpatialGrid.Instance.GetEnemiesInRadius(transform.position, range);
+        foreach (var enemy in enemies)
         {
             if (targets.Count >= count) break;
-            if (col.transform == primary) continue;
-            
-            Enemy enemy = col.GetComponent<Enemy>();
-            if (enemy != null && !enemy.IsDead)
-            {
-                targets.Add(col.transform);
-            }
+            if (enemy == null || enemy.IsDead) continue;
+            if (enemy.transform == primary) continue;
+
+            targets.Add(enemy.transform);
         }
-        
+
         return targets;
     }
 
@@ -123,7 +121,7 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         float damage = GetEffectiveDamage();
         if (isSplitDamage && ownerTower.HasMultiTarget)
         {
-            damage *= 0.75f; // Split damage multiplier
+            damage *= ownerTower.SplitDamageMultiplier;
         }
 
         // Damage Coordinator: Hasar rezerve et
@@ -238,43 +236,42 @@ public class TowerProjectileAttack : TowerAttackBehaviour
 
     private void ApplySplashDamage(Vector3 center, float damage, float radius)
     {
-        Collider[] colliders = Physics.OverlapSphere(center, radius, (int)TargetLayerMask);
-        
-        foreach (var col in colliders)
+        if (SpatialGrid.Instance == null) return;
+
+        var enemies = SpatialGrid.Instance.GetEnemiesInRadius(center, radius);
+        foreach (var enemy in enemies)
         {
-            // Birincil hedefi atla (zaten vurduk)
-            Enemy enemy = col.GetComponent<Enemy>();
-            if (enemy != null && !enemy.IsDead)
-            {
-                // Mesafeye göre azalan hasar (opsiyonel)
-                float dist = Vector3.Distance(center, col.transform.position);
-                float falloff = 1f - (dist / radius) * 0.5f; // %50 azalma max
-                enemy.TakeDamage(damage * falloff);
-            }
+            if (enemy == null || enemy.IsDead) continue;
+
+            // Mesafeye göre azalan hasar
+            float distSqr = (enemy.transform.position - center).sqrMagnitude;
+            float dist = Mathf.Sqrt(distSqr);
+            float falloff = 1f - (dist / radius) * 0.5f;
+            enemy.TakeDamage(damage * falloff);
         }
     }
 
     private void ApplyPierceDamage(Vector3 origin, float damage, int pierceCount)
     {
-        // Pierce için ateş yönündeki en yakın düşmanları bul
-        List<Enemy> hitEnemies = new List<Enemy>();
-        Collider[] colliders = Physics.OverlapSphere(origin, 3f, (int)TargetLayerMask);
-        
-        foreach (var col in colliders)
+        if (SpatialGrid.Instance == null) return;
+
+        // Pierce menzili: kule saldırı menzilinin yarısı veya minimum 3
+        float pierceRange = Mathf.Max(GetEffectiveRange() * 0.5f, 3f);
+        var enemies = SpatialGrid.Instance.GetEnemiesInRadius(origin, pierceRange);
+
+        int hitCount = 0;
+        foreach (var enemy in enemies)
         {
-            if (hitEnemies.Count >= pierceCount) break;
-            
-            Enemy enemy = col.GetComponent<Enemy>();
-            if (enemy != null && !enemy.IsDead && !hitEnemies.Contains(enemy))
+            if (hitCount >= pierceCount) break;
+            if (enemy == null || enemy.IsDead) continue;
+
+            enemy.TakeDamage(damage);
+            hitCount++;
+
+            // Mana Siphon kontrolü
+            if (ownerTower.HasManaSiphon && enemy.IsDead)
             {
-                hitEnemies.Add(enemy);
-                enemy.TakeDamage(damage);
-                
-                // Mana Siphon kontrolü
-                if (ownerTower.HasManaSiphon && enemy.IsDead)
-                {
-                    ownerTower.AddMana(ownerTower.ManaPerKill);
-                }
+                ownerTower.AddMana(ownerTower.ManaPerKill);
             }
         }
     }

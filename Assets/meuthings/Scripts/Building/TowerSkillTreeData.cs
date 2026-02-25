@@ -62,4 +62,10 @@ public class TowerSkillTreeData : ScriptableObject
 {
     [Header("Ağaç Node'ları")]
     public List<SkillTreeNode> nodes = new List<SkillTreeNode>();
+
+    [Header("Çizgi Ayarları")]
+    [Range(0f, 1f)] public float lineCurvature = 0.5f;
+    [Range(1f, 10f)] public float lineWidth = 3f;
+    public Color lineLockedColor = new Color(0.35f, 0.35f, 0.35f, 0.5f);
+    public Color lineUnlockedColor = new Color(0.3f, 0.9f, 0.4f, 0.9f);
 }

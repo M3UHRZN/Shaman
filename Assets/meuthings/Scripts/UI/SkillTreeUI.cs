@@ -17,15 +17,15 @@ public class SkillTreeUI : MonoBehaviour
 
     [Header("Prefablar")]
     [SerializeField] private GameObject _nodePrefab;
-    [SerializeField] private GameObject _linePrefab;
 
     [Header("Veri")]
     [SerializeField] private TowerSkillTreeData _skillTreeData;
 
     private bool _playerInSafeZone;
     private readonly List<SkillTreeNodeUI> _spawnedNodes = new List<SkillTreeNodeUI>();
-    private readonly List<GameObject> _spawnedLines = new List<GameObject>();
+    private readonly List<SkillTreeBezierLine> _spawnedLines = new List<SkillTreeBezierLine>();
     private readonly Dictionary<string, SkillTreeNodeUI> _nodeUIMap = new Dictionary<string, SkillTreeNodeUI>();
+    private readonly Dictionary<SkillTreeBezierLine, string> _lineFromNodeMap = new Dictionary<SkillTreeBezierLine, string>();
 
     // Açılmış node ID'leri
     private readonly HashSet<string> _purchasedNodeIds = new HashSet<string>();
@@ -42,7 +42,7 @@ public class SkillTreeUI : MonoBehaviour
         TowerTypeUpgradeManager.OnTypeUpgradeUnlocked -= OnUpgradeUnlocked;
     }
 
-    private void Start()
+    private void Awake()
     {
         if (_skillTreePanel != null)
             _skillTreePanel.SetActive(false);
@@ -68,22 +68,16 @@ public class SkillTreeUI : MonoBehaviour
     /// <summary>
     /// Yetenek ağacını aç. Sadece safe zone içindeyken çalışır.
     /// </summary>
+/// <summary>
+    /// Yetenek ağacını aç.
+    /// </summary>
     public void OpenSkillTree()
     {
-        if (!_playerInSafeZone)
-        {
-            #if UNITY_EDITOR
-            Debug.LogWarning("SkillTreeUI: Safe zone dışında açılamaz!");
-            #endif
-            return;
-        }
-
         if (_skillTreePanel == null) return;
 
         _skillTreePanel.SetActive(true);
         BuildTree();
 
-        // GameStateManager ile etkileşimi duraklat
         if (GameStateManager.Instance != null)
             GameStateManager.Instance.ChangeState(GameState.Paused);
     }
@@ -134,8 +128,8 @@ public class SkillTreeUI : MonoBehaviour
             }
         }
 
-        // Bağlantı çizgilerini oluştur
-        if (_linePrefab != null && _lineContainer != null)
+        // Bağlantı çizgilerini prosedürel oluştur (Bezier)
+        if (_lineContainer != null)
         {
             foreach (var nodeData in _skillTreeData.nodes)
             {
@@ -146,18 +140,37 @@ public class SkillTreeUI : MonoBehaviour
                     if (!_nodeUIMap.TryGetValue(prereqId, out var fromUI)) continue;
                     if (!_nodeUIMap.TryGetValue(nodeData.nodeId, out var toUI)) continue;
 
-                    GameObject lineObj = Instantiate(_linePrefab, _lineContainer);
-                    SkillTreeConnectionLine line = lineObj.GetComponent<SkillTreeConnectionLine>();
-                    if (line != null)
-                    {
-                        bool isUnlocked = _purchasedNodeIds.Contains(prereqId);
-                        line.Initialize(
-                            fromUI.GetComponent<RectTransform>(),
-                            toUI.GetComponent<RectTransform>(),
-                            isUnlocked
-                        );
-                    }
-                    _spawnedLines.Add(lineObj);
+                    // Prosedürel Bezier çizgi oluştur
+                    GameObject lineObj = new GameObject($"Line_{prereqId}_{nodeData.nodeId}");
+                    lineObj.transform.SetParent(_lineContainer, false);
+
+                    // RectTransform — lineContainer'ı tamamen kapla
+                    RectTransform rt = lineObj.AddComponent<RectTransform>();
+                    rt.anchorMin = Vector2.zero;
+                    rt.anchorMax = Vector2.one;
+                    rt.offsetMin = Vector2.zero;
+                    rt.offsetMax = Vector2.zero;
+
+                    SkillTreeBezierLine bezier = lineObj.AddComponent<SkillTreeBezierLine>();
+                    bezier.raycastTarget = false;
+
+                    // ScriptableObject'tan çizgi ayarlarını aktar
+                    bezier.Configure(
+                        _skillTreeData.lineCurvature,
+                        _skillTreeData.lineWidth,
+                        _skillTreeData.lineLockedColor,
+                        _skillTreeData.lineUnlockedColor
+                    );
+
+                    bool isUnlocked = _purchasedNodeIds.Contains(prereqId);
+                    bezier.SetEndpoints(
+                        fromUI.GetComponent<RectTransform>(),
+                        toUI.GetComponent<RectTransform>(),
+                        isUnlocked
+                    );
+
+                    _spawnedLines.Add(bezier);
+                    _lineFromNodeMap[bezier] = prereqId;
                 }
             }
         }
@@ -177,9 +190,10 @@ public class SkillTreeUI : MonoBehaviour
 
         foreach (var line in _spawnedLines)
         {
-            if (line != null) Destroy(line);
+            if (line != null) Destroy(line.gameObject);
         }
         _spawnedLines.Clear();
+        _lineFromNodeMap.Clear();
     }
 
     /// <summary>
@@ -188,6 +202,14 @@ public class SkillTreeUI : MonoBehaviour
     private void OnNodeClicked(SkillTreeNode node)
     {
         if (node == null) return;
+
+        // Maliyet kontrolü — karşılayamıyorsa işlem yapma
+        if (!CanAffordNode(node))
+        {
+            Debug.Log($"[SkillTree] Yetersiz kaynak: {node.displayName}");
+            RefreshNodeStates(); // Renkleri güncelle (mavi → kırmızı)
+            return;
+        }
 
         switch (node.type)
         {
@@ -200,38 +222,29 @@ public class SkillTreeUI : MonoBehaviour
         }
     }
 
-    private void HandleTowerUpgradeNode(SkillTreeNode node)
+    /// <summary>
+    /// Maliyeti öde. Başarılıysa true döner, değilse hiçbir şey harcamaz.
+    /// </summary>
+    private bool TryPayNodeCost(SkillTreeNode node)
     {
-        if (TowerTypeUpgradeManager.Instance == null) return;
-        if (node.targetTowerType == null || node.upgradeData == null) return;
+        if (PlayerStats.Instance == null) return false;
 
-        bool success = TowerTypeUpgradeManager.Instance.UnlockUpgrade(node.targetTowerType, node.upgradeData);
-        if (success)
-        {
-            _purchasedNodeIds.Add(node.nodeId);
-            RefreshNodeStates();
-        }
-    }
+        // Önce tüm kaynakları kontrol et
+        if (!CanAffordNode(node)) return false;
 
-    private void HandleFusionUnlockNode(SkillTreeNode node)
-    {
-        if (FusionUnlockManager.Instance == null) return;
-        if (node.fusionData == null) return;
+        // Gold harca
+        if (node.goldCost > 0 && !PlayerStats.Instance.TrySpendGold(node.goldCost))
+            return false;
 
-        // Maliyet kontrolü
-        if (PlayerStats.Instance == null) return;
-
-        // Gold kontrolü
-        if (!PlayerStats.Instance.TrySpendGold(node.goldCost)) return;
-
-        // Soul kontrolü
+        // Soul harca
         if (node.soulCost > 0 && !PlayerStats.Instance.TrySpendSoul(node.soulCost))
         {
-            PlayerStats.Instance.AddGold(node.goldCost);
-            return;
+            // Gold'u geri ver
+            if (node.goldCost > 0) PlayerStats.Instance.AddGold(node.goldCost);
+            return false;
         }
 
-        // Item kontrolü
+        // Item'ları harca
         if (node.itemCosts != null && node.itemCosts.Count > 0 && PlayerInventory.Instance != null)
         {
             foreach (var itemCost in node.itemCosts)
@@ -239,20 +252,58 @@ public class SkillTreeUI : MonoBehaviour
                 if (itemCost.item == null) continue;
                 if (!PlayerInventory.Instance.HasItem(itemCost.item, itemCost.amount))
                 {
-                    // Geri ver
-                    PlayerStats.Instance.AddGold(node.goldCost);
+                    // Harcananları geri ver
+                    if (node.goldCost > 0) PlayerStats.Instance.AddGold(node.goldCost);
                     if (node.soulCost > 0) PlayerStats.Instance.AddSoul(node.soulCost);
-                    return;
+                    return false;
                 }
             }
 
-            // Item'ları harca
             foreach (var itemCost in node.itemCosts)
             {
                 if (itemCost.item == null) continue;
                 PlayerInventory.Instance.RemoveItem(itemCost.item, itemCost.amount);
             }
         }
+
+        return true;
+    }
+
+    private void HandleTowerUpgradeNode(SkillTreeNode node)
+    {
+        if (TowerTypeUpgradeManager.Instance == null) return;
+        if (node.targetTowerType == null || node.upgradeData == null) return;
+
+        // Zaten açılmış mı? (çift tıklama koruması)
+        if (TowerTypeUpgradeManager.Instance.IsUpgradeUnlocked(node.targetTowerType, node.upgradeData))
+        {
+            _purchasedNodeIds.Add(node.nodeId);
+            RefreshNodeStates();
+            return;
+        }
+
+        // Maliyet öde (gold + soul + item)
+        if (!TryPayNodeCost(node))
+        {
+            RefreshNodeStates();
+            return;
+        }
+
+        // Maliyet SkillTreeUI tarafından ödendi, tekrar ödeme yapma
+        TowerTypeUpgradeManager.Instance.UnlockUpgradeWithoutCost(node.targetTowerType, node.upgradeData);
+        _purchasedNodeIds.Add(node.nodeId);
+
+        // Mevcut kulelere uygula (event tetiklenecek)
+        RefreshNodeStates();
+    }
+
+    private void HandleFusionUnlockNode(SkillTreeNode node)
+    {
+        if (FusionUnlockManager.Instance == null) return;
+        if (node.fusionData == null) return;
+
+        // Maliyet öde (ortak metot)
+        if (!TryPayNodeCost(node)) return;
 
         FusionUnlockManager.Instance.UnlockFusion(node.fusionData);
         _purchasedNodeIds.Add(node.nodeId);
@@ -303,7 +354,7 @@ public class SkillTreeUI : MonoBehaviour
 
         // Maliyet karşılanabiliyor mu?
         if (!CanAffordNode(node))
-            return NodeState.Available; // Renkli ama karşılanamıyor olabilir — UI'da gösterilir
+            return NodeState.Unavailable;
 
         return NodeState.Available;
     }
@@ -338,6 +389,17 @@ public class SkillTreeUI : MonoBehaviour
             if (nodeUI == null || nodeUI.NodeData == null) continue;
             NodeState state = GetNodeState(nodeUI.NodeData);
             nodeUI.SetState(state);
+        }
+
+        // Çizgi renklerini güncelle
+        foreach (var line in _spawnedLines)
+        {
+            if (line == null) continue;
+            if (_lineFromNodeMap.TryGetValue(line, out var fromId))
+            {
+                bool isUnlocked = _purchasedNodeIds.Contains(fromId);
+                line.SetUnlocked(isUnlocked);
+            }
         }
     }
 }

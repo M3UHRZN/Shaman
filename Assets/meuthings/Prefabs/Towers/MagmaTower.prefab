@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5851311535861028183}
   - component: {fileID: 4171133191367325835}
+  - component: {fileID: 2011535279136524805}
   m_Layer: 8
   m_Name: MagmaTower
   m_TagString: Tower
@@ -53,6 +54,22 @@ MonoBehaviour:
   _gridPosition: {x: 0, y: 0}
   passiveDeathTime: 30
   manaTransferRange: 3
+  firePoint: {fileID: 0}
+  _upgradeLevel: 0
+  _appliedUpgrades: []
+--- !u!114 &2011535279136524805
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7403990332538031082}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 148b7eddd64298142912589e089ee21a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TowerInteractable
+  _manaPerSecond: 20
 --- !u!1 &8723200454758516744
 GameObject:
   m_ObjectHideFlags: 0

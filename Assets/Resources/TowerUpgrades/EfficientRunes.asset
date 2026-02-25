@@ -28,12 +28,12 @@ MonoBehaviour:
   maxStacks: 2
   hpBonus: 0
   hpMultiplier: 1
-  manaCapacityBonus: 0
+  manaCapacityBonus: 1e+38
   manaCapacityMultiplier: 1
-  manaEfficiencyMultiplier: 0.75
+  manaEfficiencyMultiplier: 2
   damageMultiplier: 1
   cooldownMultiplier: 1
-  rangeBonus: 0
+  rangeBonus: 1000
   enablePierce: 0
   pierceCount: 0
   pierceDamageMultiplier: 0.8
@@ -59,6 +59,7 @@ MonoBehaviour:
   healthRegenPerSecond: 0
   enableManaRegen: 0
   manaRegenPerSecond: 0
+  itemCosts: []
   upgradeParticleEffect: {fileID: 0}
   towerGlowColor: {r: 1, g: 1, b: 1, a: 1}
   glowIntensity: 0

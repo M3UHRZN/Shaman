@@ -26,6 +26,12 @@ public class SafeZone : MonoBehaviour
     [SerializeField] private float _wallHeight = 5f;
     [SerializeField] private float _wallThickness = 0.5f;
 
+    [Header("Kapı Ayarları")]
+    [Tooltip("Kapı açıklığının merkez açısı (derece). 0=Doğu, 90=Kuzey, 180=Batı, 270=Güney")]
+    [SerializeField] private float _gateAngle = 225f;
+    [Tooltip("Kaç segment atlanacak (1 segment ≈ 360/wallSegments derece)")]
+    [SerializeField] [Range(1, 6)] private int _gateSegments = 2;
+
     private bool _playerInside;
     private SphereCollider _triggerCollider;
     private readonly List<GameObject> _wallObjects = new List<GameObject>();
@@ -58,10 +64,16 @@ public class SafeZone : MonoBehaviour
     {
         float angleStep = 360f / _wallSegments;
         float segmentWidth = 2f * Mathf.PI * _radius / _wallSegments * 1.05f; // %5 overlap
+        float gateHalfWidth = _gateSegments * angleStep * 0.5f;
 
         for (int i = 0; i < _wallSegments; i++)
         {
             float angleDeg = i * angleStep;
+
+            // Kapı açıklığındaysa bu segmenti atla
+            if (Mathf.Abs(Mathf.DeltaAngle(angleDeg, _gateAngle)) <= gateHalfWidth)
+                continue;
+
             float angleRad = angleDeg * Mathf.Deg2Rad;
 
             Vector3 position = new Vector3(

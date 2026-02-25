@@ -7,7 +7,7 @@ using System;
 /// Oyuncu yaklaşıp E tuşuna basınca ayini başlatır.
 /// Düşmanlar tarafından hedef alınabilir ve öldürülebilir.
 /// </summary>
-public class RitualNPC : MonoBehaviour
+public class RitualNPC : MonoBehaviour, IInteractable
 {
     /// <summary>
     /// Aktif Ritual NPC referansı. Düşman hedefleme sistemi tarafından kullanılır.
@@ -52,10 +52,11 @@ public class RitualNPC : MonoBehaviour
             ActiveInstance = null;
     }
 
-    private void OnDestroy()
+private void OnDestroy()
     {
         if (ActiveInstance == this)
             ActiveInstance = null;
+        PlayerInteractor.Unregister(this);
     }
 
     /// <summary>
@@ -67,12 +68,26 @@ public class RitualNPC : MonoBehaviour
         ActiveInstance = targetable ? this : null;
     }
 
-    private void Start()
+// ── IInteractable ─────────────────────────────────────────────────────
+    public float InteractRange => _interactionRange;
+    public string PromptText => "[E Basılı Tut] Ayini Başlat";
+    public bool CanInteract() => !_isInteracted && !_isDead;
+    public void Interact() { } // Tap — NPC için bir şey yapmaz
+    public bool SupportsHold => true;
+    public void InteractHold() => OnInteract();
+    // ──────────────────────────────────────────────────────────────────────
+
+    private void Awake()
+    {
+        PlayerInteractor.Register(this);
+    }
+
+
+private void Start()
     {
         _currentHP = _maxHP;
         _isDead = false;
 
-        // Oyuncuyu bul
         var playerController = FindFirstObjectByType<IsometricCharacterController>();
         if (playerController != null)
             _playerTransform = playerController.transform;
@@ -81,27 +96,17 @@ public class RitualNPC : MonoBehaviour
             _interactPrompt.SetActive(false);
     }
 
-    private void Update()
+private void Update()
     {
         if (_isInteracted || _isDead || _playerTransform == null) return;
 
-        // Mesafe kontrolü
+        // Prompt görünürlüğü PlayerInteractor'a bırakıldı.
+        // Sadece mesafe kontrolü: prompt'un kendi göster/gizle mantığı için.
         float distanceSqr = (transform.position - _playerTransform.position).sqrMagnitude;
         _isPlayerInRange = distanceSqr <= _interactionRange * _interactionRange;
 
-        // Prompt göster/gizle
         if (_interactPrompt != null)
             _interactPrompt.SetActive(_isPlayerInRange);
-
-        // E tuşu kontrolü (ShamanManaTransfer ile aynı pattern)
-        if (_isPlayerInRange)
-        {
-            var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.eKey.wasPressedThisFrame)
-            {
-                OnInteract();
-            }
-        }
     }
 
     private void OnInteract()

@@ -105,6 +105,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WorldPickup
   _itemData: {fileID: 0}
   _amount: 1
-  _magnetRange: 3
+  _magnetRange: 5
   _magnetSpeed: 8
   _collectRange: 0.5

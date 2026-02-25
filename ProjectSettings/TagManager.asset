@@ -8,6 +8,7 @@ TagManager:
   - EndPoint
   - Tower
   - Enemy
+  - SkillTree
   layers:
   - Default
   - TransparentFX

@@ -117,7 +117,7 @@ public class TowerTypeUpgradeManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Maliyet ödemeden upgrade aç (yükleme için).
+    /// Maliyet ödemeden upgrade aç (SkillTreeUI ödemeyi zaten yaptığında veya yükleme için).
     /// </summary>
     public void UnlockUpgradeWithoutCost(TowerData towerType, TowerUpgradeData upgrade)
     {
@@ -128,6 +128,16 @@ public class TowerTypeUpgradeManager : MonoBehaviour
             _unlockedUpgrades[towerType] = new List<TowerUpgradeData>();
 
         _unlockedUpgrades[towerType].Add(upgrade);
+
+        // Mevcut tüm kulelere uygula
+        ApplyToAllTowersOfType(towerType);
+
+        // Event tetikle
+        OnTypeUpgradeUnlocked?.Invoke(towerType, upgrade);
+
+        #if UNITY_EDITOR
+        Debug.Log($"Tür upgrade açıldı: {upgrade.upgradeName} → {towerType.towerName}");
+        #endif
     }
 
     /// <summary>

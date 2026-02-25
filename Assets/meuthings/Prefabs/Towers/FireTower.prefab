@@ -719,6 +719,7 @@ GameObject:
   - component: {fileID: 1100330348799911341}
   - component: {fileID: -564109857201848714}
   - component: {fileID: 6055098906716648974}
+  - component: {fileID: 2155865374581814703}
   m_Layer: 8
   m_Name: FireTower
   m_TagString: Tower
@@ -764,6 +765,8 @@ MonoBehaviour:
   passiveDeathTime: 30
   manaTransferRange: 3
   firePoint: {fileID: 7080629988977522328}
+  _upgradeLevel: 0
+  _appliedUpgrades: []
 --- !u!65 &6055098906716648974
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -785,3 +788,16 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 2.0102537, z: 1}
   m_Center: {x: 0, y: 1.0051268, z: 0}
+--- !u!114 &2155865374581814703
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6536511102057725156}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 148b7eddd64298142912589e089ee21a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TowerInteractable
+  _manaPerSecond: 20

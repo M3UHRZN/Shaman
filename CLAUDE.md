@@ -37,12 +37,16 @@ Isometric action game with tower defense mechanics, mana economy, and Ritual wor
 
 ```
 Assets/meuthings/Scripts/
-├── Player/              # PlayerStats.cs, PlayerData.cs
+├── Player/              # PlayerStats.cs, PlayerData.cs, PlayerInteractor.cs, IInteractable.cs
 ├── Combat/              # CombatManager, AttackBehaviour, AttackData
 │   └── Attacks/         # Nova/, Explosive/, Spread/, Chain/, PassiveAoE/, BounceProjectile/
-├── Building/            # BuildingManager, Tower, GridSystem, TowerUpgradeManager
+├── Building/            # BuildingManager, Tower, GridSystem, TowerUpgradeManager, TowerInteractable.cs
+│   └── Attacks/         # TowerProjectileAttack.cs, TowerAttackBehaviour.cs
 ├── Enemy/               # Enemy.cs, EnemyData.cs, EnemySpawner.cs
-├── WorldEvent/          # RitualManager, RitualNPC, RitualBoundary, RitualUI, RitualData
+├── Items/               # ItemData.cs, LootTableData.cs, PlayerInventory.cs, WorldPickup.cs, EnemyLootDropper.cs
+├── SafeZone/            # SafeZone.cs, SafeZoneEnemyRepeller.cs
+├── WorldEvent/          # RitualManager, RitualNPC, RitualBoundary, RitualUI, RitualData, SkillTreeInteractable.cs
+├── UI/                  # SkillTreeUI.cs, SkillTreeNodeUI.cs, SkillTreeBezierLine.cs
 └── Utils/               # SpatialGrid, SimpleObjectPool, SaveManager, PerformanceStats
 GameStateManager.cs      # Execution order: -200
 IsometricCharacterController.cs
@@ -55,9 +59,9 @@ IsometricCharacterController.cs
 | Order | Singleton |
 |-------|-----------|
 | -200 | `GameStateManager` |
-| -100 | `PlayerStats`, `CombatManager`, `GridSystem`, `SpatialGrid`, `SimpleObjectPool` |
-| -50 | `BuildingManager` |
-| 0 | `EnemySpawner`, `TowerDamageCoordinator`, `TowerUpgradeManager`, `PlayerAttackUpgradeManager`, `RitualManager` |
+| -100 | `PlayerStats`, `CombatManager`, `GridSystem`, `SpatialGrid`, `SimpleObjectPool`, `PlayerInventory` |
+| -50 | `BuildingManager`, `PlayerInteractor` |
+| 0 | `EnemySpawner`, `TowerDamageCoordinator`, `TowerUpgradeManager`, `PlayerAttackUpgradeManager`, `RitualManager`, `TowerTypeUpgradeManager`, `FusionUnlockManager` |
 | DDOL | `SaveManager` |
 
 ---
@@ -65,12 +69,15 @@ IsometricCharacterController.cs
 ## Key Events
 
 ```csharp
-PlayerStats:     OnHealthChanged, OnManaChanged, OnGoldChanged, OnSoulChanged, OnLevelUp, OnPlayerDeath
-Tower:           OnTowerDestroyed, OnTowerPassive
-Enemy:           OnEnemyDeath
-GameStateManager: OnGameStateChanged(oldState, newState)
-RitualNPC:       OnNPCDeath (static)
+PlayerStats:              OnHealthChanged, OnManaChanged, OnGoldChanged, OnSoulChanged, OnLevelUp, OnPlayerDeath
+Tower:                    OnTowerDestroyed, OnTowerPassive
+Enemy:                    OnEnemyDeath
+GameStateManager:         OnGameStateChanged(oldState, newState)
+RitualNPC:                OnNPCDeath (static)
 PlayerAttackUpgradeManager: OnAttackUpgraded(attackName, newTier)
+TowerTypeUpgradeManager:  OnTypeUpgradeUnlocked(TowerData, TowerUpgradeData)
+SafeZone:                 OnPlayerInSafeZone(bool) (static)
+PlayerInventory:          OnItemChanged(ItemData, int)
 ```
 
 ---
@@ -93,13 +100,18 @@ PlayerAttackUpgradeManager: OnAttackUpgraded(attackName, newTier)
 |--------|-------|
 | Game State | `GameStateManager.cs` |
 | Player | `PlayerStats.cs`, `PlayerData.cs` |
+| Interaction | `PlayerInteractor.cs`, `IInteractable.cs` |
 | Combat | `CombatManager.cs`, `AttackBehaviour.cs`, `AttackData.cs`, `PlayerAttackManager.cs` |
 | Attack Factory | `AttackFactory.cs`, `AttackFactoryRegistry.cs` |
 | Attack Upgrades | `PlayerAttackUpgradeManager.cs`, `PlayerAttackUpgradeData.cs` |
-| Building | `BuildingManager.cs`, `Tower.cs`, `TowerData.cs`, `GridSystem.cs` |
+| Building | `BuildingManager.cs`, `Tower.cs`, `TowerData.cs`, `GridSystem.cs`, `TowerInteractable.cs` |
 | Tower Upgrades | `TowerUpgradeManager.cs`, `TowerUpgradeData.cs`, `TowerUpgradeButton.cs` |
+| Tower Type Upgrades | `TowerTypeUpgradeManager.cs`, `TowerSkillTreeData.cs`, `FusionUnlockManager.cs` |
 | Tower Targeting | `TowerDamageCoordinator.cs` |
 | Enemies | `Enemy.cs`, `EnemyData.cs`, `EnemySpawner.cs` |
+| Items | `ItemData.cs`, `LootTableData.cs`, `PlayerInventory.cs`, `WorldPickup.cs`, `EnemyLootDropper.cs` |
+| Safe Zone | `SafeZone.cs`, `SafeZoneEnemyRepeller.cs` |
+| Skill Tree UI | `SkillTreeUI.cs`, `SkillTreeNodeUI.cs`, `SkillTreeBezierLine.cs`, `SkillTreeInteractable.cs` |
 | World Events | `RitualManager.cs`, `RitualData.cs`, `RitualNPC.cs`, `RitualBoundary.cs`, `RitualUI.cs` |
 | Input | `ShamanInput.inputactions`, `IsometricCharacterController.cs` |
 | Save/Load | `SaveManager.cs`, `PlayerSaveData.cs`, `TowerSaveData.cs` |
@@ -116,6 +128,13 @@ PlayerAttackUpgradeManager: OnAttackUpgraded(attackName, newTier)
 5. **Static events**: Always unsubscribe in `OnDisable`/`OnDestroy` (see `ARCHITECTURE_ISSUES.md`)
 6. **GameStateManager booleans**: `SetBuildingLocked(!enabled)` — reversed logic
 7. **Input map conflicts**: Building and Player maps share inputs; manage map activation carefully
+8. **Tower mana**: Tüm mana değerleri tam sayı — `AddMana()` Mathf.Floor, `TryUseMana()` Mathf.Ceil kullanır
+9. **TowerInteractable**: `Tower.Initialize()` içinde otomatik eklenir — prefab'a manuel ekleme gerekmez
+10. **IInteractable.SupportsHold**: Default `false` — Hold desteği için `true` override et
+11. **PlayerInteractor actions**: `Awake`'de `FindAction()` çağır — `OnEnable` Start'tan önce gelir
+12. **DontDestroyOnLoad**: `transform.SetParent(null)` çağır, sonra `DontDestroyOnLoad(gameObject)`
+13. **ItemData save key**: `Resources.Load<ItemData>("Items/{asset_adı}")` — asset adı = save key
+14. **TowerUpgradeData boşa gidenler**: `enableSlowEffect`, `enableChainLightning`, `visualEffects` henüz implement edilmedi
 
 ---
 
@@ -128,8 +147,35 @@ PlayerAttackUpgradeManager: OnAttackUpgraded(attackName, newTier)
 
 ---
 
+## Input Actions (Player Map)
+
+| Action | Interaction | Tuş | Kullanım |
+|--------|-------------|-----|---------|
+| `InteractPress` | Press | E | Anlık etkileşim (kule aktifleştirme, skill tree) |
+| `InteractHold` | Hold | E | Sürekli basılı tutma (mana transfer, ayin başlatma) |
+| `InteractTap` | Tap | E | (Rezerve — şu an kullanılmıyor) |
+
+## Interaction Sistemi
+
+- **`IInteractable`**: `InteractRange`, `PromptText`, `CanInteract()`, `Interact()`, `SupportsHold`, `InteractHold()`
+- **`PlayerInteractor`**: Tüm interact objeleri `Register`/`Unregister` ile kaydolur. Tek prompt, tek dispatch noktası.
+- **Hold flow**: `performed` → `_isHolding = true` → her frame `InteractHold()` → `canceled` → `StopHold()`
+- **`TowerInteractable`**: Hold = mana transfer (4/tick, 0.2s), Press = pasif kuleyi aktifleştir
+
+## Resources Klasör Yapısı
+
+```
+Assets/Resources/
+├── Items/         ← ItemData SO'ları (asset adı = save key)
+├── TowerData/     ← TowerData SO'ları
+├── TowerUpgrades/ ← TowerUpgradeData SO'ları
+├── FusionData/    ← TowerFusionData SO'ları
+├── Player/        ← PlayerData SO'ları
+└── MainSkillTree.asset
+```
+
 ## Current Focus
 
 <!-- Bu bölümü aktif geliştirme sırasında güncel tutun -->
 - Branch: `meu`
-- Recent: GameStateManager & ritual hover system
+- Recent: Interaction system (Hold/Press/Tap), Tower mana (tam sayı), TowerUpgrade pipeline fix

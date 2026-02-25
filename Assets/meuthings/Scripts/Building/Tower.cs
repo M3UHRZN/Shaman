@@ -89,6 +89,7 @@ public class Tower : MonoBehaviour
 
     private bool _hasMultiTarget = false;
     private int _additionalTargets = 0;
+    private float _splitDamageMultiplier = 0.75f;
 
     private bool _hasCriticalStrike = false;
     private float _criticalChance = 0f;
@@ -99,6 +100,7 @@ public class Tower : MonoBehaviour
 
     private bool _hasManaRegen = false;
     private float _manaRegenPerSecond = 0f;
+    private float _manaRegenAccumulator = 0f;
 
     private bool _hasManaSiphon = false;
     private float _manaPerKill = 0f;
@@ -114,6 +116,7 @@ public class Tower : MonoBehaviour
     public Vector2Int GridPosition => _gridPosition;
     public float HPPercent => MaxHP > 0 ? _currentHP / MaxHP : 0f;
     public float ManaPercent => MaxMana > 0 ? _currentMana / MaxMana : 0f;
+    public float ManaTransferRange => manaTransferRange;
 
     #region Upgrade Properties
 
@@ -137,6 +140,7 @@ public class Tower : MonoBehaviour
     public float SplashDamageMultiplier => _splashDamageMultiplier;
     public bool HasMultiTarget => _hasMultiTarget;
     public int AdditionalTargets => _additionalTargets;
+    public float SplitDamageMultiplier => _splitDamageMultiplier;
     public bool HasCritical => _hasCriticalStrike;
     public float CriticalChance => _criticalChance;
     public float CriticalMultiplier => _criticalMultiplier;
@@ -192,6 +196,10 @@ public class Tower : MonoBehaviour
         // Tür bazlı upgrade'leri uygula
         if (TowerTypeUpgradeManager.Instance != null)
             TowerTypeUpgradeManager.Instance.ApplyTypeUpgradesToTower(this);
+
+        // Etkileşim desteği — yoksa ekle
+        if (GetComponent<TowerInteractable>() == null)
+            gameObject.AddComponent<TowerInteractable>();
     }
 
     private void ResetUpgradeState()
@@ -215,6 +223,7 @@ public class Tower : MonoBehaviour
         _splashDamageMultiplier = 0.5f;
         _hasMultiTarget = false;
         _additionalTargets = 0;
+        _splitDamageMultiplier = 0.75f;
         _hasCriticalStrike = false;
         _criticalChance = 0f;
         _criticalMultiplier = 2f;
@@ -222,6 +231,7 @@ public class Tower : MonoBehaviour
         _healthRegenPerSecond = 0f;
         _hasManaRegen = false;
         _manaRegenPerSecond = 0f;
+        _manaRegenAccumulator = 0f;
         _hasManaSiphon = false;
         _manaPerKill = 0f;
     }
@@ -280,10 +290,16 @@ public class Tower : MonoBehaviour
                 _currentHP = Mathf.Min(_currentHP + _healthRegenPerSecond * Time.deltaTime, MaxHP);
             }
 
-            // Mana regen
+            // Mana regen (tam sayı birikimi)
             if (_hasManaRegen && _currentMana < MaxMana)
             {
-                _currentMana = Mathf.Min(_currentMana + _manaRegenPerSecond * Time.deltaTime, MaxMana);
+                _manaRegenAccumulator += _manaRegenPerSecond * Time.deltaTime;
+                if (_manaRegenAccumulator >= 1f)
+                {
+                    int regenAmount = Mathf.FloorToInt(_manaRegenAccumulator);
+                    _manaRegenAccumulator -= regenAmount;
+                    _currentMana = Mathf.Min(_currentMana + regenAmount, MaxMana);
+                }
             }
         }
     }
@@ -366,6 +382,7 @@ public class Tower : MonoBehaviour
         {
             _hasMultiTarget = true;
             _additionalTargets += upgrade.additionalTargets;
+            _splitDamageMultiplier = upgrade.splitDamageMultiplier;
         }
 
         if (upgrade.enableCriticalStrike)
@@ -509,20 +526,20 @@ public class Tower : MonoBehaviour
     public bool TryUseMana(float amount)
     {
         if (_isPassive) return false;
-        
-        // Mana efficiency multiplier uygula
-        float actualCost = amount * _manaEfficiencyMultiplier;
-        
+
+        // Mana efficiency multiplier uygula (tam sayıya yuvarla)
+        float actualCost = Mathf.Ceil(amount * _manaEfficiencyMultiplier);
+
         if (_currentMana < actualCost) return false;
-        
+
         _currentMana -= actualCost;
-        
+
         if (_currentMana <= 0)
         {
             _currentMana = 0;
             EnterPassiveMode();
         }
-        
+
         return true;
     }
     
@@ -531,8 +548,8 @@ public class Tower : MonoBehaviour
     /// </summary>
     public void AddMana(float amount)
     {
-        _currentMana = Mathf.Min(_currentMana + amount, MaxMana);
-        
+        _currentMana = Mathf.Min(Mathf.Floor(_currentMana + amount), MaxMana);
+
         // Pasif moddan çık
         if (_isPassive && _currentMana > 0)
         {
