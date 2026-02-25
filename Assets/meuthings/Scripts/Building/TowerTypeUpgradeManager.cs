@@ -65,6 +65,14 @@ public class TowerTypeUpgradeManager : MonoBehaviour
         // Item maliyet kontrolü ve harcama
         if (upgrade.itemCosts != null && upgrade.itemCosts.Count > 0)
         {
+            if (PlayerInventory.Instance == null)
+            {
+                PlayerStats.Instance.AddGold(upgrade.goldCost);
+                if (upgrade.soulCost > 0) PlayerStats.Instance.AddSoul(upgrade.soulCost);
+                Debug.LogWarning("PlayerInventory bulunamadı — sahneye ekleyin!");
+                return false;
+            }
+
             // Önce tüm itemlar yeterli mi kontrol et
             foreach (var itemCost in upgrade.itemCosts)
             {

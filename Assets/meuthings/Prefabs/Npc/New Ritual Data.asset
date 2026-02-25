@@ -23,8 +23,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f24fe185de8746c4eabaa2908bf4d768, type: 2}
   firstPreparationTime: 10
   preparationTime: 10
+  npcMaxHP: 200
   boundaryRadius: 15
   timeScalingFactor: 300
+  completionLootTable: {fileID: 11400000, guid: f446bbafde455394cb92c9386450af2b, type: 2}
   goldReward: 100
   soulReward: 20
   xpReward: 200
