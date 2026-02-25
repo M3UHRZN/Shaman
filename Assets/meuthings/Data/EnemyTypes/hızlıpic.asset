@@ -29,4 +29,5 @@ MonoBehaviour:
   soulReward: 2
   xpReward: 10
   attackSpeed: 1
+  lootTable: {fileID: 11400000, guid: 58693ad63fc5a5945883d76a5ab6e7dd, type: 2}
   enemyColor: {r: 1, g: 0, b: 0, a: 1}

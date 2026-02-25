@@ -65,8 +65,8 @@ MonoBehaviour:
       - rid: 8221968132442423305
       - rid: 8221968132442423306
       - rid: 8221968132442423307
-      - rid: 7223996468818870272
-      - rid: 7223996468818870273
+      - rid: 7223996469108277248
+      - rid: 7223996469108277249
     m_RuntimeSettings:
       m_List: []
   m_AssetVersion: 10
@@ -258,12 +258,12 @@ MonoBehaviour:
         m_version: 0
         m_EnableCompilationCaching: 1
         m_EnableValidityChecks: 1
-    - rid: 7223996468818870272
+    - rid: 7223996469108277248
       type: {class: URPTerrainShaderSetting, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.Runtime}
       data:
         m_Version: 0
         m_IncludeTerrainShaders: 1
-    - rid: 7223996468818870273
+    - rid: 7223996469108277249
       type: {class: UniversalRenderPipelineRuntimeTerrainShaders, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.Runtime}
       data:
         m_Version: 0

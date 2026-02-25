@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 [CreateAssetMenu(fileName = "TowerUpgrade", menuName = "Building/Tower Upgrade")]
 public class TowerUpgradeData : ScriptableObject
@@ -62,6 +63,9 @@ public class TowerUpgradeData : ScriptableObject
 
     public bool enableManaRegen = false;
     public float manaRegenPerSecond = 0f;
+
+    [Header("Item Maliyeti (Yetenek Ağacı)")]
+    public List<ItemCost> itemCosts = new List<ItemCost>();
 
     [Header("Visual Effects")]
     public GameObject upgradeParticleEffect;
