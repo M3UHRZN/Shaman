@@ -713,7 +713,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8566d047406fb8e4492e06fe2f552c05, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SafeZoneEnemyRepeller
-  _repelForce: 10
   _checkInterval: 0.2
 --- !u!114 &141875789
 MonoBehaviour:
@@ -1283,6 +1282,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c871889cb65077e40a690f0897cf1b96, type: 2}
   - {fileID: 11400000, guid: b8c7f41f4e282a0409df2666171a26b7, type: 2}
   - {fileID: 11400000, guid: 9a6d3b4e8b3704640964de2e5fd3606b, type: 2}
+  - {fileID: 11400000, guid: c16be1595bedcc6449f7cdd5032983ec, type: 2}
   _upgradePanel: {fileID: 587531301}
   _upgradeButtonContainer: {fileID: 852770245}
   _upgradeButtonPrefab: {fileID: 7940079084984431660, guid: 8fc06c07a2819fd4d9847456bc09ca43, type: 3}
@@ -2235,11 +2235,11 @@ Transform:
   m_GameObject: {fileID: 433638902}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -5.86542, y: 0, z: -3.98604}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1350699321}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &487556957
 GameObject:
@@ -4674,7 +4674,6 @@ Transform:
   - {fileID: 867227140}
   - {fileID: 1321646138}
   - {fileID: 1193076118}
-  - {fileID: 433638904}
   - {fileID: 398619818}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -4832,7 +4831,6 @@ GameObject:
   - component: {fileID: 1371272568}
   - component: {fileID: 1371272571}
   - component: {fileID: 1371272572}
-  - component: {fileID: 1371272573}
   - component: {fileID: 1371272574}
   - component: {fileID: 1371272575}
   - component: {fileID: 1371272576}
@@ -4941,36 +4939,6 @@ CapsuleCollider:
   m_Height: 1.1872506
   m_Direction: 1
   m_Center: {x: 0, y: 0.58, z: 0}
---- !u!114 &1371272573
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1371272567}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 19ca1f0ee6122c64ca509249b137f196, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ShamanManaTransfer
-  transferRange: 3
-  manaPerSecond: 10
-  minimumTransfer: 2
-  _playerStats: {fileID: 0}
-  _playerInput: {fileID: 0}
-  _manaTransferAction:
-    m_Name: 
-    m_Type: 0
-    m_ExpectedControlType: 
-    m_Id: 1e049555-5d2c-427f-9515-ad9fbf39ef91
-    m_Processors: 
-    m_Interactions: 
-    m_SingletonActionBindings: []
-    m_Flags: 0
-  _isTransferring: 0
-  _transferTarget: {fileID: 0}
-  _totalTransferred: 0
-  _towersInRange: []
 --- !u!114 &1371272574
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5032,10 +5000,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d2699a717841a7a41b480abd413b09af, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAttackManager
-  initialAttacks:
-  - {fileID: 11400000, guid: b0b4766b4a55ba2439a64b6de6a77ab7, type: 2}
-  - {fileID: 11400000, guid: bdd4afdcb7ee544418f664825d3726df, type: 2}
-  - {fileID: 11400000, guid: b15dfd7197407dd49adfea5f8b9fd0dd, type: 2}
+  initialAttacks: []
   activeAttacks: []
 --- !u!114 &1371272577
 MonoBehaviour:
@@ -7157,6 +7122,7 @@ SceneRoots:
   - {fileID: 410087041}
   - {fileID: 832575519}
   - {fileID: 810619335}
+  - {fileID: 433638904}
   - {fileID: 1350699321}
   - {fileID: 487556958}
   - {fileID: 1371272570}
