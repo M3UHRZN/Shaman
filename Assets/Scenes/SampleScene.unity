@@ -5000,7 +5000,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d2699a717841a7a41b480abd413b09af, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAttackManager
-  initialAttacks: []
+  initialAttacks:
+  - {fileID: 11400000, guid: b15dfd7197407dd49adfea5f8b9fd0dd, type: 2}
+  - {fileID: 11400000, guid: dc26c904f5b4dc540ba88e5ffb182e78, type: 2}
+  - {fileID: 11400000, guid: 8a6a9071562745240b13ed15059775e0, type: 2}
+  - {fileID: 11400000, guid: b0b4766b4a55ba2439a64b6de6a77ab7, type: 2}
   activeAttacks: []
 --- !u!114 &1371272577
 MonoBehaviour:
@@ -7104,10 +7108,10 @@ MonoBehaviour:
   mapSize: {x: 140, y: 140}
   spawnInterval: 0.1
   maxEnemiesAtOnce: 1500
-  useWaves: 1
-  waveInterval: 30
+  useWaves: 0
+  waveInterval: 10
   scalingType: 2
-  baseEnemies: 5
+  baseEnemies: 100
   linearIncrease: 2
   polynomialPower: 1.1
   exponentialFactor: 1.1

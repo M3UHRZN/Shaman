@@ -643,5 +643,6 @@ MonoBehaviour:
   _costText: {fileID: 1404989293263126266}
   _button: {fileID: 5213406321650694827}
   _lockedColor: {r: 0.3, g: 0.3, b: 0.3, a: 0.8}
+  _unavailableColor: {r: 0.6, g: 0.25, b: 0.15, a: 0.9}
   _availableColor: {r: 0.2, g: 0.5, b: 0.8, a: 1}
   _purchasedColor: {r: 0.2, g: 0.8, b: 0.3, a: 1}

@@ -18,10 +18,8 @@ MonoBehaviour:
   attacks:
   - {fileID: 11400000, guid: 912856420300a654b86c8594bf581efd, type: 2}
   - {fileID: 11400000, guid: 912856420300a654b86c8594bf581efd, type: 2}
-  - {fileID: 11400000, guid: 912856420300a654b86c8594bf581efd, type: 2}
-  - {fileID: 11400000, guid: 912856420300a654b86c8594bf581efd, type: 2}
   baseHP: 150
-  maxMana: 150
+  maxMana: 2000
   placementManaCost: 0
   isFusionResult: 1
   stackLevel: 2

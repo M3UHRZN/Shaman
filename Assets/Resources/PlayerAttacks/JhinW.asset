@@ -16,7 +16,7 @@ MonoBehaviour:
   icon: {fileID: 0}
   visualPrefab: {fileID: 0}
   baseDamage: 20
-  baseCooldown: 2
+  baseCooldown: 0.5
   baseRange: 25
   bounceCount: 3
   bounceRange: 4

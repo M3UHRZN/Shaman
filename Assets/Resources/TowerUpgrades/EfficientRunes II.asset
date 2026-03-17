@@ -28,12 +28,12 @@ MonoBehaviour:
   maxStacks: 2
   hpBonus: 0
   hpMultiplier: 1
-  manaCapacityBonus: 1e+16
-  manaCapacityMultiplier: 1e+10
-  manaEfficiencyMultiplier: 1e+10
-  damageMultiplier: 5
-  cooldownMultiplier: 50
-  rangeBonus: 200
+  manaCapacityBonus: 6000
+  manaCapacityMultiplier: 6000
+  manaEfficiencyMultiplier: 2
+  damageMultiplier: 1
+  cooldownMultiplier: 2
+  rangeBonus: 5
   enablePierce: 0
   pierceCount: 0
   pierceDamageMultiplier: 0.8

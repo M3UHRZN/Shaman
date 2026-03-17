@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerData
   maxHealth: 100
   healthRegen: 1
-  maxMana: 3.4028235e+38
-  manaRegen: 3.402823e+38
-  startingGold: 100
+  maxMana: 200
+  manaRegen: 5
+  startingGold: 0
   startingSoul: 0
   startingLevel: 1
   baseXPToNextLevel: 100
