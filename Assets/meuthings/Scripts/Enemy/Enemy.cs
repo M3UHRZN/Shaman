@@ -38,7 +38,8 @@ public class Enemy : MonoBehaviour
     private bool _isAttackingNPC = false;
     
     private CapsuleCollider _collider;
-    
+    private SpriteAnimationEntity _animEntity;
+
     // Separation Buffers
     private List<Enemy> _separationNeighbors = new List<Enemy>(10);
     
@@ -135,7 +136,16 @@ public class Enemy : MonoBehaviour
         _currentSpeed = _data.moveSpeed;
         _isDead = false;
         _isDead = false;
-        
+
+        // Animasyon bileşenini bağla
+        if (_animEntity == null)
+            _animEntity = GetComponentInChildren<SpriteAnimationEntity>();
+        if (_animEntity != null && data.animationData != null)
+        {
+            _animEntity.Initialize(data.animationData);
+            _animEntity.PlayAnimation("Idle");
+        }
+
         // Hedef bul
         FindTarget();
 
@@ -317,7 +327,22 @@ public class Enemy : MonoBehaviour
         }
         
         _moveDirection = _cachedSafeMoveDir;
-        
+
+        // Animasyon: hareket/duraksama durumuna göre clip seç (throttled logic'e bağlı değil,
+        // her frame çalışır ama PlayAnimation içindeki guard ile gereksiz set'ler engellenir)
+        if (_animEntity != null)
+        {
+            if (_moveDirection.sqrMagnitude > 0.01f)
+            {
+                _animEntity.PlayAnimation("Walk");
+                _animEntity.SetMovementDirection(_moveDirection, Camera.main.transform);
+            }
+            else
+            {
+                _animEntity.PlayAnimation("Idle");
+            }
+        }
+
         // 5. Apply Movement (Transform)
         if (_moveDirection.sqrMagnitude > 0.001f)
         {
@@ -789,9 +814,16 @@ public class Enemy : MonoBehaviour
         }
         
         OnEnemyDeath?.Invoke(this);
-        
-        // Kısa bir delay sonra havuza gönder (animasyon için)
-        StartCoroutine(ReturnToPoolDelay(0.1f));
+
+        // Death animasyonu oynat; bitince havuza gönder
+        float deathDuration = 0.1f;
+        if (_animEntity != null && _data != null && _data.animationData != null)
+        {
+            _animEntity.PlayAnimation("Death");
+            float clipDur = _data.animationData.GetClipDuration("Death");
+            if (clipDur > 0f) deathDuration = clipDur;
+        }
+        StartCoroutine(ReturnToPoolDelay(deathDuration));
     }
     
     private System.Collections.IEnumerator ReturnToPoolDelay(float delay)

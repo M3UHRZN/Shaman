@@ -31,3 +31,4 @@ MonoBehaviour:
   attackSpeed: 1
   lootTable: {fileID: 11400000, guid: 0da4af3cf04b79e4e9c9dd354d518a2d, type: 2}
   enemyColor: {r: 1, g: 0, b: 0, a: 1}
+  animationData: {fileID: 11400000, guid: dcf2c239e0c66af4cb4d6dce364924f6, type: 2}

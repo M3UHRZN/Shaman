@@ -21,7 +21,20 @@
       "mcp__UnityMCP__manage_editor",
       "mcp__UnityMCP__script_apply_edits",
       "Bash(cd:*)",
-      "mcp__UnityMCP__create_script"
+      "mcp__UnityMCP__create_script",
+      "Bash(xargs ls:*)",
+      "Bash(find /c/Users/metin/Documents/unity/Shaman/Assets -name *.unity -type f)",
+      "Bash(grep -r \"sprite\\\\|Sprite\\\\|animation\\\\|Animation\" /c/Users/metin/Documents/unity/Shaman/Assets/meuthings/Scripts --include=*.cs)",
+      "Bash(find /c/Users/metin/Documents/unity/Shaman/Assets -maxdepth 2 -name *sprite* -o -name *anim* -o -name *Sprite* -o -name *Anim*)",
+      "Bash(find /c/Users/metin/Documents/unity/Shaman/Assets -name b8a106d11fa57df469a9393742964a08.mat -o -name *Billboard* -o -name *Sprite*)",
+      "Bash(grep -E \"\\\\.\\(mat|shader\\)$\")",
+      "Bash(ls -la /c/Users/metin/Documents/unity/Shaman/Assets/Settings/*.asset)",
+      "Bash(find /c/Users/metin/Documents/unity/Shaman -type f \\\\\\(-name *.mat -o -name *.asset \\\\\\) -newer /c/Users/metin/Documents/unity/Shaman/Assets/meuthings/Prefabs/Enemy/Enemy.prefab)",
+      "Bash(find /c/Users/metin/Documents/unity/Shaman -name *Billboard* -o -name *Sprite*)",
+      "Bash(find /c/Users/metin/Documents/unity/Shaman/Assets/meuthings -name *.png -o -name *.jpg)",
+      "Bash(grep:*)",
+      "Bash(find C:UsersmetinDocumentsunityShamanAssets -name *.shadergraph -o -name *Sprite*Shader* -o -name *sprite*shader*)",
+      "mcp__UnityMCP__execute_menu_item"
     ]
   }
 }

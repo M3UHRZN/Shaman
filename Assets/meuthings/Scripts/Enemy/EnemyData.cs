@@ -85,4 +85,8 @@ public class EnemyData : ScriptableObject
 
     [Header("Görsel")]
     public Color enemyColor = Color.red;
+
+    [Header("Animasyon")]
+    [Tooltip("Düşman sprite animasyon verisi (null ise statik sprite kullanılır)")]
+    public SpriteAnimationData animationData;
 }

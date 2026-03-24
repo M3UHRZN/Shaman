@@ -17,8 +17,13 @@ public class IsometricCharacterController : MonoBehaviour
     [Header("Hareket Yönü")]
     [SerializeField] private float movementAngleOffset = 45f;
 
+    [Header("Animasyon")]
+    [Tooltip("Oyuncu sprite animasyon verisi (SpriteAnimationData SO)")]
+    [SerializeField] private SpriteAnimationData _playerAnimData;
+
     private CharacterController _controller;
     private PlayerInput _playerInput;
+    private SpriteAnimationEntity _animEntity;
 
     /// <summary>
     /// CharacterController referansı (hover efekti gibi özel durumlar için).
@@ -41,7 +46,16 @@ public class IsometricCharacterController : MonoBehaviour
     {
         _controller = GetComponent<CharacterController>();
         _playerInput = GetComponent<PlayerInput>();
-        
+
+        // Sprite animasyon bileşenini child'da ara (SpriteVisual GO'ya eklenmiş olmalı)
+        _animEntity = GetComponentInChildren<SpriteAnimationEntity>();
+        if (_animEntity != null)
+        {
+            _animEntity.skipLOD = true; // Oyuncu her zaman tam FPS
+            if (_playerAnimData != null)
+                _animEntity.Initialize(_playerAnimData);
+        }
+
         // PlayerInput'tan Move action'ı al
         _moveAction = _playerInput.actions["Move"];
     }
@@ -84,6 +98,14 @@ public class IsometricCharacterController : MonoBehaviour
 
             Vector3 moveDir = new Vector3(x, 0f, z);
             MoveAndRotate(moveDir);
+
+            // Yürüme animasyonu
+            if (_animEntity != null)
+            {
+                _animEntity.PlayAnimation("Walk");
+                if (Camera.main != null)
+                    _animEntity.SetMovementDirection(moveDir, Camera.main.transform);
+            }
         }
         // 2. Otomatik Hareket (hareket kapalı olsa bile çalışır)
         else if (_isAutoMoving)
@@ -91,18 +113,31 @@ public class IsometricCharacterController : MonoBehaviour
             Vector3 offset = _autoMoveTarget - transform.position;
             offset.y = 0f;
             float distance = offset.magnitude;
-            
+
             if (distance > _autoMoveStopDistance)
             {
                 Vector3 moveDir = offset.normalized;
                 MoveAndRotate(moveDir);
+
+                if (_animEntity != null)
+                {
+                    _animEntity.PlayAnimation("Walk");
+                    if (Camera.main != null)
+                        _animEntity.SetMovementDirection(moveDir, Camera.main.transform);
+                }
             }
             else
             {
                 // Hedefe ulaşıldı
                 _controller.Move(Vector3.zero); // Dur
                 CompleteAutoMove();
+                if (_animEntity != null) _animEntity.PlayAnimation("Idle");
             }
+        }
+        else
+        {
+            // Hareket yok — Idle
+            if (_animEntity != null) _animEntity.PlayAnimation("Idle");
         }
     }
 

@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 8487315339153014569}
   - component: {fileID: 7439142378566140090}
   m_Layer: 10
-  m_Name: Enemy
+  m_Name: BabyCyclops
   m_TagString: Enemy
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -69,8 +69,9 @@ GameObject:
   m_Component:
   - component: {fileID: 531050440571986093}
   - component: {fileID: 8850566296765689225}
+  - component: {fileID: 5675915691599434968}
   m_Layer: 10
-  m_Name: Cube
+  m_Name: EnemyVisual
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -85,8 +86,8 @@ Transform:
   m_GameObject: {fileID: 3919757438499955311}
   serializedVersion: 2
   m_LocalRotation: {x: 0.38268343, y: 0, z: 0, w: 0.92387956}
-  m_LocalPosition: {x: 0, y: 0, z: 0.2}
-  m_LocalScale: {x: 4.8017864, y: 4.8017864, z: 4.8017864}
+  m_LocalPosition: {x: 0, y: 0.95, z: 0.2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8487315339153014569}
@@ -140,7 +141,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: -5
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -6367560908665664636, guid: 3750f45c844123341b9a777a96cb1eca, type: 3}
+  m_Sprite: {fileID: -1763455108, guid: 439ce05c5fb5b7543b0d794e8258d095, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -150,3 +151,26 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &5675915691599434968
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3919757438499955311}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5885abc3493ed474cba5d38eebc88eae, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SpriteAnimationEntity
+  animData: {fileID: 0}
+  spriteRenderer: {fileID: 0}
+  currentClipIndex: -1
+  currentFrameIndex: 0
+  currentDirection: 0
+  frameTimer: 0
+  isPlaying: 0
+  isFinished: 0
+  isVisible: 0
+  skipLOD: 0
+  spriteTransform: {fileID: 0}
