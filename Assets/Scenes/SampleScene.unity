@@ -5044,9 +5044,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAttackManager
   initialAttacks:
-  - {fileID: 11400000, guid: 8a6a9071562745240b13ed15059775e0, type: 2}
-  - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 11400000, guid: f452efff51b546f498b07c4fe64dc77b, type: 2}
+  - {fileID: 11400000, guid: acbc6cda149530d4194b2e12ae3e2a60, type: 2}
+  - {fileID: 11400000, guid: b15dfd7197407dd49adfea5f8b9fd0dd, type: 2}
   activeAttacks: []
 --- !u!114 &1371272577
 MonoBehaviour:
@@ -5559,7 +5559,9 @@ MonoBehaviour:
     amount: 200
   - prefab: {fileID: 1906560575672793730, guid: 7dc7d4da1f4c02549b0b9074ed613fd4, type: 3}
     amount: 200
-  - prefab: {fileID: 6842767043012449932, guid: 9c3df67cfcf60b24aae805221fb07cc9, type: 3}
+  - prefab: {fileID: 1906560575672793730, guid: 709e5f6ca0edcb94d9d7bb45f424f7e5, type: 3}
+    amount: 50
+  - prefab: {fileID: 2142037243632381849, guid: 126a59b3f436e3f4e9b1d17b217d8ab7, type: 3}
     amount: 50
 --- !u!4 &1522213014
 Transform:
@@ -7494,7 +7496,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f24fe185de8746c4eabaa2908bf4d768, type: 2}
   mapCenter: {x: 0, y: 0}
   mapSize: {x: 140, y: 140}
-  spawnInterval: 1
+  spawnInterval: 0.1
   maxEnemiesAtOnce: 10000
   useWaves: 0
   waveInterval: 10
