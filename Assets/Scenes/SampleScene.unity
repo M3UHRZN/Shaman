@@ -5046,7 +5046,13 @@ MonoBehaviour:
   initialAttacks:
   - {fileID: 11400000, guid: f452efff51b546f498b07c4fe64dc77b, type: 2}
   - {fileID: 11400000, guid: acbc6cda149530d4194b2e12ae3e2a60, type: 2}
+  - {fileID: 11400000, guid: b0b4766b4a55ba2439a64b6de6a77ab7, type: 2}
+  - {fileID: 11400000, guid: 8a6a9071562745240b13ed15059775e0, type: 2}
+  - {fileID: 11400000, guid: dc26c904f5b4dc540ba88e5ffb182e78, type: 2}
   - {fileID: 11400000, guid: b15dfd7197407dd49adfea5f8b9fd0dd, type: 2}
+  - {fileID: 11400000, guid: eaf672029352984479aa3b48a1e1a0c0, type: 2}
+  - {fileID: 11400000, guid: 691889756269e4b408537d8ca8a40987, type: 2}
+  - {fileID: 11400000, guid: bdd4afdcb7ee544418f664825d3726df, type: 2}
   activeAttacks: []
 --- !u!114 &1371272577
 MonoBehaviour:
