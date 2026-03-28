@@ -1,29 +1,46 @@
 using UnityEngine;
 
-public class DummyProjectile : MonoBehaviour
+public class DummyProjectile : MonoBehaviour, IProjectileTick
 {
     private Vector3 _targetPos;
     private float _speed;
     private bool _active;
+
+    // IProjectileTick
+    public bool IsActive => _active;
 
     public void Initialize(Vector3 target, float speed, float lifetime)
     {
         _targetPos = target;
         _speed = speed;
         _active = true;
-        
+
         // Hedefe dön
         transform.LookAt(target);
-        
+
         // Süre bitince havuza dön
         Invoke(nameof(Despawn), lifetime);
     }
 
-    private void Update()
+    private void OnEnable()
+    {
+        if (ProjectileManager.Instance != null)
+            ProjectileManager.Instance.Register(this);
+    }
+
+    private void OnDisable()
+    {
+        if (ProjectileManager.Instance != null)
+            ProjectileManager.Instance.Unregister(this);
+    }
+
+    /// <summary>
+    /// ProjectileManager tarafından çağrılır — Update() yerine merkezi tick.
+    /// </summary>
+    public void Tick(float deltaTime)
     {
         if (!_active) return;
-        // Basit hareket
-        float step = _speed * Time.deltaTime;
+        float step = _speed * deltaTime;
         transform.position = Vector3.MoveTowards(transform.position, _targetPos, step);
     }
 

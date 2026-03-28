@@ -15,16 +15,16 @@ MonoBehaviour:
   attackName: Aura
   icon: {fileID: 0}
   visualPrefab: {fileID: 0}
-  baseDamage: 10
-  baseCooldown: 1
-  baseRange: 5
-  auraType: 1
-  auraRadius: 2
+  baseDamage: 100
+  baseCooldown: 0.1
+  baseRange: 10
+  auraType: 0
+  auraRadius: 4
   tickRate: 0.1
-  damagePerTick: 10
+  damagePerTick: 1000
   slowPercentage: 0.25
   slowDuration: 0.01
   stunChance: 0
   stunDuration: 0.5
   auraVFXPrefab: {fileID: 3802495222235555488, guid: 5590acda9b8f95b4cbfb417ea373e42e, type: 3}
-  vfxScale: {x: 2, y: 2, z: 2}
+  vfxScale: {x: 4, y: 4, z: 4}

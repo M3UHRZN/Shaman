@@ -31,6 +31,9 @@ public class SimpleObjectPool : MonoBehaviour
     // IPoolable component cache (performans için)
     private Dictionary<GameObject, IPoolable[]> poolableCache = new Dictionary<GameObject, IPoolable[]>();
 
+    // Pool key cache — her spawn/return'de string alloc önleme
+    private Dictionary<GameObject, string> _keyCache = new Dictionary<GameObject, string>();
+
     [System.Serializable]
     public struct PoolItem
     {
@@ -173,9 +176,8 @@ public class SimpleObjectPool : MonoBehaviour
 
         objectToReturn.SetActive(false);
 
-        // "(Clone)" suffix'ini temizle - güvenli key oluştur
-        string key = GetPoolKey(objectToReturn.name);
-        objectToReturn.name = key; // İsmi de düzelt
+        // Cache'li key kullan — string alloc önleme
+        string key = GetCachedPoolKey(objectToReturn);
 
         if (!poolDictionary.ContainsKey(key))
         {
@@ -197,5 +199,18 @@ public class SimpleObjectPool : MonoBehaviour
             name = name.Substring(0, name.Length - cloneSuffix.Length).TrimEnd();
         }
         return name;
+    }
+
+    /// <summary>
+    /// GameObject bazında cache'lenmiş pool key — string alloc önleme.
+    /// </summary>
+    private string GetCachedPoolKey(GameObject obj)
+    {
+        if (!_keyCache.TryGetValue(obj, out string key))
+        {
+            key = GetPoolKey(obj.name);
+            _keyCache[obj] = key;
+        }
+        return key;
     }
 }

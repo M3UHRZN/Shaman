@@ -1,30 +1,28 @@
 using UnityEngine;
 using System.Collections;
-using System.Collections.Generic;
 
 /// <summary>
-/// Basit düşman spawner sistemi.
-/// Belirli aralıklarla düşman spawn eder.
+/// Düşman spawner sistemi — tamamen GPU-driven.
+/// GameObject oluşturmaz, EnemyGPUManager üzerinden GPU buffer'a yazar.
+/// Wave sistemi, scaling formülleri ve spawn mantığı korunmuştur.
 /// </summary>
 public class EnemySpawner : MonoBehaviour
 {
     public static EnemySpawner Instance { get; private set; }
-    
 
     // Spawn duraklatma (Ritual sistemi tarafından kullanılır)
     private bool _isPaused;
 
     [Header("Spawn Ayarları")]
     [SerializeField] private EnemyData[] enemyTypes;
-    
+
     [Header("Harita Sınırları (Random Map Spawn)")]
-    // Spawn noktaları yerine tüm haritayı kullan
     [SerializeField] private Vector2 mapCenter = Vector2.zero;
-    [SerializeField] private Vector2 mapSize = new Vector2(100f, 100f); 
-    
+    [SerializeField] private Vector2 mapSize = new Vector2(100f, 100f);
+
     [SerializeField] private float spawnInterval = 3f;
     [SerializeField] private int maxEnemiesAtOnce = 10;
-    
+
     public enum WaveScalingType { Linear, Polynomial, Exponential }
 
     [Header("Wave Ayarları")]
@@ -38,21 +36,21 @@ public class EnemySpawner : MonoBehaviour
     [Header("Scaling Parametreleri")]
     [Tooltip("İlk wave'de kaç düşman geleceğini belirler (Base Amount).")]
     [SerializeField] private int baseEnemies = 5;
-    
+
     [Tooltip("LINEAR: Her wave eklenecek düşman sayısı (+).")]
     [SerializeField] private int linearIncrease = 2;
-    
+
     [Tooltip("POLYNOMIAL: Kuvvet çarpanı (^). Örn: 1.5 veya 2.")]
     [SerializeField] private float polynomialPower = 1.1f;
-    
+
     [Tooltip("EXPONENTIAL: Çarpım katsayısı (*). Örn: 1.2 (%20 artış).")]
     [SerializeField] private float exponentialFactor = 1.1f;
-    
+
     [Header("Runtime")]
-    [SerializeField] private List<Enemy> activeEnemies = new List<Enemy>();
+    [SerializeField] private int _activeEnemyCountDebug;
     [SerializeField] private float nextSpawnTime;
     [SerializeField] private int currentWave = 0;
-    
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -62,7 +60,7 @@ public class EnemySpawner : MonoBehaviour
         }
         Instance = this;
     }
-    
+
     private void Start()
     {
         if (enemyTypes == null || enemyTypes.Length == 0)
@@ -71,34 +69,46 @@ public class EnemySpawner : MonoBehaviour
             enabled = false;
             return;
         }
-        
+
+        if (EnemyGPUManager.Instance == null)
+        {
+            Debug.LogError("EnemySpawner: EnemyGPUManager sahneye bulunamadı! GPU düşman sistemi çalışamaz.");
+            enabled = false;
+            return;
+        }
+
         nextSpawnTime = Time.time + spawnInterval;
     }
-    
+
     private bool _isSpawningWave = false;
     private float _waveTimer = 0f;
+    private float _nextCleanupTime;
+    private const float CLEANUP_INTERVAL = 0.5f;
 
     private void Update()
     {
         if (_isPaused) return;
 
-        // Ölü düşmanları listeden temizle
-        activeEnemies.RemoveAll(e => e == null || e.IsDead);
-        
+        // Debug sayacı güncelle
+        if (Time.time >= _nextCleanupTime)
+        {
+            _nextCleanupTime = Time.time + CLEANUP_INTERVAL;
+            _activeEnemyCountDebug = ActiveEnemyCount;
+        }
+
         if (useWaves)
         {
             HandleWaveLogic();
         }
         else
         {
-            // Standart sürekli spawn modu
+            // Sürekli spawn modu
             if (Time.time >= nextSpawnTime)
             {
-                if (activeEnemies.Count < maxEnemiesAtOnce)
+                if (ActiveEnemyCount < maxEnemiesAtOnce)
                 {
                     SpawnEnemy();
                 }
-                
                 nextSpawnTime = Time.time + spawnInterval;
             }
         }
@@ -106,8 +116,7 @@ public class EnemySpawner : MonoBehaviour
 
     private void HandleWaveLogic()
     {
-        // Wave spawnlanıyor mu veya düşmanlar hala hayatta mı?
-        if (_isSpawningWave || activeEnemies.Count > 0) return;
+        if (_isSpawningWave || ActiveEnemyCount > 0) return;
 
         _waveTimer += Time.deltaTime;
 
@@ -115,10 +124,9 @@ public class EnemySpawner : MonoBehaviour
         {
             _waveTimer = 0f;
             currentWave++;
-            
-            // Seçilen formüle göre düşman sayısını hesapla
+
             int count = CalculateEnemyCount(currentWave);
-            
+
             #if UNITY_EDITOR
             Debug.Log($"Wave {currentWave} Hesaplandı ({scalingType}): {count} düşman.");
             #endif
@@ -132,80 +140,55 @@ public class EnemySpawner : MonoBehaviour
     /// </summary>
     private int CalculateEnemyCount(int wave)
     {
-        // Wave 1 her zaman baseEnemies kadardır
         if (wave <= 1) return baseEnemies;
 
-        // Formüllerde (wave - 1) kullanıyoruz ki artış 2. wave'den başlasın
         int waveIndex = wave - 1;
         float result = baseEnemies;
 
         switch (scalingType)
         {
             case WaveScalingType.Linear:
-                // Formül: Base + (Wave-1 * Increase)
-                // Örn Base 5, Inc 2: 5, 7, 9, 11...
                 result = baseEnemies + (waveIndex * linearIncrease);
                 break;
 
             case WaveScalingType.Polynomial:
-                // Formül: Base + ((Wave-1)^Power * (Base / 5))
-                // Açıklama: Artış miktarı, Base düşman sayısına oranlı olsun.
-                // Örn Base 20, Power 2, Wave 5 (Index 4):
-                // Eski: 20 + 16 = 36 (Zayıf)
-                // Yeni: 20 + (16 * 4) = 84 (Güçlü)
                 float multiplier = Mathf.Max(1f, baseEnemies / 5f);
                 result = baseEnemies + (Mathf.Pow(waveIndex, polynomialPower) * multiplier);
                 break;
 
             case WaveScalingType.Exponential:
-                // Formül: Base * (Factor)^(Wave-1)
-                // Örn Base 5, Factor 1.2: 5, 6, 7, 8, 10... (Hızlı artar!)
                 result = baseEnemies * Mathf.Pow(exponentialFactor, waveIndex);
                 break;
         }
 
         return Mathf.Max(1, Mathf.RoundToInt(result));
-        }
+    }
 
-    
     /// <summary>
-    /// Düşman spawn et.
+    /// Düşman spawn et — GPU buffer'a yazar, GameObject oluşturmaz.
     /// </summary>
     public void SpawnEnemy()
     {
         if (enemyTypes == null || enemyTypes.Length == 0) return;
-        
+        if (EnemyGPUManager.Instance == null) return;
+
         // Rastgele düşman türü seç
         EnemyData enemyData = enemyTypes[Random.Range(0, enemyTypes.Length)];
-        
-        // Harita sınırları içinde tamamen rastgele bir nokta seç
+
+        // Harita sınırları içinde rastgele nokta
         float randomX = Random.Range(mapCenter.x - mapSize.x / 2f, mapCenter.x + mapSize.x / 2f);
         float randomZ = Random.Range(mapCenter.y - mapSize.y / 2f, mapCenter.y + mapSize.y / 2f);
         Vector3 spawnPos = new Vector3(randomX, 0f, randomZ);
 
-        // Safe zone içinde spawn engelle
+        // Safe zone kontrolü
         if (SafeZone.Instance != null && SafeZone.Instance.IsInsideZone(spawnPos))
         {
             return;
         }
 
-        // Düşman oluştur
-        if (enemyData.prefab != null && SimpleObjectPool.Instance != null)
-        {
-            GameObject enemyObj = SimpleObjectPool.Instance.SpawnFromPool(enemyData.prefab, spawnPos, Quaternion.identity);
-            Enemy enemy = enemyObj.GetComponent<Enemy>();
-            
-            if (enemy == null)
-            {
-                enemy = enemyObj.AddComponent<Enemy>();
-            }
-            
-            enemy.Initialize(enemyData);
-            activeEnemies.Add(enemy);
-        }
-            
+        EnemyGPUManager.Instance.SpawnEnemy(enemyData, spawnPos);
     }
-    
+
     /// <summary>
     /// Wave başlat.
     /// </summary>
@@ -213,7 +196,7 @@ public class EnemySpawner : MonoBehaviour
     {
         StartCoroutine(SpawnWave(waveNumber, enemyCount));
     }
-    
+
     private IEnumerator SpawnWave(int waveNumber, int enemyCount)
     {
         _isSpawningWave = true;
@@ -222,13 +205,10 @@ public class EnemySpawner : MonoBehaviour
         #if UNITY_EDITOR
         Debug.Log($"Wave {waveNumber} başladı! {enemyCount} düşman spawn edilecek.");
         #endif
-        
+
         for (int i = 0; i < enemyCount; i++)
         {
-            // Max düşman sınırını wave modunda esnetebiliriz veya bekletebiliriz,
-            // şimdilik sınıra takılmadan spawn etmesini veya beklemesini sağlayalım.
-            // Eğer max sınıra ulaştıysa bekle
-            while (activeEnemies.Count >= maxEnemiesAtOnce)
+            while (ActiveEnemyCount >= maxEnemiesAtOnce)
             {
                 yield return new WaitForSeconds(1f);
             }
@@ -236,45 +216,32 @@ public class EnemySpawner : MonoBehaviour
             SpawnEnemy();
             yield return new WaitForSeconds(spawnInterval);
         }
-        
+
         _isSpawningWave = false;
 
         #if UNITY_EDITOR
         Debug.Log($"Wave {waveNumber} spawn işlemi tamamlandı.");
         #endif
     }
-    
+
     /// <summary>
-    /// Tüm düşmanları temizle.
+    /// Tüm düşmanları temizle — GPU buffer'daki tüm aktif proxy'leri despawn eder.
     /// </summary>
     public void ClearAllEnemies()
     {
-        foreach (Enemy enemy in activeEnemies)
+        if (EnemyGPUManager.Instance != null)
         {
-            if (enemy != null)
-            {
-                if (SimpleObjectPool.Instance != null)
-                {
-                    SimpleObjectPool.Instance.ReturnToPool(enemy.gameObject);
-                }
-                else
-                {
-                    Destroy(enemy.gameObject);
-                }
-            }
+            EnemyGPUManager.Instance.DespawnAll();
         }
-        activeEnemies.Clear();
     }
-    
+
     /// <summary>
     /// Spawn sistemini duraklatır/devam ettirir.
-    /// Ritual sistemi tarafından kullanılır.
     /// </summary>
     public void SetPaused(bool paused) { _isPaused = paused; }
 
     /// <summary>
     /// Aktif dalga coroutine'ini durdurur.
-    /// Ritual başlarken devam eden spawn'ları engellemek için kullanılır.
     /// </summary>
     public void StopActiveWave()
     {
@@ -282,7 +249,7 @@ public class EnemySpawner : MonoBehaviour
         _isSpawningWave = false;
     }
 
-    public int ActiveEnemyCount => activeEnemies.Count;
+    public int ActiveEnemyCount => EnemyGPUManager.Instance != null ? EnemyGPUManager.Instance.ActiveCount : 0;
     public int CurrentWave => currentWave;
 
     private void OnDrawGizmosSelected()

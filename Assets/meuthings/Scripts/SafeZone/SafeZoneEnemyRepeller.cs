@@ -12,10 +12,12 @@ public class SafeZoneEnemyRepeller : MonoBehaviour
 
     private float _nextCheckTime;
 
+    // GPU proxy gecici listesi
+    private static readonly List<EnemyProxy> _gpuProxyBuffer = new List<EnemyProxy>(32);
+
     private void Update()
     {
         if (SafeZone.Instance == null) return;
-        if (SpatialGrid.Instance == null) return;
         if (Time.time < _nextCheckTime) return;
 
         _nextCheckTime = Time.time + _checkInterval;
@@ -23,27 +25,39 @@ public class SafeZoneEnemyRepeller : MonoBehaviour
         Vector3 center = SafeZone.Instance.transform.position;
         float radius = SafeZone.Instance.Radius;
 
-        // Safe zone içindeki düşmanları bul
-        List<Enemy> nearbyEnemies = SpatialGrid.Instance.GetEnemiesInRadius(center, radius);
-
-        foreach (var enemy in nearbyEnemies)
+        // CPU dusmanlar (SpatialGrid)
+        if (SpatialGrid.Instance != null)
         {
-            if (enemy == null || enemy.IsDead) continue;
-
-            // Düşmanı dışarı it
-            Vector3 direction = enemy.transform.position - center;
-            direction.y = 0f;
-
-            if (direction.sqrMagnitude < 0.01f)
+            List<Enemy> nearbyEnemies = SpatialGrid.Instance.GetEnemiesInRadius(center, radius);
+            foreach (var enemy in nearbyEnemies)
             {
-                // Tam merkezde ise rastgele yön
-                direction = new Vector3(Random.Range(-1f, 1f), 0f, Random.Range(-1f, 1f));
+                if (enemy == null || enemy.IsDead) continue;
+                Vector3 direction = enemy.transform.position - center;
+                direction.y = 0f;
+                if (direction.sqrMagnitude < 0.01f)
+                    direction = new Vector3(Random.Range(-1f, 1f), 0f, Random.Range(-1f, 1f));
+                direction.Normalize();
+                enemy.transform.position = center + direction * (radius + 1f);
             }
+        }
 
-            direction.Normalize();
-
-            // Safe zone sınırının dışına taşı
-            enemy.transform.position = center + direction * (radius + 1f);
+        // GPU dusmanlar — knockback ile iter (pozisyon GPU compute'da hesaplaniyor)
+        if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            _gpuProxyBuffer.Clear();
+            EnemyGPUManager.Instance.GetEnemiesInRadius(center, radius, _gpuProxyBuffer);
+            for (int i = 0; i < _gpuProxyBuffer.Count; i++)
+            {
+                var proxy = _gpuProxyBuffer[i];
+                if (proxy == null || proxy.isDead) continue;
+                Vector3 direction = proxy.position - center;
+                direction.y = 0f;
+                if (direction.sqrMagnitude < 0.01f)
+                    direction = new Vector3(Random.Range(-1f, 1f), 0f, Random.Range(-1f, 1f));
+                direction.Normalize();
+                // GPU dusmanlar icin knockback uygula (transform yok, pozisyon GPU'da)
+                proxy.ApplyKnockback(direction, radius * 2f);
+            }
         }
     }
 }

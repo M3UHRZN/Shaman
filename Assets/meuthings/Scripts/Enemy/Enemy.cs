@@ -37,8 +37,10 @@ public class Enemy : MonoBehaviour
     private RitualNPC _targetNPC;
     private bool _isAttackingNPC = false;
     
-    private CapsuleCollider _collider;
     private SpriteAnimationEntity _animEntity;
+
+    // Performans: Camera.main cache (tüm Enemy'ler paylaşır)
+    private static Transform _cachedCameraTransform;
 
     // Separation Buffers
     private List<Enemy> _separationNeighbors = new List<Enemy>(10);
@@ -62,17 +64,7 @@ public class Enemy : MonoBehaviour
     
     private void Awake()
     {
-        // Physics Engine yerine Trigger kullanıyoruz (FPS Optimized)
-        _collider = GetComponent<CapsuleCollider>();
-        if (_collider == null)
-        {
-            _collider = gameObject.AddComponent<CapsuleCollider>();
-            _collider.radius = 0.4f;
-            _collider.height = 2f;
-            _collider.center = Vector3.up; 
-        }
-        _collider.isTrigger = true; // Fizik simülasyonu YOK -> Yüksek FPS
-        
+        // Collider YOK - Tüm düşman algılama SpatialGrid üzerinden yapılıyor (FPS Optimized)
         // Eğer layer seçilmediyse Default layer ata
         if (_obstacleLayer == 0)
         {
@@ -103,11 +95,17 @@ public class Enemy : MonoBehaviour
     private void OnEnable()
     {
         // Havuzdan çıktığında veya ilk oluştuğunda çalışır
-        // Grid kaydı Initialize içinde yapılacak çünkü Data o zaman geliyor
+        // EnemyManager'a kayıt ol (Merkezi tick — Update overhead yok)
+        if (EnemyManager.Instance != null)
+            EnemyManager.Instance.Register(this);
     }
 
     private void OnDisable()
     {
+        // EnemyManager'dan çıkar
+        if (EnemyManager.Instance != null)
+            EnemyManager.Instance.Unregister(this);
+        
         // Havuza döndüğünde çalışır
         if (SpatialGrid.Instance != null && _isInGrid)
         {
@@ -161,7 +159,11 @@ public class Enemy : MonoBehaviour
     private float _nextLogicUpdateTime;
     private const float LOGIC_UPDATE_INTERVAL = 0.1f;
     
-    private void Update()
+    /// <summary>
+    /// Merkezi tick — EnemyManager tarafından çağrılır.
+    /// MonoBehaviour.Update() KULLANILMIYOR (1500 native→managed overhead yok).
+    /// </summary>
+    public void Tick()
     {
         if (_isDead) return;
         if (_data == null) return;
@@ -220,7 +222,7 @@ public class Enemy : MonoBehaviour
     /// Hareket yönetimi.
     /// </summary>
     private float _nextCollisionCheckTime;
-    private const float COLLISION_CHECK_INTERVAL = 0.15f; // ~6-7 FPS
+    private const float COLLISION_CHECK_INTERVAL = 0.4f; // ~2.5 FPS (Optimized: 0.15 → 0.4)
     private Vector3 _cachedSafeMoveDir;
     private float _cachedTargetY; // Yerçekimi hedefi
     
@@ -335,7 +337,10 @@ public class Enemy : MonoBehaviour
             if (_moveDirection.sqrMagnitude > 0.01f)
             {
                 _animEntity.PlayAnimation("Walk");
-                _animEntity.SetMovementDirection(_moveDirection, Camera.main.transform);
+                if (_cachedCameraTransform == null)
+                    _cachedCameraTransform = Camera.main?.transform;
+                if (_cachedCameraTransform != null)
+                    _animEntity.SetMovementDirection(_moveDirection, _cachedCameraTransform);
             }
             else
             {
@@ -383,21 +388,21 @@ public class Enemy : MonoBehaviour
         if (_target == null) return;
         if (_data == null) return;
         
-        float distance = Vector3.Distance(transform.position, _target.position);
-        
+        float distSqr = (transform.position - _target.position).sqrMagnitude;
+
         // Melee saldırı: Temas gerekli
         if (_data.attackType == EnemyAttackType.Melee || _data.attackType == EnemyAttackType.Both)
         {
-            if (distance < 1.5f) // Temas mesafesi
+            if (distSqr < 1.5f * 1.5f) // Temas mesafesi
             {
                 PerformMeleeAttack();
             }
         }
-        
+
         // Ranged saldırı: Menzil içinde
         if (_data.attackType == EnemyAttackType.Ranged || _data.attackType == EnemyAttackType.Both)
         {
-            if (distance <= _data.attackRange)
+            if (distSqr <= _data.attackRange * _data.attackRange)
             {
                 PerformRangedAttack();
             }
@@ -611,11 +616,11 @@ public class Enemy : MonoBehaviour
             if (tower == null) continue;
             if (tower.IsPassive) continue;
             
-            float distance = Vector3.Distance(transform.position, tower.transform.position);
-            
-            if (distance <= _data.towerDetectionRange && distance < nearestDistance)
+            float distSqr = (transform.position - tower.transform.position).sqrMagnitude;
+
+            if (distSqr <= _data.towerDetectionRange * _data.towerDetectionRange && distSqr < nearestDistance * nearestDistance)
             {
-                nearestDistance = distance;
+                nearestDistance = Mathf.Sqrt(distSqr);
                 nearestTower = tower;
             }
         }
@@ -678,6 +683,9 @@ public class Enemy : MonoBehaviour
         if (_isDead) return;
 
         _currentHP -= damage;
+
+        // Hasar yazisi
+        DamageNumberManager.Spawn(damage, transform.position);
 
         if (_currentHP <= 0)
         {
@@ -845,7 +853,7 @@ public class Enemy : MonoBehaviour
     /// </summary>
     public bool IsInRange(Vector3 position, float range)
     {
-        return Vector3.Distance(transform.position, position) <= range;
+        return (transform.position - position).sqrMagnitude <= range * range;
     }
     
     private void OnDrawGizmos()

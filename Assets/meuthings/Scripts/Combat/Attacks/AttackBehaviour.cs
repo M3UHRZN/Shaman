@@ -27,38 +27,93 @@ public abstract class AttackBehaviour : MonoBehaviour
 
     protected abstract void TryAttack();
 
+    // GPU sistemi icin son bulunan proxy (saldiri callback'lerinde kullanilir)
+    protected EnemyProxy _lastFoundProxy;
+
     protected Transform FindNearestEnemy(float range)
     {
-        // 1. Spatial Grid (Optimized - O(1))
+        _lastFoundProxy = null;
+
+        // GPU sistemi aktifse ondan bul
+        if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            _lastFoundProxy = EnemyGPUManager.Instance.GetNearestEnemy(transform.position, range);
+            // GPU proxy Transform döndüremez — null dönecek ama _lastFoundProxy set edilmiş olacak
+            // Çağıran sınıf FindNearestEnemyPosition() kullanmalı
+        }
+
+        // CPU sistemi: SpatialGrid
         if (SpatialGrid.Instance != null)
         {
             Enemy gridEnemy = SpatialGrid.Instance.GetNearestEnemy(transform.position, range);
             if (gridEnemy != null)
             {
+                // GPU proxy da bulunduysa mesafe karşılaştır
+                if (_lastFoundProxy != null)
+                {
+                    float cpuDistSqr = (gridEnemy.transform.position - transform.position).sqrMagnitude;
+                    float gpuDistSqr = (_lastFoundProxy.position - transform.position).sqrMagnitude;
+                    if (cpuDistSqr < gpuDistSqr)
+                    {
+                        _lastFoundProxy = null; // CPU düşman daha yakın
+                        return gridEnemy.transform;
+                    }
+                    // GPU düşman daha yakın — proxy kullanılacak, Transform yok
+                    return null;
+                }
                 return gridEnemy.transform;
             }
-            return null;
         }
 
-        // 2. Physics Fallback (Slow & Requires Colliders)
-        Collider[] hits = Physics.OverlapSphere(transform.position, range);
-        Transform bestTarget = null;
-        float closestDistSqr = Mathf.Infinity;
+        // GPU proxy bulunduysa ama CPU düşman yoksa
+        // _lastFoundProxy set, Transform null — çağıran sınıf kontrol etmeli
+        return null;
+    }
 
-        foreach (var hit in hits)
+    /// <summary>
+    /// En yakın düşmanın pozisyonunu döndür (GPU veya CPU).
+    /// Transform olmayan GPU düşmanları için de çalışır.
+    /// </summary>
+    protected bool FindNearestEnemyPosition(float range, out Vector3 targetPos, out Transform targetTransform)
+    {
+        targetTransform = FindNearestEnemy(range);
+
+        if (targetTransform != null)
         {
-            Enemy enemy = hit.GetComponent<Enemy>();
+            targetPos = targetTransform.position;
+            return true;
+        }
+
+        if (_lastFoundProxy != null)
+        {
+            targetPos = _lastFoundProxy.position;
+            return true;
+        }
+
+        targetPos = Vector3.zero;
+        return false;
+    }
+
+    /// <summary>
+    /// Düşmana hasar ver — hem CPU Enemy hem GPU EnemyProxy destekler.
+    /// Transform varsa Enemy component arar, yoksa proxy kullanır.
+    /// </summary>
+    protected void DealDamageToEnemy(Transform target, EnemyProxy proxy, float damage)
+    {
+        if (target != null)
+        {
+            Enemy enemy = target.GetComponent<Enemy>();
             if (enemy != null && !enemy.IsDead)
             {
-                float distSqr = (hit.transform.position - transform.position).sqrMagnitude;
-                if (distSqr < closestDistSqr)
-                {
-                    closestDistSqr = distSqr;
-                    bestTarget = enemy.transform;
-                }
+                enemy.TakeDamage(damage);
+                return;
             }
         }
-        return bestTarget;
+
+        if (proxy != null && !proxy.isDead)
+        {
+            proxy.TakeDamage(damage);
+        }
     }
 
     /// <summary>

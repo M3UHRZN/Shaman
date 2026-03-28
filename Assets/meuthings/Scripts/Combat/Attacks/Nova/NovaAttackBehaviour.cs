@@ -103,56 +103,94 @@ public class NovaAttackBehaviour : AttackBehaviour
     /// </summary>
     private void DealDamageInRadius(ActivePulse pulse, Vector3 center, float currentRadius, float baseDamage, float maxRadius)
     {
-        if (SpatialGrid.Instance == null) return;
+        float currentRadiusSqr = currentRadius * currentRadius;
 
-        // Mevcut yarıçaptaki tüm düşmanları al
-        List<Enemy> enemies = SpatialGrid.Instance.GetEnemiesInRadius(center, currentRadius);
-
-        foreach (Enemy enemy in enemies)
+        // CPU düşmanları (SpatialGrid)
+        if (SpatialGrid.Instance != null)
         {
-            if (enemy == null || enemy.IsDead) continue;
-
-            // Bu pulse'da zaten vurulduysa atla
-            int enemyId = enemy.GetInstanceID();
-            if (pulse.hitEnemies.Contains(enemyId)) continue;
-
-            float distance = Vector3.Distance(center, enemy.transform.position);
-
-            // Düşman dalganın içinde mi? (dalga geçti mi?)
-            if (distance <= currentRadius)
+            List<Enemy> enemies = SpatialGrid.Instance.GetEnemiesInRadius(center, currentRadius);
+            foreach (Enemy enemy in enemies)
             {
-                float damage = baseDamage;
+                if (enemy == null || enemy.IsDead) continue;
 
-                // Mesafeye göre hasar azaltma
-                if (_data.useDamageFalloff)
+                int enemyId = enemy.GetInstanceID();
+                if (pulse.hitEnemies.Contains(enemyId)) continue;
+
+                float distSqr = (center - enemy.transform.position).sqrMagnitude;
+                if (distSqr <= currentRadiusSqr)
                 {
-                    float falloffPercent = 1f - (distance / maxRadius) * (1f - _data.minDamageFalloff);
-                    damage *= Mathf.Clamp01(falloffPercent);
+                    float damage = baseDamage;
+                    float distance = Mathf.Sqrt(distSqr);
+                    if (_data.useDamageFalloff)
+                    {
+                        float falloffPercent = 1f - (distance / maxRadius) * (1f - _data.minDamageFalloff);
+                        damage *= Mathf.Clamp01(falloffPercent);
+                    }
+
+                    enemy.TakeDamage(damage);
+
+                    if (_data.applyKnockback && _data.knockbackForce > 0f)
+                    {
+                        ApplyKnockbackToPosition(enemy.transform.position, center, distance, maxRadius, enemy, null);
+                    }
+
+                    pulse.hitEnemies.Add(enemyId);
                 }
+            }
+        }
 
-                enemy.TakeDamage(damage);
+        // GPU düşmanları (EnemyGPUManager)
+        if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            _gpuProxyResults.Clear();
+            EnemyGPUManager.Instance.GetEnemiesInRadius(center, currentRadius, _gpuProxyResults);
 
-                // Knockback uygula
-                if (_data.applyKnockback && _data.knockbackForce > 0f)
+            foreach (var proxy in _gpuProxyResults)
+            {
+                if (proxy == null || proxy.isDead) continue;
+
+                // GPU proxy icin negatif ID kullan (CPU ile cakisma onleme)
+                int proxyId = -(proxy.gpuIndex + 1);
+                if (pulse.hitEnemies.Contains(proxyId)) continue;
+
+                float distSqr = (center - proxy.position).sqrMagnitude;
+                float effectiveRadius = currentRadius + proxy.hitRadius;
+                if (distSqr <= effectiveRadius * effectiveRadius)
                 {
-                    ApplyKnockback(enemy, center, distance, maxRadius);
-                }
+                    float distance = Mathf.Sqrt(distSqr);
+                    // Efektif mesafe: merkezden dusmanin kenarına
+                    float effectiveDistance = Mathf.Max(0f, distance - proxy.hitRadius);
+                    float damage = baseDamage;
+                    if (_data.useDamageFalloff)
+                    {
+                        float falloffPercent = 1f - (effectiveDistance / maxRadius) * (1f - _data.minDamageFalloff);
+                        damage *= Mathf.Clamp01(falloffPercent);
+                    }
 
-                pulse.hitEnemies.Add(enemyId);
+                    proxy.TakeDamage(damage);
+
+                    if (_data.applyKnockback && _data.knockbackForce > 0f)
+                    {
+                        ApplyKnockbackToPosition(proxy.position, center, effectiveDistance, maxRadius, null, proxy);
+                    }
+
+                    pulse.hitEnemies.Add(proxyId);
+                }
             }
         }
     }
 
+    // GPU proxy sorgu sonuclari (GC-friendly)
+    private List<EnemyProxy> _gpuProxyResults = new List<EnemyProxy>(64);
+
     /// <summary>
-    /// Düşmana knockback kuvveti uygula.
+    /// Düşmana knockback kuvveti uygula — hem CPU Enemy hem GPU EnemyProxy.
     /// </summary>
-    private void ApplyKnockback(Enemy enemy, Vector3 center, float distance, float maxRadius)
+    private void ApplyKnockbackToPosition(Vector3 enemyPos, Vector3 center, float distance, float maxRadius, Enemy enemy, EnemyProxy proxy)
     {
-        // Merkeze göre itme yönü (XZ düzleminde)
-        Vector3 direction = enemy.transform.position - center;
+        Vector3 direction = enemyPos - center;
         direction.y = 0f;
 
-        // Mesafe 0 ise (tam merkezde) rastgele yön
         if (direction.sqrMagnitude < 0.01f)
         {
             direction = new Vector3(Random.Range(-1f, 1f), 0f, Random.Range(-1f, 1f));
@@ -177,8 +215,11 @@ public class NovaAttackBehaviour : AttackBehaviour
             direction = direction.normalized;
         }
 
-        // Enemy'nin knockback sistemini kullan
-        enemy.ApplyKnockback(direction, force);
+        // Knockback uygula — CPU veya GPU düşman
+        if (enemy != null)
+            enemy.ApplyKnockback(direction, force);
+        else if (proxy != null)
+            proxy.ApplyKnockback(direction, force);
     }
 
     /// <summary>

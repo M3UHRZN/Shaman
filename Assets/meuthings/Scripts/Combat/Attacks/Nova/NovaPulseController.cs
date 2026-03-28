@@ -6,8 +6,8 @@ using UnityEngine;
 /// </summary>
 public class NovaPulseController : MonoBehaviour
 {
-    private Material _material;
     private MeshRenderer _renderer;
+    private MaterialPropertyBlock _mpb;
 
     private float _progress;
     private float _duration;
@@ -35,22 +35,20 @@ public class NovaPulseController : MonoBehaviour
     private void Awake()
     {
         _renderer = GetComponent<MeshRenderer>();
-        if (_renderer != null)
-        {
-            // Material instance oluştur (paylaşımlı material'ı değiştirmemek için)
-            _material = _renderer.material;
-        }
+        _mpb = new MaterialPropertyBlock();
     }
 
     private void Update()
     {
-        if (!_isAnimating || _material == null) return;
+        if (!_isAnimating || _renderer == null) return;
 
         _elapsedTime += Time.deltaTime;
         _progress = Mathf.Clamp01(_elapsedTime / _duration);
 
-        // Shader'a progress gönder
-        _material.SetFloat(ProgressID, _progress);
+        // Shader'a progress gönder (MaterialPropertyBlock — GC alloc yok, batching bozulmaz)
+        _renderer.GetPropertyBlock(_mpb);
+        _mpb.SetFloat(ProgressID, _progress);
+        _renderer.SetPropertyBlock(_mpb);
 
         // Animasyon bitti mi?
         if (_progress >= 1f)
@@ -70,10 +68,12 @@ public class NovaPulseController : MonoBehaviour
         _progress = 0f;
         _isAnimating = true;
 
-        if (_material != null)
+        if (_renderer != null)
         {
-            _material.SetFloat(ProgressID, 0f);
-            _material.SetFloat(PulseAlphaID, 1f);
+            _renderer.GetPropertyBlock(_mpb);
+            _mpb.SetFloat(ProgressID, 0f);
+            _mpb.SetFloat(PulseAlphaID, 1f);
+            _renderer.SetPropertyBlock(_mpb);
         }
     }
 
@@ -82,12 +82,14 @@ public class NovaPulseController : MonoBehaviour
     /// </summary>
     public void Configure(Color color, Color coreColor, float intensity, float ringWidth)
     {
-        if (_material == null) return;
+        if (_renderer == null) return;
 
-        _material.SetColor(ColorID, color);
-        _material.SetColor(CoreColorID, coreColor);
-        _material.SetFloat(IntensityID, intensity);
-        _material.SetFloat(RingWidthID, ringWidth);
+        _renderer.GetPropertyBlock(_mpb);
+        _mpb.SetColor(ColorID, color);
+        _mpb.SetColor(CoreColorID, coreColor);
+        _mpb.SetFloat(IntensityID, intensity);
+        _mpb.SetFloat(RingWidthID, ringWidth);
+        _renderer.SetPropertyBlock(_mpb);
     }
 
     /// <summary>
@@ -99,23 +101,16 @@ public class NovaPulseController : MonoBehaviour
         _progress = 0f;
         _elapsedTime = 0f;
 
-        if (_material != null)
+        if (_renderer != null)
         {
-            _material.SetFloat(ProgressID, 0f);
+            _renderer.GetPropertyBlock(_mpb);
+            _mpb.SetFloat(ProgressID, 0f);
+            _renderer.SetPropertyBlock(_mpb);
         }
     }
 
     private void OnDisable()
     {
         Reset();
-    }
-
-    private void OnDestroy()
-    {
-        // Instance material'ı temizle
-        if (_material != null)
-        {
-            Destroy(_material);
-        }
     }
 }

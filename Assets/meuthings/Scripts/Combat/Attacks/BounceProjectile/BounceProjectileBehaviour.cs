@@ -5,12 +5,41 @@ using UnityEngine;
 /// <summary>
 /// Bounce Projectile saldırısı davranışı.
 /// Hedefler arasında fiziksel olarak zıplayan projectile fırlatır.
+/// CPU (Enemy) ve GPU (EnemyProxy) düşmanları destekler.
 /// </summary>
 public class BounceProjectileBehaviour : AttackBehaviour
 {
     private BounceProjectileData _data;
-    
+
     public override AttackData BaseData => _data;
+
+    // GPU proxy gecici listesi (GC-friendly)
+    private static readonly List<EnemyProxy> _gpuProxyBuffer = new List<EnemyProxy>(64);
+
+    // Birlesik hedef struct'i — CPU ve GPU dusmanlar icin
+    private struct BounceTarget
+    {
+        public Vector3 position;
+        public Enemy enemy;          // null ise GPU dusman
+        public EnemyProxy proxy;     // null ise CPU dusman
+        public int id;               // CPU: instanceID, GPU: -(gpuIndex+1)
+
+        public bool IsValid => (enemy != null && !enemy.IsDead) || (proxy != null && !proxy.isDead);
+        public bool IsGPU => proxy != null;
+
+        /// <summary>
+        /// Guncellenmis pozisyonu dondur (hareket eden dusmanlar icin).
+        /// </summary>
+        public Vector3 CurrentPosition
+        {
+            get
+            {
+                if (IsGPU && proxy != null) return proxy.position;
+                if (enemy != null) return enemy.transform.position;
+                return position; // Fallback
+            }
+        }
+    }
 
     public void SetData(BounceProjectileData data)
     {
@@ -22,75 +51,122 @@ public class BounceProjectileBehaviour : AttackBehaviour
     {
         if (_data == null)
         {
-            Debug.LogWarning($"BounceProjectile Data hatalı! ({gameObject.name})");
+            Debug.LogWarning($"BounceProjectile Data hatali! ({gameObject.name})");
             return;
         }
 
-        // İlk hedefi bul
-        Transform initialTarget = FindNearestEnemy(_data.initialRange);
-        if (initialTarget == null) return;
+        // Ilk hedefi bul (CPU + GPU)
+        BounceTarget? firstTarget = FindFirstTarget(_data.initialRange);
+        if (!firstTarget.HasValue) return;
 
-        // Bounce projectile'ı başlat
-        StartCoroutine(FireBounceProjectile(initialTarget));
-
-        // Cooldown'u sıfırla
+        StartCoroutine(FireBounceProjectile(firstTarget.Value));
         currentCooldown = GetEffectiveCooldown();
     }
 
     /// <summary>
-    /// Bounce projectile'ı fırlat ve hedefler arasında zıplat.
+    /// Ilk hedefi bul — hem CPU hem GPU dusmanlardan en yakini.
     /// </summary>
-    private IEnumerator FireBounceProjectile(Transform firstTarget)
+    private BounceTarget? FindFirstTarget(float range)
     {
-        HashSet<Enemy> hitEnemies = new HashSet<Enemy>();
+        BounceTarget? best = null;
+        float bestDistSqr = range * range;
+
+        // CPU dusmanlar
+        if (SpatialGrid.Instance != null)
+        {
+            Enemy cpuEnemy = SpatialGrid.Instance.GetNearestEnemy(transform.position, range);
+            if (cpuEnemy != null && !cpuEnemy.IsDead)
+            {
+                float distSqr = (cpuEnemy.transform.position - transform.position).sqrMagnitude;
+                if (distSqr < bestDistSqr)
+                {
+                    bestDistSqr = distSqr;
+                    best = new BounceTarget
+                    {
+                        position = cpuEnemy.transform.position,
+                        enemy = cpuEnemy,
+                        proxy = null,
+                        id = cpuEnemy.GetInstanceID()
+                    };
+                }
+            }
+        }
+
+        // GPU dusmanlar
+        if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            EnemyProxy gpuProxy = EnemyGPUManager.Instance.GetNearestEnemy(transform.position, range);
+            if (gpuProxy != null && !gpuProxy.isDead)
+            {
+                float distSqr = (gpuProxy.position - transform.position).sqrMagnitude;
+                if (distSqr < bestDistSqr)
+                {
+                    best = new BounceTarget
+                    {
+                        position = gpuProxy.position,
+                        enemy = null,
+                        proxy = gpuProxy,
+                        id = -(gpuProxy.gpuIndex + 1)
+                    };
+                }
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Bounce projectile firlat — CPU ve GPU hedefler arasi ziplar.
+    /// </summary>
+    private IEnumerator FireBounceProjectile(BounceTarget firstTarget)
+    {
+        HashSet<int> hitIds = new HashSet<int>();
         Vector3 currentPosition = transform.position + _data.playerOffset;
-        Transform currentTarget = firstTarget;
+        BounceTarget current = firstTarget;
         float currentDamage = GetEffectiveDamage();
 
         for (int i = 0; i < _data.bounceCount; i++)
         {
-            if (currentTarget == null) break;
+            if (!current.IsValid) break;
 
-            Enemy enemy = currentTarget.GetComponent<Enemy>();
-            if (enemy == null || enemy.IsDead) break;
+            Vector3 targetPos = current.CurrentPosition + _data.enemyOffset;
 
-            Vector3 targetPos = currentTarget.position + _data.enemyOffset;
+            // Projectile ucur (homing: her frame hedef pozisyonunu guncelle)
+            yield return StartCoroutine(FlyProjectile(currentPosition, current));
 
-            // Projectile'ı spawn et ve hedefe uçur (homing destekli)
-            yield return StartCoroutine(FlyProjectile(currentPosition, currentTarget));
+            // Hasar uygula (hedef hala yasiyorsa)
+            if (current.IsValid)
+            {
+                if (current.IsGPU)
+                    current.proxy.TakeDamage(currentDamage);
+                else
+                    current.enemy.TakeDamage(currentDamage);
+            }
 
-            // Hasar uygula
-            enemy.TakeDamage(currentDamage);
-            hitEnemies.Add(enemy);
+            hitIds.Add(current.id);
 
             // Impact VFX
-            SpawnImpactVFX(currentTarget.position + _data.enemyOffset);
+            SpawnImpactVFX(current.CurrentPosition + _data.enemyOffset);
 
-            // Sonraki hedefi bul
-            Transform nextTarget = FindNearestUnhitEnemy(
-                currentTarget.position, 
-                _data.bounceRange, 
-                hitEnemies
-            );
+            // Sonraki hedefi bul (CPU + GPU, vurulanlar haric)
+            BounceTarget? next = FindNearestUnhitTarget(current.CurrentPosition, _data.bounceRange, hitIds);
+            if (!next.HasValue) break;
 
-            if (nextTarget == null) break;
-
-            // Sonraki bounce için hazırlan
-            currentPosition = targetPos;
+            currentPosition = current.CurrentPosition + _data.enemyOffset;
             currentDamage *= _data.damageDecayPerBounce;
-            currentTarget = nextTarget;
+            current = next.Value;
         }
     }
 
     /// <summary>
-    /// Projectile'ı başlangıçtan hedefe uçur (Homing destekli).
+    /// Projectile ucusu — pozisyon bazli, hem CPU hem GPU hedef destekli.
+    /// Homing: hedef hareket ediyorsa her frame pozisyon guncellenir.
     /// </summary>
-    private IEnumerator FlyProjectile(Vector3 startPos, Transform targetTransform)
+    private IEnumerator FlyProjectile(Vector3 startPos, BounceTarget target)
     {
         if (_data.projectilePrefab == null) yield break;
         if (SimpleObjectPool.Instance == null) yield break;
 
-        // Projectile spawn
         GameObject projectile = SimpleObjectPool.Instance.SpawnFromPool(
             _data.projectilePrefab,
             startPos,
@@ -99,53 +175,43 @@ public class BounceProjectileBehaviour : AttackBehaviour
 
         if (projectile == null) yield break;
 
-        // Uçuş parametreleri
-        Vector3 targetPos = targetTransform.position + _data.enemyOffset;
-        Vector3 originalTargetPos = targetPos; // Arc hesabı için orijinal hedef
+        Vector3 targetPos = target.CurrentPosition + _data.enemyOffset;
         float distance = Vector3.Distance(startPos, targetPos);
-        float flightDuration = distance / _data.projectileSpeed;
+        float flightDuration = distance / Mathf.Max(_data.projectileSpeed, 1f);
         float elapsed = 0f;
 
-        // Arc hareketi (Homing destekli)
         while (elapsed < flightDuration)
         {
             elapsed += Time.deltaTime;
             float t = elapsed / flightDuration;
 
-            // Homing: Hedef hala yaşıyorsa pozisyonunu güncelle
-            if (_data.enableHoming && targetTransform != null)
+            // Homing: hedef hala yasiyorsa pozisyonunu guncelle
+            if (_data.enableHoming && target.IsValid)
             {
-                Vector3 newTargetPos = targetTransform.position + _data.enemyOffset;
-                // Yumuşak geçiş (lerp) ile hedefi takip et
+                Vector3 newTargetPos = target.CurrentPosition + _data.enemyOffset;
                 targetPos = Vector3.Lerp(targetPos, newTargetPos, _data.homingStrength * Time.deltaTime * 10f);
             }
 
-            // Lerp pozisyon (güncel hedefe)
+            // Lerp pozisyon
             Vector3 flatPos = Vector3.Lerp(startPos, targetPos, t);
 
-            // Arc yüksekliği
+            // Arc yuksekligi
             float arcOffset;
             if (_data.trajectoryCurve != null && _data.trajectoryCurve.length > 0)
-            {
-                // AnimationCurve kullan
                 arcOffset = _data.trajectoryCurve.Evaluate(t) * _data.arcHeight;
-            }
             else
-            {
-                // Varsayılan sin eğrisi
                 arcOffset = Mathf.Sin(t * Mathf.PI) * _data.arcHeight;
-            }
 
             Vector3 currentPos = flatPos + Vector3.up * arcOffset;
             projectile.transform.position = currentPos;
 
-            // Rotasyon (hareket yönüne bak)
+            // Rotasyon (hareket yonune bak)
             float futureT = Mathf.Min(t + 0.05f, 1f);
             Vector3 futurePos = Vector3.Lerp(startPos, targetPos, futureT);
             float futureArc = _data.trajectoryCurve != null && _data.trajectoryCurve.length > 0
                 ? _data.trajectoryCurve.Evaluate(futureT) * _data.arcHeight
                 : Mathf.Sin(futureT * Mathf.PI) * _data.arcHeight;
-            
+
             Vector3 moveDirection = (futurePos + Vector3.up * futureArc - currentPos).normalized;
             if (moveDirection != Vector3.zero)
             {
@@ -155,37 +221,72 @@ public class BounceProjectileBehaviour : AttackBehaviour
             yield return null;
         }
 
-        // Hedefe ulaştı, projectile'ı havuza geri gönder
         projectile.transform.position = targetPos;
         SimpleObjectPool.Instance.ReturnToPool(projectile);
     }
 
     /// <summary>
-    /// Vurulan düşmanlar hariç en yakın düşmanı bul.
+    /// Vurulan dusmanlar haric en yakin hedefi bul (CPU + GPU).
     /// </summary>
-    private Transform FindNearestUnhitEnemy(Vector3 origin, float range, HashSet<Enemy> hitEnemies)
+    private BounceTarget? FindNearestUnhitTarget(Vector3 origin, float range, HashSet<int> hitIds)
     {
-        if (SpatialGrid.Instance == null) return null;
+        BounceTarget? best = null;
+        float bestDistSqr = range * range;
 
-        List<Enemy> candidates = SpatialGrid.Instance.GetEnemiesInRadius(origin, range);
-
-        Transform nearest = null;
-        float nearestDistSqr = float.MaxValue;
-
-        foreach (Enemy enemy in candidates)
+        // CPU dusmanlar
+        if (SpatialGrid.Instance != null)
         {
-            if (enemy == null || enemy.IsDead) continue;
-            if (hitEnemies.Contains(enemy)) continue;
-
-            float distSqr = (enemy.transform.position - origin).sqrMagnitude;
-            if (distSqr < nearestDistSqr)
+            List<Enemy> candidates = SpatialGrid.Instance.GetEnemiesInRadius(origin, range);
+            for (int i = 0; i < candidates.Count; i++)
             {
-                nearestDistSqr = distSqr;
-                nearest = enemy.transform;
+                Enemy enemy = candidates[i];
+                if (enemy == null || enemy.IsDead) continue;
+                int id = enemy.GetInstanceID();
+                if (hitIds.Contains(id)) continue;
+
+                float distSqr = (enemy.transform.position - origin).sqrMagnitude;
+                if (distSqr < bestDistSqr)
+                {
+                    bestDistSqr = distSqr;
+                    best = new BounceTarget
+                    {
+                        position = enemy.transform.position,
+                        enemy = enemy,
+                        proxy = null,
+                        id = id
+                    };
+                }
             }
         }
 
-        return nearest;
+        // GPU dusmanlar
+        if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            _gpuProxyBuffer.Clear();
+            EnemyGPUManager.Instance.GetEnemiesInRadius(origin, range, _gpuProxyBuffer);
+            for (int i = 0; i < _gpuProxyBuffer.Count; i++)
+            {
+                var proxy = _gpuProxyBuffer[i];
+                if (proxy == null || proxy.isDead) continue;
+                int id = -(proxy.gpuIndex + 1);
+                if (hitIds.Contains(id)) continue;
+
+                float distSqr = (proxy.position - origin).sqrMagnitude;
+                if (distSqr < bestDistSqr)
+                {
+                    bestDistSqr = distSqr;
+                    best = new BounceTarget
+                    {
+                        position = proxy.position,
+                        enemy = null,
+                        proxy = proxy,
+                        id = id
+                    };
+                }
+            }
+        }
+
+        return best;
     }
 
     /// <summary>
@@ -224,11 +325,9 @@ public class BounceProjectileBehaviour : AttackBehaviour
     {
         if (_data == null) return;
 
-        // İlk hedef menzilini göster
         Gizmos.color = Color.cyan;
         Gizmos.DrawWireSphere(transform.position, _data.initialRange);
 
-        // Bounce mesafesini göster
         Gizmos.color = new Color(0f, 1f, 1f, 0.3f);
         Gizmos.DrawWireSphere(transform.position, _data.bounceRange);
     }

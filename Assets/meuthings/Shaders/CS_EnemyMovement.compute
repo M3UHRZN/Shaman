@@ -1,0 +1,459 @@
+// ===================================================================
+// CS_EnemyMovement.compute
+// GPU-driven dusman hareketi, AI ve spatial hashing.
+// 6 kernel: GridHashKernel, BitonicSort, BuildCellOffsets, Separation,
+//           ObstacleAvoidance, TargetAndMove
+// ===================================================================
+#pragma kernel GridHashKernel
+#pragma kernel BitonicSort
+#pragma kernel BuildCellOffsets
+#pragma kernel Separation
+#pragma kernel ObstacleAvoidance
+#pragma kernel TargetAndMove
+
+// ===================================================================
+// STRUCT TANIMLARI
+// ===================================================================
+
+struct EnemyGPUData
+{
+    float3 position;
+    float3 velocity;
+    float3 separationForce;     // Boids separation sonucu
+    float3 avoidanceForce;      // Obstacle avoidance sonucu
+    float3 knockbackVelocity;   // CPU'dan gelen knockback
+    float speed;
+    float currentHP;
+    float maxHP;
+    float attackRange;
+    float attackSpeed;
+    float separationRadius;
+    float separationStrength;
+    float lastAttackTime;
+    uint state;                 // 0=dead, 1=moving, 2=attacking, 3=stunned
+    uint targetType;            // 0=none, 1=player, 2=tower, 3=npc
+    uint enemyTypeIndex;
+    float towerDetectionRange;
+    float speedMultiplier;      // Slow/haste modifier (1.0 = normal)
+    uint behaviorType;          // 0=PlayerOnly, 1=Smart
+    float groundYOffset;        // Buyuk dusmanlar icin zemin Y ofseti
+};
+
+struct GridCell
+{
+    uint hash;
+    uint index;
+};
+
+struct Obstacle
+{
+    float3 position;
+    float radius;           // Sphere yaricapi (shapeType=0)
+    float3 halfExtents;     // Box yari boyutlari xyz (shapeType=1)
+    uint shapeType;         // 0=Sphere, 1=Box
+};
+
+struct TargetInfo
+{
+    float3 position;
+    float hp;                   // > 0 ise aktif
+    uint targetType;            // 1=player, 2=tower, 3=npc
+};
+
+// ===================================================================
+// BUFFERS
+// ===================================================================
+
+RWStructuredBuffer<EnemyGPUData> _EnemyBuffer;
+RWStructuredBuffer<GridCell> _GridCellBuffer;
+RWStructuredBuffer<uint2> _CellOffsetBuffer; // x=start, y=count
+
+StructuredBuffer<Obstacle> _ObstacleBuffer;
+StructuredBuffer<TargetInfo> _TargetBuffer;
+
+// ===================================================================
+// UNIFORMS
+// ===================================================================
+
+uint _EnemyCount;
+uint _ObstacleCount;
+uint _TargetCount;
+float _DeltaTime;
+float _Time;
+float _CellSize;
+uint _GridDimension;            // Grid boyutu (tek eksen)
+uint _TotalCells;               // GridDimension * GridDimension
+
+// Bitonic sort parametreleri
+uint _SortStageJ;
+uint _SortStageK;
+
+// Sabit degerler
+float _GroundY;
+float _KnockbackDecay;
+
+// ===================================================================
+// YARDIMCI FONKSIYONLAR
+// ===================================================================
+
+// 2D grid hash (Y ignore) — BUG FIX: isim cakismasi onlendi (GridHash → ComputeGridHash)
+uint ComputeGridHash(float3 pos)
+{
+    int cx = (int)floor(pos.x / _CellSize) + (int)(_GridDimension / 2);
+    int cz = (int)floor(pos.z / _CellSize) + (int)(_GridDimension / 2);
+    cx = clamp(cx, 0, (int)_GridDimension - 1);
+    cz = clamp(cz, 0, (int)_GridDimension - 1);
+    return (uint)(cz * _GridDimension + cx);
+}
+
+// ===================================================================
+// KERNEL 0: GridHashKernel — Her dusman icin spatial hash hesapla
+// ===================================================================
+[numthreads(256, 1, 1)]
+void GridHashKernel(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _EnemyCount) return;
+
+    EnemyGPUData enemy = _EnemyBuffer[id.x];
+    GridCell cell;
+    cell.index = id.x;
+
+    if (enemy.state == 0) // Dead
+    {
+        cell.hash = _TotalCells; // Sonraya it (sort sonrasinda sonda kalir)
+    }
+    else
+    {
+        cell.hash = ComputeGridHash(enemy.position);
+    }
+
+    _GridCellBuffer[id.x] = cell;
+}
+
+// ===================================================================
+// KERNEL 1: BitonicSort — Grid cell'lere gore sirala
+// ===================================================================
+[numthreads(256, 1, 1)]
+void BitonicSort(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    if (i >= _EnemyCount) return;
+
+    uint j = _SortStageJ;
+    uint k = _SortStageK;
+
+    uint ixj = i ^ j;
+    if (ixj <= i) return;
+    if (ixj >= _EnemyCount) return;
+
+    GridCell a = _GridCellBuffer[i];
+    GridCell b = _GridCellBuffer[ixj];
+
+    bool ascending = ((i & k) == 0);
+    bool swap = ascending ? (a.hash > b.hash) : (a.hash < b.hash);
+
+    if (swap)
+    {
+        _GridCellBuffer[i] = b;
+        _GridCellBuffer[ixj] = a;
+    }
+}
+
+// ===================================================================
+// KERNEL 2: BuildCellOffsets — Her cell icin baslangic ve sayi
+// BUG FIX: Race condition onlendi — InterlockedMin + InterlockedAdd
+// _CellOffsetBuffer CPU'dan her frame (0xFFFFFFFF, 0) ile sifirlanmali
+// ===================================================================
+[numthreads(256, 1, 1)]
+void BuildCellOffsets(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _EnemyCount) return;
+
+    uint hash = _GridCellBuffer[id.x].hash;
+    if (hash >= _TotalCells) return; // Dead enemy
+
+    // Atomik: En kucuk sorted index'i start olarak yaz
+    InterlockedMin(_CellOffsetBuffer[hash].x, id.x);
+    // Atomik: Bu cell'deki eleman sayisini artir
+    InterlockedAdd(_CellOffsetBuffer[hash].y, 1);
+}
+
+// ===================================================================
+// KERNEL 3: Separation (Boids) — Komsu dusmanlardan ayrilma kuvveti
+// ===================================================================
+[numthreads(256, 1, 1)]
+void Separation(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _EnemyCount) return;
+
+    uint enemyIdx = _GridCellBuffer[id.x].index;
+    EnemyGPUData enemy = _EnemyBuffer[enemyIdx];
+
+    if (enemy.state == 0) return; // Dead
+
+    float3 sepForce = float3(0, 0, 0);
+    float sepRadius = enemy.separationRadius;
+    float sepRadiusSqr = sepRadius * sepRadius;
+
+    // Kendi cell'i ve 8 komsu cell'i kontrol et
+    uint myHash = _GridCellBuffer[id.x].hash;
+    if (myHash >= _TotalCells) return;
+
+    int cx = (int)(myHash % _GridDimension);
+    int cz = (int)(myHash / _GridDimension);
+
+    for (int dz = -1; dz <= 1; dz++)
+    {
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            int nx = cx + dx;
+            int nz = cz + dz;
+            if (nx < 0 || nx >= (int)_GridDimension || nz < 0 || nz >= (int)_GridDimension)
+                continue;
+
+            uint neighborHash = (uint)(nz * _GridDimension + nx);
+            uint2 cellRange = _CellOffsetBuffer[neighborHash];
+            uint start = cellRange.x;
+            uint count = cellRange.y;
+
+            // start gecersizse (0xFFFFFFFF = bos cell) atla
+            if (start == 0xFFFFFFFF || count == 0) continue;
+
+            for (uint j = 0; j < count; j++)
+            {
+                uint neighborSortedIdx = start + j;
+                if (neighborSortedIdx >= _EnemyCount) break;
+
+                uint neighborIdx = _GridCellBuffer[neighborSortedIdx].index;
+                if (neighborIdx == enemyIdx) continue;
+
+                EnemyGPUData neighbor = _EnemyBuffer[neighborIdx];
+                if (neighbor.state == 0) continue;
+
+                float3 diff = enemy.position - neighbor.position;
+                diff.y = 0;
+                float distSqr = dot(diff, diff);
+
+                if (distSqr > 0.001f && distSqr < sepRadiusSqr)
+                {
+                    float dist = sqrt(distSqr);
+                    float strength = 1.0f - (dist / sepRadius);
+                    sepForce += (diff / dist) * strength;
+                }
+            }
+        }
+    }
+
+    _EnemyBuffer[enemyIdx].separationForce = sepForce * enemy.separationStrength;
+}
+
+// ===================================================================
+// KERNEL 4: ObstacleAvoidance — Engel kacinma kuvveti
+// ===================================================================
+[numthreads(256, 1, 1)]
+void ObstacleAvoidance(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _EnemyCount) return;
+
+    uint enemyIdx = _GridCellBuffer[id.x].index;
+    EnemyGPUData enemy = _EnemyBuffer[enemyIdx];
+
+    if (enemy.state == 0 || enemy.state == 3) return; // Dead veya stunned
+
+    float3 avoidForce = float3(0, 0, 0);
+    float avoidRadius = 2.0f; // Ek algilama mesafesi
+
+    for (uint i = 0; i < _ObstacleCount; i++)
+    {
+        Obstacle obs = _ObstacleBuffer[i];
+        float3 diff = enemy.position - obs.position;
+        diff.y = 0; // 2D (XZ duzlemi)
+
+        if (obs.shapeType == 0)
+        {
+            // === SPHERE OBSTACLE ===
+            float distSqr = dot(diff, diff);
+            float combinedRadius = obs.radius + avoidRadius;
+
+            if (distSqr < combinedRadius * combinedRadius && distSqr > 0.001f)
+            {
+                float dist = sqrt(distSqr);
+                float penetration = combinedRadius - dist;
+                float3 pushDir = diff / dist;
+                avoidForce += pushDir * penetration * 3.0f;
+            }
+        }
+        else
+        {
+            // === BOX (AABB) OBSTACLE ===
+            // En yakin noktayi bul (2D, XZ)
+            float3 halfExt = obs.halfExtents + float3(avoidRadius, 0, avoidRadius);
+            float3 localPos = enemy.position - obs.position;
+            localPos.y = 0;
+
+            // Clamp: kutu sinirlari icindeki en yakin nokta
+            float3 closest;
+            closest.x = clamp(localPos.x, -halfExt.x, halfExt.x);
+            closest.y = 0;
+            closest.z = clamp(localPos.z, -halfExt.z, halfExt.z);
+
+            float3 pushVec = localPos - closest;
+            float pushDistSqr = dot(pushVec, pushVec);
+
+            if (pushDistSqr < 0.001f)
+            {
+                // Kutunun icindeyiz — en yakin kenara it
+                float dx = halfExt.x - abs(localPos.x);
+                float dz = halfExt.z - abs(localPos.z);
+
+                if (dx < dz)
+                    avoidForce.x += sign(localPos.x) * (dx + 1.0f) * 5.0f;
+                else
+                    avoidForce.z += sign(localPos.z) * (dz + 1.0f) * 5.0f;
+            }
+            else if (pushDistSqr < avoidRadius * avoidRadius)
+            {
+                float pushDist = sqrt(pushDistSqr);
+                float penetration = avoidRadius - pushDist;
+                avoidForce += (pushVec / pushDist) * penetration * 3.0f;
+            }
+        }
+    }
+
+    _EnemyBuffer[enemyIdx].avoidanceForce = avoidForce;
+}
+
+// ===================================================================
+// KERNEL 5: TargetAndMove — Hedef secimi + final hareket
+// ===================================================================
+[numthreads(256, 1, 1)]
+void TargetAndMove(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _EnemyCount) return;
+
+    uint enemyIdx = _GridCellBuffer[id.x].index;
+    EnemyGPUData enemy = _EnemyBuffer[enemyIdx];
+
+    if (enemy.state == 0) return; // Dead
+    if (enemy.state == 3)         // Stunned — sadece knockback decay
+    {
+        enemy.knockbackVelocity *= (1.0f - _KnockbackDecay * _DeltaTime);
+        enemy.position += enemy.knockbackVelocity * _DeltaTime;
+        enemy.position.y = _GroundY;
+        _EnemyBuffer[enemyIdx] = enemy;
+        return;
+    }
+
+    // --- HEDEF SECIMI (behaviorType'a gore) ---
+    // behaviorType: 0=PlayerOnly (kuleleri yoksay), 1=Smart (kule varsa kuleye git)
+    float3 bestTarget = enemy.position; // Default: yerinde kal
+    uint bestType = 0;
+    float bestDistSqr = 1e12f;
+
+    // Smart davranis icin: once kule ara, bulursa onu tercih et
+    float3 towerTarget = enemy.position;
+    uint towerType = 0;
+    float towerDistSqr = 1e12f;
+
+    for (uint t = 0; t < _TargetCount; t++)
+    {
+        TargetInfo target = _TargetBuffer[t];
+        if (target.hp <= 0) continue;
+
+        // PlayerOnly: kuleleri tamamen yoksay
+        if (enemy.behaviorType == 0 && target.targetType == 2)
+            continue;
+
+        float3 diff = target.position - enemy.position;
+        diff.y = 0;
+        float distSqr = dot(diff, diff);
+
+        // Kule icin detection range kontrolu
+        if (target.targetType == 2) // Tower
+        {
+            float detRangeSqr = enemy.towerDetectionRange * enemy.towerDetectionRange;
+            if (distSqr > detRangeSqr) continue;
+
+            // Smart: kuleyi ayri takip et (tercih edilir)
+            if (distSqr < towerDistSqr)
+            {
+                towerDistSqr = distSqr;
+                towerTarget = target.position;
+                towerType = target.targetType;
+            }
+        }
+
+        if (distSqr < bestDistSqr)
+        {
+            bestDistSqr = distSqr;
+            bestTarget = target.position;
+            bestType = target.targetType;
+        }
+    }
+
+    // Smart davranis: kule menzilde ise onu tercih et (player yerine)
+    if (enemy.behaviorType == 1 && towerType > 0)
+    {
+        bestTarget = towerTarget;
+        bestType = towerType;
+        bestDistSqr = towerDistSqr;
+    }
+
+    // Hedef yoksa state'i moving yap ama yerinde kal
+    if (bestType == 0)
+    {
+        enemy.state = 1; // Moving ama hedef yok → dur
+        enemy.targetType = 0;
+    }
+
+    // --- SALDIRI KONTROLU ---
+    float attackRangeSqr = enemy.attackRange * enemy.attackRange;
+    if (bestType > 0 && bestDistSqr <= attackRangeSqr)
+    {
+        enemy.state = 2; // Attacking
+        enemy.targetType = bestType;
+        // Saldiri zamanlama CPU readback ile handle edilecek
+    }
+    else if (bestType > 0)
+    {
+        enemy.state = 1; // Moving
+        enemy.targetType = bestType;
+    }
+
+    // --- HAREKET ---
+    if (enemy.state == 1 && bestType > 0)
+    {
+        float3 moveDir = bestTarget - enemy.position;
+        moveDir.y = 0;
+        float moveDirLen = length(moveDir);
+
+        if (moveDirLen > 0.1f)
+        {
+            moveDir /= moveDirLen; // normalize
+
+            // Kuvvetleri birlestir
+            float3 totalForce = moveDir * enemy.speed * enemy.speedMultiplier;
+            totalForce += enemy.separationForce;
+            totalForce += enemy.avoidanceForce;
+
+            enemy.velocity = totalForce;
+            enemy.position += enemy.velocity * _DeltaTime;
+        }
+    }
+
+    // Knockback uygula ve azalt
+    if (dot(enemy.knockbackVelocity, enemy.knockbackVelocity) > 0.01f)
+    {
+        enemy.position += enemy.knockbackVelocity * _DeltaTime;
+        enemy.knockbackVelocity *= (1.0f - _KnockbackDecay * _DeltaTime);
+    }
+
+    // Y sabitle (per-enemy offset ile)
+    enemy.position.y = _GroundY + enemy.groundYOffset;
+
+    // Kuvvetleri sifirla (sonraki frame'de yeniden hesaplanacak)
+    enemy.separationForce = float3(0, 0, 0);
+    enemy.avoidanceForce = float3(0, 0, 0);
+
+    _EnemyBuffer[enemyIdx] = enemy;
+}

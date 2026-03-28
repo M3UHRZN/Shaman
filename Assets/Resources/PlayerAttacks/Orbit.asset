@@ -15,11 +15,10 @@ MonoBehaviour:
   attackName: orbit
   icon: {fileID: 0}
   visualPrefab: {fileID: 1906560575672793730, guid: 75ef59d61c77804408e86dcc77ba89de, type: 3}
-  baseDamage: 100
+  baseDamage: 0
   baseCooldown: 0
-  baseRange: 5
-  damageMultiplierPerLevel: 0.1
-  cooldownReductionPerLevel: 0.05
-  rotationSpeed: 180
-  orbCount: 3
-  orbitRadius: 2
+  baseRange: 10
+  rotationSpeed: 0
+  orbCount: 8
+  orbitRadius: 6
+  hitCooldown: 0.5

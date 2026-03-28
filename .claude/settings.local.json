@@ -34,7 +34,8 @@
       "Bash(find /c/Users/metin/Documents/unity/Shaman/Assets/meuthings -name *.png -o -name *.jpg)",
       "Bash(grep:*)",
       "Bash(find C:UsersmetinDocumentsunityShamanAssets -name *.shadergraph -o -name *Sprite*Shader* -o -name *sprite*shader*)",
-      "mcp__UnityMCP__execute_menu_item"
+      "mcp__UnityMCP__execute_menu_item",
+      "mcp__UnityMCP__validate_script"
     ]
   }
 }

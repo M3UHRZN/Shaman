@@ -33,27 +33,42 @@ public class SpreadAttackBehaviour : AttackBehaviour
             return;
         }
 
-        // Hedef bul (upgrade range bonus dahil)
+        // Hedef bul (upgrade range bonus dahil) — GPU + CPU destekli
         float effectiveRange = GetEffectiveRange();
         Transform target = FindNearestEnemy(effectiveRange);
-        if (target == null) return;
+
+        Vector3 baseDirection;
+        if (target != null)
+        {
+            baseDirection = (target.position - transform.position).normalized;
+        }
+        else if (_lastFoundProxy != null && !_lastFoundProxy.isDead)
+        {
+            // GPU dusman — proxy pozisyonundan yon hesapla
+            baseDirection = (_lastFoundProxy.position - transform.position).normalized;
+        }
+        else
+        {
+            return; // Hedef yok
+        }
+
+        baseDirection.y = 0;
+        baseDirection.Normalize();
 
         // Spread saldırısını başlat
-        FireSpreadPattern(target);
+        FireSpreadPattern(baseDirection);
 
         // Cooldown'u sıfırla
         currentCooldown = GetEffectiveCooldown();
     }
 
     /// <summary>
-    /// Spread pattern'e göre tüm mermileri ateşler.
+    /// Spread pattern'e gore tum mermileri atesler.
+    /// Direction bazli — Transform gerektirmez, GPU dusmanlar icin de calisir.
     /// </summary>
-    private void FireSpreadPattern(Transform target)
+    private void FireSpreadPattern(Vector3 baseDirection)
     {
         Vector3 startPos = transform.position + Vector3.up * 1.2f;
-        Vector3 baseDirection = (target.position - transform.position).normalized;
-        baseDirection.y = 0;
-        baseDirection.Normalize();
 
         int count = _data.projectileCount + GetGlobalProjectileBonus();
         float totalAngle = _data.spreadAngle;
@@ -167,8 +182,8 @@ public class SpreadAttackBehaviour : AttackBehaviour
             }
 
             // Menzil kontrolü
-            float distanceTraveled = (proj.position - proj.startPosition).magnitude;
-            if (distanceTraveled > proj.maxRange)
+            float distanceTraveledSqr = (proj.position - proj.startPosition).sqrMagnitude;
+            if (distanceTraveledSqr > proj.maxRange * proj.maxRange)
             {
                 DestroyProjectile(proj, i);
                 continue;
@@ -184,11 +199,19 @@ public class SpreadAttackBehaviour : AttackBehaviour
                 proj.visualObject.transform.position = newPosition;
             }
 
-            // Çarpışma kontrolü - SpatialGrid kullan!
+            // Çarpışma kontrolü — CPU + GPU düşman destekli
             Enemy hitEnemy = CheckCollision(proj);
             if (hitEnemy != null)
             {
-                OnProjectileHit(proj, hitEnemy, i);
+                OnProjectileHit(proj, hitEnemy, null, i);
+            }
+            else
+            {
+                EnemyProxy hitProxy = CheckCollisionGPU(proj);
+                if (hitProxy != null)
+                {
+                    OnProjectileHit(proj, null, hitProxy, i);
+                }
             }
         }
     }
@@ -222,12 +245,42 @@ public class SpreadAttackBehaviour : AttackBehaviour
     }
 
     /// <summary>
-    /// Mermi bir düşmana çarptığında.
+    /// GPU düşman çarpışma kontrolü.
     /// </summary>
-    private void OnProjectileHit(SpreadProjectile proj, Enemy enemy, int index)
+    private EnemyProxy CheckCollisionGPU(SpreadProjectile proj)
+    {
+        if (EnemyGPUManager.Instance == null || EnemyGPUManager.Instance.ActiveCount <= 0) return null;
+
+        _gpuProxyResults.Clear();
+        EnemyGPUManager.Instance.GetEnemiesInRadius(proj.position, proj.radius, _gpuProxyResults);
+
+        for (int i = 0; i < _gpuProxyResults.Count; i++)
+        {
+            var proxy = _gpuProxyResults[i];
+            if (proxy == null || proxy.isDead) continue;
+
+            float distSqr = (proxy.position - proj.position).sqrMagnitude;
+            float totalRadius = proj.radius + proxy.hitRadius;
+            if (distSqr <= totalRadius * totalRadius)
+            {
+                return proxy;
+            }
+        }
+        return null;
+    }
+
+    private System.Collections.Generic.List<EnemyProxy> _gpuProxyResults = new System.Collections.Generic.List<EnemyProxy>(64);
+
+    /// <summary>
+    /// Mermi bir düşmana çarptığında — CPU Enemy veya GPU EnemyProxy.
+    /// </summary>
+    private void OnProjectileHit(SpreadProjectile proj, Enemy enemy, EnemyProxy proxy, int index)
     {
         // Hasar ver
-        enemy.TakeDamage(proj.damage);
+        if (enemy != null)
+            enemy.TakeDamage(proj.damage);
+        else if (proxy != null)
+            proxy.TakeDamage(proj.damage);
 
         // Impact VFX
         if (_data.impactVFXPrefab != null && SimpleObjectPool.Instance != null)

@@ -42,23 +42,9 @@ public class OrbitingAttackBehaviour : AttackBehaviour
             // Pozisyon Update'de ayarlanacak
             GameObject orb = SimpleObjectPool.Instance.SpawnFromPool(_data.visualPrefab, transform.position, Quaternion.identity);
             
-            // --- FİZİK AYARLARI (Otomatik) ---
-            // 1. Collider Var mı?
-            Collider col = orb.GetComponent<Collider>();
-            if (col == null) 
-            {
-                col = orb.AddComponent<SphereCollider>();
-                (col as SphereCollider).radius = 0.5f; // Varsayılan boyut
-            }
-            col.isTrigger = true; // Hasar için Trigger olmalı
-
-            // 2. Rigidbody Var mı? (Trigger'ın çalışması için gerekli)
-            Rigidbody rb = orb.GetComponent<Rigidbody>();
-            if (rb == null) rb = orb.AddComponent<Rigidbody>();
-            rb.useGravity = false;
-            rb.isKinematic = true; // Fizik motoru değil biz hareket ettiriyoruz
+            // Collider/Rigidbody YOK - SpatialGrid proximity check kullanılıyor (FPS Optimized)
             
-            // Orb'a hasar verici script ekle
+            // Orb'a hasar verici script ekle (SpatialGrid tabanlı)
             OrbDamageDealer dealer = orb.GetComponent<OrbDamageDealer>();
             if (dealer == null) dealer = orb.AddComponent<OrbDamageDealer>();
 

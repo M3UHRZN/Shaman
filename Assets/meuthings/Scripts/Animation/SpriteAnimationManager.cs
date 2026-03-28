@@ -34,6 +34,7 @@ public class SpriteAnimationManager : MonoBehaviour
 
     private readonly List<SpriteAnimationEntity> _entities = new List<SpriteAnimationEntity>(256);
     private readonly List<SpriteAnimationEntity> _toRemove = new List<SpriteAnimationEntity>(16);
+    private readonly HashSet<SpriteAnimationEntity> _entitySet = new HashSet<SpriteAnimationEntity>();
 
     private Camera _mainCamera;
     private Transform _cameraTransform;
@@ -189,7 +190,7 @@ public class SpriteAnimationManager : MonoBehaviour
     /// </summary>
     public void Register(SpriteAnimationEntity entity)
     {
-        if (!_entities.Contains(entity))
+        if (_entitySet.Add(entity))
             _entities.Add(entity);
     }
 
@@ -198,7 +199,7 @@ public class SpriteAnimationManager : MonoBehaviour
     /// </summary>
     public void Unregister(SpriteAnimationEntity entity)
     {
-        // Doğrudan Remove yerine işaretliyoruz — iterasyon sırasında güvenli
+        _entitySet.Remove(entity);
         if (!_toRemove.Contains(entity))
             _toRemove.Add(entity);
     }

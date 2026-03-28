@@ -14,21 +14,39 @@ public class EnemyLootDropper : MonoBehaviour
     private void OnEnable()
     {
         Enemy.OnEnemyDeath += HandleEnemyDeath;
+        EnemyGPUManager.OnEnemyGPUDeath += HandleGPUEnemyDeath;
     }
 
     private void OnDisable()
     {
         Enemy.OnEnemyDeath -= HandleEnemyDeath;
+        EnemyGPUManager.OnEnemyGPUDeath -= HandleGPUEnemyDeath;
     }
 
     private void HandleEnemyDeath(Enemy enemy)
     {
         if (enemy == null || enemy.Data == null) return;
-        if (enemy.Data.lootTable == null) return;
+        DropLoot(enemy.Data, enemy.transform.position);
+    }
+
+    /// <summary>
+    /// GPU düşman ölümünde loot düşür (EnemyProxy üzerinden).
+    /// </summary>
+    private void HandleGPUEnemyDeath(EnemyProxy proxy)
+    {
+        if (proxy == null || proxy.data == null) return;
+        DropLoot(proxy.data, proxy.position);
+    }
+
+    /// <summary>
+    /// Ortak loot drop mantığı — hem CPU Enemy hem GPU EnemyProxy için.
+    /// </summary>
+    private void DropLoot(EnemyData enemyData, Vector3 dropPos)
+    {
+        if (enemyData.lootTable == null) return;
         if (_pickupPrefab == null) return;
 
-        LootTableData lootTable = enemy.Data.lootTable;
-        Vector3 dropPos = enemy.transform.position;
+        LootTableData lootTable = enemyData.lootTable;
 
         foreach (var entry in lootTable.entries)
         {
@@ -46,6 +64,7 @@ public class EnemyLootDropper : MonoBehaviour
             );
 
             // Pool'dan spawn et
+            if (SimpleObjectPool.Instance == null) return;
             GameObject pickupObj = SimpleObjectPool.Instance.SpawnFromPool(
                 _pickupPrefab, dropPos + offset, Quaternion.identity
             );
