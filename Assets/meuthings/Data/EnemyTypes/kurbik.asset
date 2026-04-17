@@ -19,12 +19,12 @@ MonoBehaviour:
   moveSpeed: 3
   behaviorType: 1
   attackType: 0
-  separationRadius: 1.2
-  separationForce: 3
+  separationRadius: 1
+  separationForce: 1
   towerDetectionRange: 10
   attackRange: 1
   towerDamage: 100
-  playerDamage: 1
+  playerDamage: 50
   goldReward: 1
   soulReward: 1
   xpReward: 10
@@ -32,6 +32,6 @@ MonoBehaviour:
   lootTable: {fileID: 11400000, guid: 0da4af3cf04b79e4e9c9dd354d518a2d, type: 2}
   enemyColor: {r: 1, g: 0, b: 0, a: 1}
   visualScale: 0.6
-  hitRadius: 2
+  hitRadius: 1
   groundYOffset: 3.8
   animationData: {fileID: 11400000, guid: 70abeb0d979f8d9409939869685ed52e, type: 2}

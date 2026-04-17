@@ -297,7 +297,7 @@ public class AreaDenialAttackBehaviour : AttackBehaviour
         public float endTime;
     }
 
-    #region Gizmos
+    /*#region Gizmos
 
     private void OnDrawGizmosSelected()
     {
@@ -348,5 +348,5 @@ public class AreaDenialAttackBehaviour : AttackBehaviour
         }
     }
 
-    #endregion
-}
+    #endregion*/
+} 
