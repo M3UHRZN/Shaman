@@ -15,8 +15,8 @@ MonoBehaviour:
   attackName: Ice Spikes
   icon: {fileID: 0}
   visualPrefab: {fileID: 4924508274929071776, guid: 0edef91621bb6b34384ccc9dbb98729c, type: 3}
-  baseDamage: 2000
-  baseCooldown: 1
+  baseDamage: 20
+  baseCooldown: 5
   baseRange: 20
   patchRadius: 3
   patchDuration: 2

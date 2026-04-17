@@ -16,7 +16,7 @@ MonoBehaviour:
   icon: {fileID: 0}
   visualPrefab: {fileID: 1906560575672793730, guid: 709e5f6ca0edcb94d9d7bb45f424f7e5, type: 3}
   baseDamage: 0
-  baseCooldown: 1
+  baseCooldown: 15
   baseRange: 20
   projectileCount: 1
   delayBetweenShots: 0.1
@@ -67,9 +67,9 @@ MonoBehaviour:
   impactVFXPrefab: {fileID: 4021103657954561961, guid: 5c755f9bc5253ea418e919994537dcc7, type: 3}
   impactVFXScale: {x: 1, y: 1, z: 1}
   impactVFXDuration: 1.5
-  explosionRadius: 8
+  explosionRadius: 5
   explosionDamage: 60
-  knockbackForce: 25
+  knockbackForce: 0
   explosionVFXPrefab: {fileID: 725748389856807714, guid: 4bda94453d2ca7444a0fff05b2d425f5, type: 3}
   explosionDelay: 0.05
   useDamageFalloff: 1

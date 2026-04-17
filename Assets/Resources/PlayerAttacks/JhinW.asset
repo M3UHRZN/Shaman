@@ -16,14 +16,14 @@ MonoBehaviour:
   icon: {fileID: 0}
   visualPrefab: {fileID: 0}
   baseDamage: 20
-  baseCooldown: 0.5
+  baseCooldown: 1
   baseRange: 25
   bounceCount: 3
   bounceRange: 4
   damageDecayPerBounce: 0.8
   initialRange: 15
   projectilePrefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
-  projectileSpeed: 8
+  projectileSpeed: 20
   arcHeight: 1
   enableHoming: 1
   homingStrength: 1
