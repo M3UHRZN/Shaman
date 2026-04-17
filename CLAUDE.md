@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # Shaman - Unity Game Project
 
 **Engine**: Unity (URP) | **Language**: C# | **Input**: New Input System (`ShamanInput.inputactions`)
@@ -15,7 +19,10 @@ Isometric action game with tower defense mechanics, mana economy, and Ritual wor
 - Turkish comments throughout codebase — maintain this style
 
 ### Mandatory patterns:
-- AoE/proximity queries → `SpatialGrid.Instance.GetEnemiesInRadius()` (never `Physics.OverlapSphere`)
+- AoE/proximity queries (GPU enemies) → `EnemyGPUManager.Instance.GetEnemiesInRadius()` returns `List<EnemyProxy>`
+- AoE/proximity queries (CPU enemies / towers) → `SpatialGrid.Instance.GetEnemiesInRadius()` (never `Physics.OverlapSphere`)
+- Damage to GPU enemy → `proxy.TakeDamage(amount)` (never direct HP manipulation)
+- Knockback to GPU enemy → `proxy.ApplyKnockback(direction, force)`
 - VFX/projectile spawning → `SimpleObjectPool.Instance.SpawnFromPool()` (never `Instantiate`)
 - New attacks → `AttackFactory.CreateAttack(data, gameObject)` + register in `AttackFactoryRegistry`
 - Always unsubscribe static events in `OnDestroy`/`OnDisable`
@@ -30,6 +37,7 @@ Isometric action game with tower defense mechanics, mana economy, and Ritual wor
 - Do NOT add new Singleton without checking execution order (see table below)
 - Do NOT use `Physics.OverlapSphere`, `FindObjectOfType`, or `SendMessage`
 - Do NOT `Instantiate` pooled objects (enemies, projectiles, VFX)
+- Do NOT access `Enemy` MonoBehaviour for GPU enemies — use `EnemyProxy` instead
 
 ---
 
@@ -37,20 +45,82 @@ Isometric action game with tower defense mechanics, mana economy, and Ritual wor
 
 ```
 Assets/meuthings/Scripts/
+├── Animation/           # SpriteAnimationData, SpriteAnimationEntity, SpriteAnimationManager
 ├── Player/              # PlayerStats.cs, PlayerData.cs, PlayerInteractor.cs, IInteractable.cs
-├── Combat/              # CombatManager, AttackBehaviour, AttackData
+├── Combat/              # CombatManager, AttackBehaviour, AttackData, ProjectileManager
 │   └── Attacks/         # Nova/, Explosive/, Spread/, Chain/, PassiveAoE/, BounceProjectile/
+│                        # AreaDenial/, Orbiting/, ArcProjectile
 ├── Building/            # BuildingManager, Tower, GridSystem, TowerUpgradeManager, TowerInteractable.cs
 │   └── Attacks/         # TowerProjectileAttack.cs, TowerAttackBehaviour.cs
-├── Enemy/               # Enemy.cs, EnemyData.cs, EnemySpawner.cs
+├── Enemy/               # Enemy.cs (CPU), EnemyData.cs, EnemySpawner.cs
+│                        # EnemyGPUManager, EnemyGPURenderer, EnemyProxy, EnemyManager, EnemyObstacleProvider
 ├── Items/               # ItemData.cs, LootTableData.cs, PlayerInventory.cs, WorldPickup.cs, EnemyLootDropper.cs
 ├── SafeZone/            # SafeZone.cs, SafeZoneEnemyRepeller.cs
 ├── WorldEvent/          # RitualManager, RitualNPC, RitualBoundary, RitualUI, RitualData, SkillTreeInteractable.cs
 ├── UI/                  # SkillTreeUI.cs, SkillTreeNodeUI.cs, SkillTreeBezierLine.cs
+│                        # DamageNumberManager.cs, DamageNumber.cs, RuntimePanelActivator.cs
+├── Editor/              # SkillTreeEditorWindow.cs
 └── Utils/               # SpatialGrid, SimpleObjectPool, SaveManager, PerformanceStats
 GameStateManager.cs      # Execution order: -200
 IsometricCharacterController.cs
 ```
+
+---
+
+## GPU Enemy System
+
+The main enemy system is GPU-driven. CPU-based `Enemy` MonoBehaviour still exists for legacy use but GPU enemies are the primary path.
+
+**Architecture:**
+- `EnemyGPUManager` — Singleton (-80). Compute shader dispatch, per-frame movement/AI, spawn/despawn free-list, AsyncGPUReadback. Manages up to 8192 enemies.
+- `EnemyGPURenderer` — DrawMeshInstancedIndirect, single draw call for all enemies. Uses `Texture2DArray` (one slice per animation frame).
+- `EnemyProxy` — Plain C# class (not MonoBehaviour). CPU-side lightweight handle per GPU enemy. Holds position (updated from readback), HP, animation state, and callbacks.
+- `EnemyManager` — Singleton (-80). Central tick manager for CPU-based `Enemy` MonoBehaviours.
+- `EnemyObstacleProvider` — Registers scene objects (towers, SafeZone, RitualNPC, walls) to `EnemyGPUManager`'s obstacle buffer every 0.5s.
+
+**Spawn / despawn:**
+```csharp
+EnemyProxy proxy = EnemyGPUManager.Instance.SpawnEnemy(data, position);
+EnemyGPUManager.Instance.DespawnEnemy(proxy.gpuIndex);
+EnemyGPUManager.Instance.DespawnAll();
+```
+
+**Damage / effects:**
+```csharp
+proxy.TakeDamage(amount);            // reduces HP, triggers death if ≤ 0
+proxy.ApplyKnockback(dir, force);    // adds to GPU knockbackVelocity
+proxy.SetSpeedMultiplier(0.5f);      // slow effect
+proxy.Stun();                        // state = 3
+```
+
+**AoE query:**
+```csharp
+var results = new List<EnemyProxy>();
+EnemyGPUManager.Instance.GetEnemiesInRadius(center, radius, results);
+// results contains all living proxies within radius + proxy.hitRadius
+```
+
+**Targeting (tower → nearest enemy):**
+```csharp
+EnemyProxy nearest = EnemyGPUManager.Instance.GetNearestEnemy(towerPos, range);
+```
+
+**`EnemyGPUData` struct** (CPU↔GPU mirror via ComputeBuffer):
+- Fields: `position`, `velocity`, `knockbackVelocity`, `speed`, `currentHP/maxHP`, `attackRange`, `state` (0=dead, 1=moving, 2=attacking, 3=stunned), `speedMultiplier`, `behaviorType` (0=PlayerOnly, 1=Smart), `groundYOffset`
+
+**Obstacle buffer** is rebuilt by `EnemyObstacleProvider` — add new obstacle sources there, not in `EnemyGPUManager` directly.
+
+---
+
+## Animation System
+
+`SpriteAnimationData` (ScriptableObject, menuName: "Animation/Sprite Animation Data") holds `SpriteAnimClip[]` structs.
+
+`SpriteAnimClip` fields: `clipName` (Idle/Walk/Attack/Death/Hit), `frames`, `frameRate`, `loop`, `directionCount` (1/2/4/8). `FramesPerDirection = frames.Length / directionCount`.
+
+For GPU enemies, animation is ticked inside `EnemyGPUManager.TickProxyAnimation()` — no separate MonoBehaviour needed. Frame slice = `proxy.GetCurrentFrameSlice()` indexes into the flat `Texture2DArray`.
+
+For MonoBehaviour entities (player, NPC), use `SpriteAnimationEntity.PlayAnimation(clipName)`.
 
 ---
 
@@ -60,8 +130,9 @@ IsometricCharacterController.cs
 |-------|-----------|
 | -200 | `GameStateManager` |
 | -100 | `PlayerStats`, `CombatManager`, `GridSystem`, `SpatialGrid`, `SimpleObjectPool`, `PlayerInventory` |
-| -50 | `BuildingManager`, `PlayerInteractor` |
-| 0 | `EnemySpawner`, `TowerDamageCoordinator`, `TowerUpgradeManager`, `PlayerAttackUpgradeManager`, `RitualManager`, `TowerTypeUpgradeManager`, `FusionUnlockManager` |
+| -80  | `EnemyGPUManager`, `EnemyManager` |
+| -50  | `BuildingManager`, `PlayerInteractor` |
+| 0    | `EnemySpawner`, `TowerDamageCoordinator`, `TowerUpgradeManager`, `PlayerAttackUpgradeManager`, `RitualManager`, `TowerTypeUpgradeManager`, `FusionUnlockManager`, `DamageNumberManager` |
 | DDOL | `SaveManager` |
 
 ---
@@ -69,15 +140,16 @@ IsometricCharacterController.cs
 ## Key Events
 
 ```csharp
-PlayerStats:              OnHealthChanged, OnManaChanged, OnGoldChanged, OnSoulChanged, OnLevelUp, OnPlayerDeath
-Tower:                    OnTowerDestroyed, OnTowerPassive
-Enemy:                    OnEnemyDeath
-GameStateManager:         OnGameStateChanged(oldState, newState)
-RitualNPC:                OnNPCDeath (static)
+PlayerStats:                OnHealthChanged, OnManaChanged, OnGoldChanged, OnSoulChanged, OnLevelUp, OnPlayerDeath
+Tower:                      OnTowerDestroyed, OnTowerPassive
+Enemy (CPU):                OnEnemyDeath
+EnemyGPUManager (GPU):      OnEnemyGPUDeath(EnemyProxy)
+GameStateManager:           OnGameStateChanged(oldState, newState)
+RitualNPC:                  OnNPCDeath (static)
 PlayerAttackUpgradeManager: OnAttackUpgraded(attackName, newTier)
-TowerTypeUpgradeManager:  OnTypeUpgradeUnlocked(TowerData, TowerUpgradeData)
-SafeZone:                 OnPlayerInSafeZone(bool) (static)
-PlayerInventory:          OnItemChanged(ItemData, int)
+TowerTypeUpgradeManager:    OnTypeUpgradeUnlocked(TowerData, TowerUpgradeData)
+SafeZone:                   OnPlayerInSafeZone(bool) (static)
+PlayerInventory:            OnItemChanged(ItemData, int)
 ```
 
 ---
@@ -108,20 +180,23 @@ PlayerInventory:          OnItemChanged(ItemData, int)
 | Tower Upgrades | `TowerUpgradeManager.cs`, `TowerUpgradeData.cs`, `TowerUpgradeButton.cs` |
 | Tower Type Upgrades | `TowerTypeUpgradeManager.cs`, `TowerSkillTreeData.cs`, `FusionUnlockManager.cs` |
 | Tower Targeting | `TowerDamageCoordinator.cs` |
-| Enemies | `Enemy.cs`, `EnemyData.cs`, `EnemySpawner.cs` |
+| GPU Enemies | `EnemyGPUManager.cs`, `EnemyGPURenderer.cs`, `EnemyProxy.cs`, `EnemyObstacleProvider.cs` |
+| CPU Enemies | `Enemy.cs`, `EnemyData.cs`, `EnemySpawner.cs`, `EnemyManager.cs` |
+| Animation | `SpriteAnimationData.cs`, `SpriteAnimationEntity.cs`, `SpriteAnimationManager.cs` |
 | Items | `ItemData.cs`, `LootTableData.cs`, `PlayerInventory.cs`, `WorldPickup.cs`, `EnemyLootDropper.cs` |
 | Safe Zone | `SafeZone.cs`, `SafeZoneEnemyRepeller.cs` |
 | Skill Tree UI | `SkillTreeUI.cs`, `SkillTreeNodeUI.cs`, `SkillTreeBezierLine.cs`, `SkillTreeInteractable.cs` |
 | World Events | `RitualManager.cs`, `RitualData.cs`, `RitualNPC.cs`, `RitualBoundary.cs`, `RitualUI.cs` |
 | Input | `ShamanInput.inputactions`, `IsometricCharacterController.cs` |
 | Save/Load | `SaveManager.cs`, `PlayerSaveData.cs`, `TowerSaveData.cs` |
+| UI | `DamageNumberManager.cs`, `DamageNumber.cs` |
 | Utilities | `SpatialGrid.cs`, `SimpleObjectPool.cs` |
 
 ---
 
 ## Common Gotchas
 
-1. **Singleton init order**: `GameStateManager` at -200, core systems at -100
+1. **Singleton init order**: `GameStateManager` at -200, core systems at -100, GPU/CPU enemy managers at -80
 2. **Object pool key**: Uses `prefab.name` — cloned prefabs must keep original name
 3. **Grid Y**: World Y is ignored; towers place at grid Y=0
 4. **RitualNPC.ActiveInstance**: Call `SetTargetable(false)` when ritual ends or NPC destroyed
@@ -135,6 +210,11 @@ PlayerInventory:          OnItemChanged(ItemData, int)
 12. **DontDestroyOnLoad**: `transform.SetParent(null)` çağır, sonra `DontDestroyOnLoad(gameObject)`
 13. **ItemData save key**: `Resources.Load<ItemData>("Items/{asset_adı}")` — asset adı = save key
 14. **TowerUpgradeData boşa gidenler**: `enableSlowEffect`, `enableChainLightning`, `visualEffects` henüz implement edilmedi
+15. **GPU enemy readback**: `EnemyProxy.position` is updated asynchronously from `AsyncGPUReadback` — do NOT read it the same frame as spawn (race condition guarded by `proxy.spawnFrame`)
+16. **GPU enemy HP**: Never manipulate `proxy.currentHP` directly — always call `proxy.TakeDamage()` which syncs to GPU buffer via `EnemyGPUManager.ApplyDamage()`
+17. **EnemyGPUManager dispatch**: Uses `_bufferHighWaterMark` (not `_activeCount`) to dispatch compute kernels — sparse index support after despawn
+18. **Texture2DArray slices**: Each slice = one animation frame (not one sprite sheet). `proxy.GetCurrentFrameSlice()` computes: baseSlice + clipOffset + direction * fpd + frameIndex
+19. **EnemyObstacleProvider**: Obstacle list rebuilt every 0.5s by polling — no event-driven update. Add new obstacle categories in `RebuildObstacleList()`, not in `EnemyGPUManager`
 
 ---
 
@@ -173,9 +253,3 @@ Assets/Resources/
 ├── Player/        ← PlayerData SO'ları
 └── MainSkillTree.asset
 ```
-
-## Current Focus
-
-<!-- Bu bölümü aktif geliştirme sırasında güncel tutun -->
-- Branch: `meu`
-- Recent: Interaction system (Hold/Press/Tap), Tower mana (tam sayı), TowerUpgrade pipeline fix
