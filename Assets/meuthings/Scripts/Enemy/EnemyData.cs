@@ -96,6 +96,24 @@ public class EnemyData : ScriptableObject
     public float groundYOffset = 0f;
 
     [Header("Animasyon")]
-    [Tooltip("Düşman sprite animasyon verisi (null ise statik sprite kullanılır)")]
+    [Tooltip("Düşman sprite animasyon verisi — ranged modda (veya tek modlu düşmanlar için) kullanılır")]
     public SpriteAnimationData animationData;
+
+    [Header("Ranged → Melee Geçiş")]
+    [Tooltip("Can bu yüzdenin altına düşünce melee moda geçer. 0 = geçiş yok, 0.5 = %50 can.")]
+    [Range(0f, 1f)]
+    public float meleeSwitchHPPercent = 0f;
+
+    [Tooltip("Melee modunda kullanılacak saldırı menzili. GPU attackRange bu değere güncellenir.")]
+    public float meleeAttackRange = 1.5f;
+
+    [Tooltip("Melee modunda kullanılacak animasyon verisi (null ise aynı animationData kullanılır)")]
+    public SpriteAnimationData meleeAnimationData;
+
+    [Header("Ranged Saldırı")]
+    [Tooltip("Uzak saldırı için mermi prefab. SimpleObjectPool'da kayıtlı olmalı. Null ise ranged saldırı yok.")]
+    public GameObject rangedProjectilePrefab;
+
+    [Tooltip("Mermi uçuş hızı (birim/saniye)")]
+    public float rangedProjectileSpeed = 8f;
 }

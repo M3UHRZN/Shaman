@@ -35,6 +35,28 @@ public class EnemyProxy
     public bool isPlaying;
     public uint baseSlice;           // Texture2DArray'deki ilk frame'in slice index'i
 
+    // ===================================================================
+    // Ranged / Melee geçiş sistemi
+    // ===================================================================
+
+    /// <summary>
+    /// true → melee moda geçildi (HP eşiği aşıldı).
+    /// false → ranged mod (veya tek modlu düşman).
+    /// </summary>
+    public bool isMeleeMode;
+
+    /// <summary>Son ranged saldırı zamanı — CPU tarafı cooldown için.</summary>
+    public float lastRangedAttackTime;
+
+    /// <summary>Son melee saldırı zamanı — CPU tarafı cooldown için.</summary>
+    public float lastMeleeAttackTime;
+
+    /// <summary>Melee mod animasyon verisi (null ise animData değişmez).</summary>
+    public SpriteAnimationData meleeAnimData;
+
+    /// <summary>Texture2DArray'de melee animasyonunun başlangıç slice'ı.</summary>
+    public uint meleeBaseSlice;
+
     public EnemyProxy(int index, EnemyData enemyData)
     {
         gpuIndex = index;
@@ -164,5 +186,24 @@ public class EnemyProxy
         {
             EnemyGPUManager.Instance.SetState(gpuIndex, 3);
         }
+    }
+
+    /// <summary>
+    /// Melee moda geç: animasyon verisini ve baseSlice'ı güncelle, Walk animasyonunu başlat.
+    /// GPU tarafındaki attackRange güncellenmesi EnemyGPUManager.ProcessEnemyCombat'ta yapılır.
+    /// </summary>
+    public void SwitchToMeleeMode()
+    {
+        if (isMeleeMode) return;
+        isMeleeMode = true;
+
+        if (meleeAnimData != null)
+        {
+            animData = meleeAnimData;
+            baseSlice = meleeBaseSlice;
+            currentClipIndex = -1; // Yeni animData için sıfırla
+        }
+
+        PlayAnimation("Walk");
     }
 }
