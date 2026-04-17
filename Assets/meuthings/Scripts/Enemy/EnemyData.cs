@@ -78,7 +78,49 @@ public class EnemyData : ScriptableObject
     [Header("Saldırı Hızı")]
     [Tooltip("Saniyede saldırı sayısı (ranged için)")]
     public float attackSpeed = 1f;
-    
+
+    [Header("Dual-Mode (attackType==Both için)")]
+    [Tooltip("Bu HP oranının altına düşünce ranged'dan melee'ye geçer. 0 = devre dışı.")]
+    [Range(0f, 1f)]
+    public float dualModeHPThreshold = 0.5f;
+
+    [Header("Melee Profili (attackType==Both veya Melee için)")]
+    public float meleeAttackRange = 1.5f;
+    public float meleeAttackSpeed = 1f;
+    public float meleePlayerDamage = 1f;
+    public float meleeTowerDamage = 5f;
+    [Tooltip("SpriteAnimationData'daki melee animasyon klip adı")]
+    public string meleeAttackClipName = "MeleeAttack";
+
+    [Header("Ranged Profili (attackType==Both veya Ranged için)")]
+    public float rangedAttackRange = 8f;
+    public float rangedAttackSpeed = 0.5f;
+    public float rangedPlayerDamage = 1f;
+    public float rangedTowerDamage = 3f;
+    [Tooltip("SimpleObjectPool'dan spawn edilecek mermi prefab'ı (ArcProjectileController içermeli)")]
+    public GameObject rangedProjectilePrefab;
+    public float rangedProjectileSpeed = 12f;
+    public float rangedArcHeight = 2f;
+    [Tooltip("SpriteAnimationData'daki ranged animasyon klip adı")]
+    public string rangedAttackClipName = "RangedAttack";
+
+    [Header("Loot")]
+    [Tooltip("Düşman öldüğünde düşürecek item tablosu (null ise drop yok)")]
+    public LootTableData lootTable;
+
     [Header("Görsel")]
     public Color enemyColor = Color.red;
+
+    [Tooltip("Düşman görsel ölçeği (eski prefab child GO scale yerine). 1 = sprite'ın doğal boyutu")]
+    public float visualScale = 1f;
+
+    [Tooltip("Hasar algilama yaricapi. Buyuk dusmanlar icin buyuk, kucukler icin kucuk yap. Saldirilarin carpma alani buna gore hesaplanir.")]
+    public float hitRadius = 0.5f;
+
+    [Tooltip("Zemin Y ofseti. Büyük düşmanlar yerin içine gömülmesin diye yükselt. 0 = normal")]
+    public float groundYOffset = 0f;
+
+    [Header("Animasyon")]
+    [Tooltip("Düşman sprite animasyon verisi (null ise statik sprite kullanılır)")]
+    public SpriteAnimationData animationData;
 }
