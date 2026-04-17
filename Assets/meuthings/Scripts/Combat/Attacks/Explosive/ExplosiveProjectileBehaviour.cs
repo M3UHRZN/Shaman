@@ -23,31 +23,37 @@ public class ExplosiveProjectileBehaviour : AttackBehaviour
     {
         if (_data == null)
         {
-            Debug.LogWarning($"ExplosiveProjectile Data hatalı! ({gameObject.name})");
+            Debug.LogWarning($"ExplosiveProjectile Data hatali! ({gameObject.name})");
             return;
         }
 
-        // Hedef bul (upgrade range bonus dahil)
         float effectiveRange = GetEffectiveRange();
         Transform target = FindNearestEnemy(effectiveRange);
-        if (target == null) return;
 
-        // Saldırıyı başlat
-        StartCoroutine(PerformAttack(target));
-
-        // Cooldown'u sıfırla
-        currentCooldown = GetEffectiveCooldown();
+        if (target != null)
+        {
+            StartCoroutine(PerformAttack(target, null));
+            currentCooldown = GetEffectiveCooldown();
+        }
+        else if (_lastFoundProxy != null && !_lastFoundProxy.isDead)
+        {
+            // GPU dusman — proxy pozisyonuna ates et
+            EnemyProxy capturedProxy = _lastFoundProxy;
+            StartCoroutine(PerformAttack(null, capturedProxy));
+            currentCooldown = GetEffectiveCooldown();
+        }
     }
 
-    private IEnumerator PerformAttack(Transform target)
+    private IEnumerator PerformAttack(Transform target, EnemyProxy proxy)
     {
         int effectiveProjectileCount = GetEffectiveProjectileCount();
 
         for (int i = 0; i < effectiveProjectileCount; i++)
         {
-            if (target == null) break;
+            bool valid = (target != null) || (proxy != null && !proxy.isDead);
+            if (!valid) break;
 
-            FireExplosiveProjectile(target);
+            FireExplosiveProjectile(target, proxy);
 
             if (effectiveProjectileCount > 1)
             {
@@ -56,47 +62,56 @@ public class ExplosiveProjectileBehaviour : AttackBehaviour
         }
     }
 
-    private void FireExplosiveProjectile(Transform target)
+    private void FireExplosiveProjectile(Transform target, EnemyProxy proxy)
     {
         Vector3 startPos = transform.position + Vector3.up * 1.5f;
-        Vector3 targetPos = target.position + Vector3.up * 0.5f;
+        Vector3 targetPos;
 
-        // Görsel mermiyi havuzdan çek
-        if (_data.visualPrefab == null) return;
-        if (SimpleObjectPool.Instance == null) return;
+        if (target != null)
+            targetPos = target.position + Vector3.up * 0.5f;
+        else if (proxy != null)
+            targetPos = proxy.position + Vector3.up * 0.5f;
+        else
+            return;
+
+        if (_data.visualPrefab == null || SimpleObjectPool.Instance == null) return;
 
         GameObject visual = SimpleObjectPool.Instance.SpawnFromPool(_data.visualPrefab, startPos, Quaternion.identity);
-
         ArcProjectileController arcController = visual.GetComponent<ArcProjectileController>();
 
         if (arcController == null)
         {
-            Debug.LogError($"'{visual.name}' üzerinde 'ArcProjectileController' scripti yok!");
+            Debug.LogError($"'{visual.name}' uzerinde 'ArcProjectileController' scripti yok!");
             SimpleObjectPool.Instance.ReturnToPool(visual);
             return;
         }
 
-        // Impact callback - patlama tetikle
-        Vector3 capturedTargetPos = targetPos; // Closure için capture
+        // Closure icin capture
+        Vector3 capturedTargetPos = targetPos;
+        EnemyProxy capturedProxy = proxy;
+
         System.Action onImpact = () =>
         {
-            // Direkt hedef hasarı
+            // Direkt hedef hasari
+            float effectiveDamage = GetEffectiveDamage();
+
             if (target != null)
             {
                 Enemy enemy = target.GetComponent<Enemy>();
                 if (enemy != null && !enemy.IsDead)
-                {
-                    float effectiveDamage = GetEffectiveDamage();
                     enemy.TakeDamage(effectiveDamage);
-                }
+            }
+            else if (capturedProxy != null && !capturedProxy.isDead)
+            {
+                capturedProxy.TakeDamage(effectiveDamage);
             }
 
-            // Patlama efekti ve AoE hasarı
+            // Patlama efekti ve AoE hasari
             StartCoroutine(TriggerExplosion(capturedTargetPos));
         };
 
-        // Homing ayarları
-        Transform homingTarget = _data.enableHoming ? target : null;
+        // Homing: GPU dusmanlar icin Transform yok, sadece CPU icin
+        Transform homingTarget = (_data.enableHoming && target != null) ? target : null;
         float homingStrength = _data.enableHoming ? _data.homingStrength : 0f;
 
         arcController.Fire(startPos, targetPos, _data, onImpact, homingTarget, homingStrength);
@@ -137,46 +152,64 @@ public class ExplosiveProjectileBehaviour : AttackBehaviour
 
     private void ApplyExplosionDamage(Vector3 center)
     {
-        // KRITIK: Physics.OverlapSphere KULLANMA! SpatialGrid kullan!
-        if (SpatialGrid.Instance == null)
-        {
-            Debug.LogWarning("SpatialGrid.Instance null! Explosion damage atlandı.");
-            return;
-        }
-
-        List<Enemy> enemies = SpatialGrid.Instance.GetEnemiesInRadius(center, _data.explosionRadius);
-
         float baseExplosionDamage = _data.explosionDamage *
             (PlayerAttackManager.Instance != null ? PlayerAttackManager.Instance.GlobalDamageMultiplier : 1f);
 
-        foreach (Enemy enemy in enemies)
+        // CPU düşmanları (SpatialGrid)
+        if (SpatialGrid.Instance != null)
         {
-            if (enemy == null || enemy.IsDead) continue;
-
-            // Mesafe hesapla
-            float distance = Vector3.Distance(center, enemy.transform.position);
-            float normalizedDistance = distance / _data.explosionRadius;
-
-            // Hasar hesapla (falloff ile)
-            float damageMultiplier = 1f;
-            if (_data.useDamageFalloff)
+            List<Enemy> enemies = SpatialGrid.Instance.GetEnemiesInRadius(center, _data.explosionRadius);
+            foreach (Enemy enemy in enemies)
             {
-                damageMultiplier = Mathf.Lerp(_data.centerDamagePercent, _data.edgeDamagePercent, normalizedDistance);
+                if (enemy == null || enemy.IsDead) continue;
+                ApplyExplosionToPosition(enemy.transform.position, center, baseExplosionDamage, enemy, null);
             }
+        }
 
-            float finalDamage = baseExplosionDamage * damageMultiplier;
-            enemy.TakeDamage(finalDamage);
-
-            // Knockback uygula
-            if (_data.knockbackForce > 0)
+        // GPU düşmanları (EnemyGPUManager)
+        if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            _gpuProxyResults.Clear();
+            EnemyGPUManager.Instance.GetEnemiesInRadius(center, _data.explosionRadius, _gpuProxyResults);
+            foreach (var proxy in _gpuProxyResults)
             {
-                Vector3 knockbackDir = (enemy.transform.position - center).normalized;
-                knockbackDir.y = 0; // Y ekseninde itme yapma
-
-                // Mesafeye göre knockback azalt
-                float knockbackMultiplier = 1f - (normalizedDistance * 0.5f);
-                enemy.ApplyKnockback(knockbackDir, _data.knockbackForce * knockbackMultiplier);
+                if (proxy == null || proxy.isDead) continue;
+                ApplyExplosionToPosition(proxy.position, center, baseExplosionDamage, null, proxy);
             }
+        }
+    }
+
+    private List<EnemyProxy> _gpuProxyResults = new List<EnemyProxy>(64);
+
+    private void ApplyExplosionToPosition(Vector3 enemyPos, Vector3 center, float baseExplosionDamage, Enemy enemy, EnemyProxy proxy)
+    {
+        float distSqr = (center - enemyPos).sqrMagnitude;
+        float distance = Mathf.Sqrt(distSqr);
+        // Buyuk dusmanlar icin: kenardan mesafe hesapla
+        float hitRad = (proxy != null) ? proxy.hitRadius : 0.5f;
+        float effectiveDistance = Mathf.Max(0f, distance - hitRad);
+        float normalizedDistance = effectiveDistance / _data.explosionRadius;
+
+        float damageMultiplier = 1f;
+        if (_data.useDamageFalloff)
+        {
+            damageMultiplier = Mathf.Lerp(_data.centerDamagePercent, _data.edgeDamagePercent, normalizedDistance);
+        }
+
+        float finalDamage = baseExplosionDamage * damageMultiplier;
+
+        if (enemy != null) enemy.TakeDamage(finalDamage);
+        else if (proxy != null) proxy.TakeDamage(finalDamage);
+
+        // Knockback uygula
+        if (_data.knockbackForce > 0)
+        {
+            Vector3 knockbackDir = (enemyPos - center).normalized;
+            knockbackDir.y = 0;
+            float knockbackMultiplier = 1f - (normalizedDistance * 0.5f);
+
+            if (enemy != null) enemy.ApplyKnockback(knockbackDir, _data.knockbackForce * knockbackMultiplier);
+            else if (proxy != null) proxy.ApplyKnockback(knockbackDir, _data.knockbackForce * knockbackMultiplier);
         }
     }
 

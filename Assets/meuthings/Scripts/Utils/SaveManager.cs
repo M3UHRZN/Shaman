@@ -12,6 +12,7 @@ public class SaveManager : MonoBehaviour
         if (Instance == null)
         {
             Instance = this;
+            transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
         }
         else
@@ -26,6 +27,9 @@ public class SaveManager : MonoBehaviour
         public PlayerSaveData playerData;
         public BuildingSaveData buildingData;
         public PlayerAttackUpgradeSaveData attackUpgradeData;
+        public InventorySaveData inventoryData;
+        public TowerTypeUpgradeSaveData towerTypeUpgradeData;
+        public FusionUnlockSaveData fusionUnlockData;
         public string timestamp;
     }
 
@@ -55,6 +59,9 @@ public class SaveManager : MonoBehaviour
             playerData = PlayerStats.Instance.GetSaveData(),
             buildingData = GetBuildingData(),
             attackUpgradeData = GetAttackUpgradeData(),
+            inventoryData = PlayerInventory.Instance != null ? PlayerInventory.Instance.GetSaveData() : null,
+            towerTypeUpgradeData = TowerTypeUpgradeManager.Instance != null ? TowerTypeUpgradeManager.Instance.GetSaveData() : null,
+            fusionUnlockData = FusionUnlockManager.Instance != null ? FusionUnlockManager.Instance.GetSaveData() : null,
             timestamp = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
         };
 
@@ -84,6 +91,18 @@ public class SaveManager : MonoBehaviour
 
         // Attack upgrade verilerini yükle
         LoadAttackUpgradeData(saveData.attackUpgradeData);
+
+        // Envanter verilerini yükle
+        if (saveData.inventoryData != null && PlayerInventory.Instance != null)
+            PlayerInventory.Instance.LoadSaveData(saveData.inventoryData);
+
+        // Kule türü upgrade verilerini yükle
+        if (saveData.towerTypeUpgradeData != null && TowerTypeUpgradeManager.Instance != null)
+            TowerTypeUpgradeManager.Instance.LoadSaveData(saveData.towerTypeUpgradeData);
+
+        // Fusion kilit verilerini yükle
+        if (saveData.fusionUnlockData != null && FusionUnlockManager.Instance != null)
+            FusionUnlockManager.Instance.LoadSaveData(saveData.fusionUnlockData);
 
         Debug.Log($"Oyun yüklendi! (Kayıt: {saveData.timestamp})");
     }

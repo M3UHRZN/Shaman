@@ -68,11 +68,19 @@ public class PlayerStats : MonoBehaviour
         InitializeStats();
     }
     
+    // Regen throttle — 10 FPS yeterli, her frame gereksiz
+    private float _regenAccumulator;
+    private const float REGEN_INTERVAL = 0.1f;
+
     private void Update()
     {
-        // Otomatik regen
-        RegenerateHealth();
-        RegenerateMana();
+        _regenAccumulator += Time.deltaTime;
+        if (_regenAccumulator >= REGEN_INTERVAL)
+        {
+            _regenAccumulator -= REGEN_INTERVAL;
+            RegenerateHealth();
+            RegenerateMana();
+        }
     }
     
     /// <summary>

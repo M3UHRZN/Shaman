@@ -5,12 +5,28 @@ using UnityEngine;
 /// <summary>
 /// Zincir saldırısı davranışı.
 /// Düşmanlar arasında zincir şeklinde hasar yayarak saldırır.
+/// CPU (Enemy) ve GPU (EnemyProxy) düşmanları destekler.
 /// </summary>
 public class ChainAttackBehaviour : AttackBehaviour
 {
     private ChainAttackData _data;
-    
+
     public override AttackData BaseData => _data;
+
+    // GPU proxy gecici listesi (GC-friendly)
+    private static readonly List<EnemyProxy> _gpuProxyBuffer = new List<EnemyProxy>(64);
+
+    // Birlesik hedef struct'i — CPU ve GPU dusmanlar icin
+    private struct ChainTarget
+    {
+        public Vector3 position;
+        public Enemy enemy;          // null ise GPU dusman
+        public EnemyProxy proxy;     // null ise CPU dusman
+        public int id;               // CPU: instanceID, GPU: -(gpuIndex+1)
+
+        public bool IsValid => (enemy != null && !enemy.IsDead) || (proxy != null && !proxy.isDead);
+        public bool IsGPU => proxy != null;
+    }
 
     public void SetData(ChainAttackData data)
     {
@@ -22,120 +38,191 @@ public class ChainAttackBehaviour : AttackBehaviour
     {
         if (_data == null)
         {
-            Debug.LogWarning($"Chain Data hatalı! ({gameObject.name})");
+            Debug.LogWarning($"Chain Data hatali! ({gameObject.name})");
             return;
         }
 
-        // İlk hedefi bul
-        Transform initialTarget = FindNearestEnemy(_data.initialRange);
-        if (initialTarget == null) return;
+        // Ilk hedefi bul (CPU + GPU)
+        ChainTarget? firstTarget = FindFirstTarget(_data.initialRange);
+        if (!firstTarget.HasValue) return;
 
-        // Zincir saldırısını başlat
-        StartCoroutine(ExecuteChain(initialTarget));
-
-        // Cooldown'u sıfırla
+        StartCoroutine(ExecuteChain(firstTarget.Value));
         currentCooldown = GetEffectiveCooldown();
     }
 
     /// <summary>
-    /// Zincir saldırısını yürüt - hedefler arasında zıplayarak hasar ver.
+    /// Ilk hedefi bul — hem CPU hem GPU dusmanlardan en yakini.
     /// </summary>
-    private IEnumerator ExecuteChain(Transform firstTarget)
+    private ChainTarget? FindFirstTarget(float range)
     {
-        HashSet<Enemy> hitEnemies = new HashSet<Enemy>();
-        Transform previousTransform = transform; // Player transform (ilk zincir için)
-        Transform currentTarget = firstTarget;
+        ChainTarget? best = null;
+        float bestDistSqr = range * range;
+
+        // CPU dusmanlar
+        if (SpatialGrid.Instance != null)
+        {
+            Enemy cpuEnemy = SpatialGrid.Instance.GetNearestEnemy(transform.position, range);
+            if (cpuEnemy != null && !cpuEnemy.IsDead)
+            {
+                float distSqr = (cpuEnemy.transform.position - transform.position).sqrMagnitude;
+                if (distSqr < bestDistSqr)
+                {
+                    bestDistSqr = distSqr;
+                    best = new ChainTarget
+                    {
+                        position = cpuEnemy.transform.position,
+                        enemy = cpuEnemy,
+                        proxy = null,
+                        id = cpuEnemy.GetInstanceID()
+                    };
+                }
+            }
+        }
+
+        // GPU dusmanlar
+        if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            EnemyProxy gpuProxy = EnemyGPUManager.Instance.GetNearestEnemy(transform.position, range);
+            if (gpuProxy != null && !gpuProxy.isDead)
+            {
+                float distSqr = (gpuProxy.position - transform.position).sqrMagnitude;
+                if (distSqr < bestDistSqr)
+                {
+                    best = new ChainTarget
+                    {
+                        position = gpuProxy.position,
+                        enemy = null,
+                        proxy = gpuProxy,
+                        id = -(gpuProxy.gpuIndex + 1)
+                    };
+                }
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Zincir saldırısını yürüt — CPU ve GPU hedefler arası zıplar.
+    /// </summary>
+    private IEnumerator ExecuteChain(ChainTarget firstTarget)
+    {
+        HashSet<int> hitIds = new HashSet<int>();
+        Vector3 previousPosition = transform.position;
+        ChainTarget current = firstTarget;
         float currentDamage = GetEffectiveDamage();
 
         for (int i = 0; i < _data.chainCount; i++)
         {
-            if (currentTarget == null) break;
+            if (!current.IsValid) break;
 
-            Enemy enemy = currentTarget.GetComponent<Enemy>();
-            if (enemy == null || enemy.IsDead) break;
+            // Guncellenmis pozisyon al (hareket eden dusmanlar icin)
+            Vector3 currentPos = current.IsGPU ? current.proxy.position : current.enemy.transform.position;
 
             // Hasar uygula
-            enemy.TakeDamage(currentDamage);
-            hitEnemies.Add(enemy);
+            if (current.IsGPU)
+                current.proxy.TakeDamage(currentDamage);
+            else
+                current.enemy.TakeDamage(currentDamage);
 
-            // Zincir VFX'i oluştur
-            // i=0: Player→Düşman (player'a parent)
-            // i>0: Düşman→Düşman (önceki düşmana parent)
-            SpawnChainVFX(previousTransform, currentTarget, i == 0);
+            hitIds.Add(current.id);
 
-            // Sonraki hedefi bul
-            Transform nextTarget = FindNearestUnhitEnemy(
-                currentTarget.position, 
-                _data.chainRange, 
-                hitEnemies
-            );
+            // Zincir VFX olustur (pozisyon bazli — Transform gerektirmez)
+            SpawnChainVFX(previousPosition, currentPos, i == 0);
 
-            // Sonraki zincir için hazırlan
-            previousTransform = currentTarget;
-            
-            if (nextTarget == null) break;
+            // Sonraki hedefi bul (CPU + GPU, vurulanlar haric)
+            ChainTarget? next = FindNearestUnhitTarget(currentPos, _data.chainRange, hitIds);
+            if (!next.HasValue) break;
 
-            // Hasarı azalt
+            previousPosition = currentPos;
             currentDamage *= _data.damageDecayPerChain;
 
-            // Görsel gecikme
             if (_data.chainDelay > 0)
             {
                 yield return new WaitForSeconds(_data.chainDelay);
             }
 
-            currentTarget = nextTarget;
+            current = next.Value;
         }
     }
 
     /// <summary>
-    /// Vurulan düşmanlar hariç en yakın düşmanı bul.
+    /// Vurulan dusmanlar haric en yakin hedefi bul (CPU + GPU).
     /// </summary>
-    private Transform FindNearestUnhitEnemy(Vector3 origin, float range, HashSet<Enemy> hitEnemies)
+    private ChainTarget? FindNearestUnhitTarget(Vector3 origin, float range, HashSet<int> hitIds)
     {
-        if (SpatialGrid.Instance == null) return null;
+        ChainTarget? best = null;
+        float bestDistSqr = range * range;
 
-        List<Enemy> candidates = SpatialGrid.Instance.GetEnemiesInRadius(origin, range);
-
-        Transform nearest = null;
-        float nearestDistSqr = float.MaxValue;
-
-        foreach (Enemy enemy in candidates)
+        // CPU dusmanlar
+        if (SpatialGrid.Instance != null)
         {
-            if (enemy == null || enemy.IsDead) continue;
-            if (hitEnemies.Contains(enemy)) continue;
-
-            float distSqr = (enemy.transform.position - origin).sqrMagnitude;
-            if (distSqr < nearestDistSqr)
+            List<Enemy> candidates = SpatialGrid.Instance.GetEnemiesInRadius(origin, range);
+            for (int i = 0; i < candidates.Count; i++)
             {
-                nearestDistSqr = distSqr;
-                nearest = enemy.transform;
+                Enemy enemy = candidates[i];
+                if (enemy == null || enemy.IsDead) continue;
+                int id = enemy.GetInstanceID();
+                if (hitIds.Contains(id)) continue;
+
+                float distSqr = (enemy.transform.position - origin).sqrMagnitude;
+                if (distSqr < bestDistSqr)
+                {
+                    bestDistSqr = distSqr;
+                    best = new ChainTarget
+                    {
+                        position = enemy.transform.position,
+                        enemy = enemy,
+                        proxy = null,
+                        id = id
+                    };
+                }
             }
         }
 
-        return nearest;
+        // GPU dusmanlar
+        if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            _gpuProxyBuffer.Clear();
+            EnemyGPUManager.Instance.GetEnemiesInRadius(origin, range, _gpuProxyBuffer);
+            for (int i = 0; i < _gpuProxyBuffer.Count; i++)
+            {
+                var proxy = _gpuProxyBuffer[i];
+                if (proxy == null || proxy.isDead) continue;
+                int id = -(proxy.gpuIndex + 1);
+                if (hitIds.Contains(id)) continue;
+
+                float distSqr = (proxy.position - origin).sqrMagnitude;
+                if (distSqr < bestDistSqr)
+                {
+                    bestDistSqr = distSqr;
+                    best = new ChainTarget
+                    {
+                        position = proxy.position,
+                        enemy = null,
+                        proxy = proxy,
+                        id = id
+                    };
+                }
+            }
+        }
+
+        return best;
     }
 
     /// <summary>
-    /// Zincir VFX'i oluştur.
-    /// İlk zincir (player→düşman) player'a bağlanır.
-    /// Sonraki zincirler (düşman→düşman) kaynak düşmana bağlanır.
+    /// Zincir VFX olustur — pozisyon bazli (Transform gerektirmez).
+    /// Ilk zincir player'a baglanir, sonrakiler sabit pozisyonda spawn olur.
     /// </summary>
-    /// <param name="sourceTransform">VFX'in başladığı transform (player veya düşman)</param>
-    /// <param name="targetTransform">VFX'in hedeflediği transform (düşman)</param>
-    /// <param name="isFirstChain">İlk zincir mi? (player'dan başlıyorsa true)</param>
-    private void SpawnChainVFX(Transform sourceTransform, Transform targetTransform, bool isFirstChain)
+    private void SpawnChainVFX(Vector3 sourcePos, Vector3 targetPos, bool isFirstChain)
     {
         if (_data.chainVFXPrefab == null) return;
         if (SimpleObjectPool.Instance == null) return;
-        if (sourceTransform == null || targetTransform == null) return;
 
-        // Ofset hesapla - ilk zincir player ofseti, sonrakiler düşman ofseti
         Vector3 sourceOffset = isFirstChain ? _data.playerVFXOffset : _data.enemyVFXOffset;
-        Vector3 startPos = sourceTransform.position + sourceOffset;
-        Vector3 endPos = targetTransform.position + _data.enemyVFXOffset;
+        Vector3 startPos = sourcePos + sourceOffset;
+        Vector3 endPos = targetPos + _data.enemyVFXOffset;
 
-        // VFX'i START pozisyonunda spawn et
         GameObject vfx = SimpleObjectPool.Instance.SpawnFromPool(
             _data.chainVFXPrefab,
             startPos,
@@ -144,29 +231,21 @@ public class ChainAttackBehaviour : AttackBehaviour
 
         if (vfx != null)
         {
-            // Parent ayarla:
-            // - İlk zincir (player→düşman): Player'a bağla
-            // - Sonraki zincirler (düşman→düşman): Kaynak düşmana bağla
+            // Ilk zincir player'a bagla (hareket etsin), sonrakiler serbest
             if (isFirstChain)
             {
-                vfx.transform.SetParent(transform); // Player (this = AttackBehaviour on player)
-                vfx.transform.localPosition = _data.playerVFXOffset; // Player ofseti
-            }
-            else
-            {
-                vfx.transform.SetParent(sourceTransform); // Önceki düşman
-                vfx.transform.localPosition = _data.enemyVFXOffset; // Düşman ofseti
+                vfx.transform.SetParent(transform);
+                vfx.transform.localPosition = _data.playerVFXOffset;
             }
 
-            // Sadece Y ekseninde döndür (X rotasyonu = 0)
+            // Hedefe dogru bak (sadece XZ duzlemi)
             Vector3 direction = endPos - startPos;
-            direction.y = 0; // Y farkını sıfırla -> yatay düzlemde bak
+            direction.y = 0;
             if (direction != Vector3.zero)
             {
                 vfx.transform.rotation = Quaternion.LookRotation(direction.normalized);
             }
 
-            // VFX'i havuza geri gönder
             StartCoroutine(ReturnVFXToPool(vfx, _data.vfxDuration));
         }
     }
@@ -177,7 +256,8 @@ public class ChainAttackBehaviour : AttackBehaviour
 
         if (vfx != null && SimpleObjectPool.Instance != null)
         {
-            vfx.transform.localScale = Vector3.one; // Scale sıfırla
+            vfx.transform.SetParent(null);
+            vfx.transform.localScale = Vector3.one;
             SimpleObjectPool.Instance.ReturnToPool(vfx);
         }
     }
@@ -188,11 +268,9 @@ public class ChainAttackBehaviour : AttackBehaviour
     {
         if (_data == null) return;
 
-        // İlk hedef menzilini göster
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(transform.position, _data.initialRange);
 
-        // Zincir mesafesini göster (daha küçük, noktalı)
         Gizmos.color = new Color(1f, 0.8f, 0f, 0.3f);
         Gizmos.DrawWireSphere(transform.position, _data.chainRange);
     }

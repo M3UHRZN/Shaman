@@ -1,0 +1,697 @@
+fileFormatVersion: 2
+guid: 4cdccc63835f8a84eb557f121da97e69
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 0
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 4096
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 2
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 7529
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: eef19cf1b97ff1e49b9390fb1e030f30
+      internalID: 987344945
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_1
+      rect:
+        serializedVersion: 2
+        x: 1414
+        y: 7529
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c3401db5461aa284ca6d79d55ef043a5
+      internalID: -191564943
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_2
+      rect:
+        serializedVersion: 2
+        x: 2828
+        y: 7529
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b74cb9d7dea371a449c15fbff6c9b2e8
+      internalID: 1628338633
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_3
+      rect:
+        serializedVersion: 2
+        x: 4242
+        y: 7529
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a9cda5156a018ff4094003b03aaea20a
+      internalID: 200694343
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_4
+      rect:
+        serializedVersion: 2
+        x: 5656
+        y: 7529
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1b9abd6a466232545870199c2508213c
+      internalID: 1801193234
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_5
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 5647
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d4e17a3485c526144965dd3eccf84940
+      internalID: 126613273
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_6
+      rect:
+        serializedVersion: 2
+        x: 1414
+        y: 5647
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 50627c19cd12f65428470671e87a2c67
+      internalID: 1780340017
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_7
+      rect:
+        serializedVersion: 2
+        x: 2828
+        y: 5647
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 29dca732837c12840b5f33a4c41bcdd3
+      internalID: -1253722722
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_8
+      rect:
+        serializedVersion: 2
+        x: 4242
+        y: 5647
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 213f8ccd792a42e45bdd5b1e3da203ea
+      internalID: -144414289
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_9
+      rect:
+        serializedVersion: 2
+        x: 5656
+        y: 5647
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ab64041495faf124b9b1a55ba148290b
+      internalID: -579563330
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_10
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 3765
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 38d61d20d42dcdd4a8d42bfa4c0037da
+      internalID: 1997380108
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_11
+      rect:
+        serializedVersion: 2
+        x: 1414
+        y: 3765
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d7330e45238a221429a924d94025aa37
+      internalID: -964098979
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_12
+      rect:
+        serializedVersion: 2
+        x: 2828
+        y: 3765
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a356d349b9f4ce340a38953a4fac9cd3
+      internalID: -501772411
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_13
+      rect:
+        serializedVersion: 2
+        x: 4242
+        y: 3765
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e9b09dbac9b15ac41af6c40349495887
+      internalID: -1154229053
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_14
+      rect:
+        serializedVersion: 2
+        x: 5656
+        y: 3765
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5c274ca799468aa4daef37d9d790547e
+      internalID: -1062437780
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_15
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1883
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9e14489b20d10a946bfcf61c00a609d7
+      internalID: 604383289
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_16
+      rect:
+        serializedVersion: 2
+        x: 1414
+        y: 1883
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: dfd15890b73fa28458ef85c220a04c72
+      internalID: 1620143025
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_17
+      rect:
+        serializedVersion: 2
+        x: 2828
+        y: 1883
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6ea0024e97c70da40925bc11d1fc4907
+      internalID: 801317154
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_18
+      rect:
+        serializedVersion: 2
+        x: 4242
+        y: 1883
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a5b82233a32656f4cbaa0a1664ed5b86
+      internalID: -755150622
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_19
+      rect:
+        serializedVersion: 2
+        x: 5656
+        y: 1883
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 95af70f4d5a4fd243b85d37aa510642e
+      internalID: 1503494549
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_20
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fa2a6793b9a8a21408b1b29c273061f9
+      internalID: 119337546
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_21
+      rect:
+        serializedVersion: 2
+        x: 1414
+        y: 1
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1f0b8a810102d2d4094eda4fcd114889
+      internalID: 1354282073
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_22
+      rect:
+        serializedVersion: 2
+        x: 2828
+        y: 1
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 927e71912745f1847bbf855d7a1845d0
+      internalID: -561482309
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TEPEGOZ SAG SPRITE_23
+      rect:
+        serializedVersion: 2
+        x: 4242
+        y: 1
+        width: 1413
+        height: 1881
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 85cedcbffab2e40468948cb047e946c1
+      internalID: -1609037059
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: a5eef3cbe55fe8d40a297dc02a947d5b
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries:
+      - key: SpriteEditor.SliceSettings
+        value: '{"sliceOnImport":false,"gridCellCount":{"x":5.0,"y":5.0},"gridSpriteSize":{"x":1413.0,"y":1881.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":1.0,"y":1.0},"pivot":{"x":0.5,"y":0.5},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":0,"pivotUnitMode":0,"slicingType":2,"keepEmptyRects":false,"isAlternate":false}'
+    nameFileIdTable:
+      TEPEGOZ SAG SPRITE_0: 987344945
+      TEPEGOZ SAG SPRITE_1: -191564943
+      TEPEGOZ SAG SPRITE_10: 1997380108
+      TEPEGOZ SAG SPRITE_11: -964098979
+      TEPEGOZ SAG SPRITE_12: -501772411
+      TEPEGOZ SAG SPRITE_13: -1154229053
+      TEPEGOZ SAG SPRITE_14: -1062437780
+      TEPEGOZ SAG SPRITE_15: 604383289
+      TEPEGOZ SAG SPRITE_16: 1620143025
+      TEPEGOZ SAG SPRITE_17: 801317154
+      TEPEGOZ SAG SPRITE_18: -755150622
+      TEPEGOZ SAG SPRITE_19: 1503494549
+      TEPEGOZ SAG SPRITE_2: 1628338633
+      TEPEGOZ SAG SPRITE_20: 119337546
+      TEPEGOZ SAG SPRITE_21: 1354282073
+      TEPEGOZ SAG SPRITE_22: -561482309
+      TEPEGOZ SAG SPRITE_23: -1609037059
+      TEPEGOZ SAG SPRITE_3: 200694343
+      TEPEGOZ SAG SPRITE_4: 1801193234
+      TEPEGOZ SAG SPRITE_5: 126613273
+      TEPEGOZ SAG SPRITE_6: 1780340017
+      TEPEGOZ SAG SPRITE_7: -1253722722
+      TEPEGOZ SAG SPRITE_8: -144414289
+      TEPEGOZ SAG SPRITE_9: -579563330
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

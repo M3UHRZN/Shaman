@@ -29,6 +29,11 @@ public class TowerDamageCoordinator : MonoBehaviour
     // Rezervasyon expire takibi
     private Dictionary<Enemy, float> _reservationTimestamps = new Dictionary<Enemy, float>();
 
+    // Cleanup throttle + cached list (GC alloc önleme)
+    private float _nextCleanupTime;
+    private const float CLEANUP_INTERVAL = 0.5f;
+    private readonly List<Enemy> _expiredEnemiesCache = new List<Enemy>(16);
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -52,7 +57,9 @@ public class TowerDamageCoordinator : MonoBehaviour
 
     private void Update()
     {
-        // Expire olan rezervasyonları temizle
+        // Throttled cleanup — her 0.5 saniyede bir yeterli
+        if (Time.time < _nextCleanupTime) return;
+        _nextCleanupTime = Time.time + CLEANUP_INTERVAL;
         CleanupExpiredReservations();
     }
 
@@ -200,31 +207,26 @@ public class TowerDamageCoordinator : MonoBehaviour
         if (_reservationTimestamps.Count == 0) return;
 
         float currentTime = Time.time;
-        List<Enemy> expiredEnemies = null;
+        _expiredEnemiesCache.Clear();
 
         foreach (var kvp in _reservationTimestamps)
         {
             if (kvp.Key == null || kvp.Key.IsDead)
             {
-                if (expiredEnemies == null) expiredEnemies = new List<Enemy>();
-                expiredEnemies.Add(kvp.Key);
+                _expiredEnemiesCache.Add(kvp.Key);
                 continue;
             }
 
             // Expire süresi geçti mi?
             if (currentTime - kvp.Value > reservationExpireTime)
             {
-                if (expiredEnemies == null) expiredEnemies = new List<Enemy>();
-                expiredEnemies.Add(kvp.Key);
+                _expiredEnemiesCache.Add(kvp.Key);
             }
         }
 
-        if (expiredEnemies != null)
+        for (int i = 0; i < _expiredEnemiesCache.Count; i++)
         {
-            foreach (var enemy in expiredEnemies)
-            {
-                CleanupEnemy(enemy);
-            }
+            CleanupEnemy(_expiredEnemiesCache[i]);
         }
     }
 

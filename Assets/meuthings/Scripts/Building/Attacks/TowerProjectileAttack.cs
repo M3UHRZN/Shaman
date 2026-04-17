@@ -31,7 +31,20 @@ public class TowerProjectileAttack : TowerAttackBehaviour
             {
                 StartCoroutine(PerformAttackRoutine(target));
             }
-            // Upgrade cooldown multiplier dahil
+            currentCooldown = GetEffectiveCooldown();
+        }
+        else if (_lastTargetProxy != null && !_lastTargetProxy.isDead)
+        {
+            // GPU dusman — proxy pozisyonuna ates et
+            EnemyProxy capturedProxy = _lastTargetProxy;
+            if (ownerTower.HasMultiTarget && ownerTower.AdditionalTargets > 0)
+            {
+                StartCoroutine(PerformMultiTargetAttackGPU(capturedProxy, effectiveRange));
+            }
+            else
+            {
+                FireProjectileAtProxy(capturedProxy);
+            }
             currentCooldown = GetEffectiveCooldown();
         }
     }
@@ -61,6 +74,46 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         }
     }
 
+    /// <summary>
+    /// GPU primary hedef icin multi-target saldiri.
+    /// </summary>
+    private IEnumerator PerformMultiTargetAttackGPU(EnemyProxy primaryProxy, float range)
+    {
+        // Birincil hedef
+        if (CanAttack())
+        {
+            ConsumeResource();
+            FireProjectileAtProxy(primaryProxy);
+        }
+        else
+        {
+            yield break;
+        }
+
+        // Ek hedefler (CPU + GPU destekli)
+        List<Transform> additionalTargets = new List<Transform>();
+        List<EnemyProxy> additionalProxies = new List<EnemyProxy>();
+        FindAdditionalTargets(null, range, ownerTower.AdditionalTargets, additionalTargets, additionalProxies);
+
+        // CPU hedefler
+        foreach (Transform target in additionalTargets)
+        {
+            if (target == null) continue;
+            if (_data.delayBetweenShots > 0)
+                yield return new WaitForSeconds(_data.delayBetweenShots * 0.5f);
+            FireProjectile(target, true);
+        }
+
+        // GPU hedefler
+        foreach (EnemyProxy proxy in additionalProxies)
+        {
+            if (proxy == null || proxy.isDead) continue;
+            if (_data.delayBetweenShots > 0)
+                yield return new WaitForSeconds(_data.delayBetweenShots * 0.5f);
+            FireProjectileAtProxy(proxy);
+        }
+    }
+
     private IEnumerator PerformMultiTargetAttack(Transform primaryTarget, float range)
     {
         // Birincil hedef
@@ -74,42 +127,75 @@ public class TowerProjectileAttack : TowerAttackBehaviour
             yield break;
         }
 
-        // Ek hedefler
-        List<Transform> additionalTargets = FindAdditionalTargets(primaryTarget, range, ownerTower.AdditionalTargets);
-        
+        // Ek hedefler (CPU + GPU destekli)
+        List<Transform> additionalTargets = new List<Transform>();
+        List<EnemyProxy> additionalProxies = new List<EnemyProxy>();
+        FindAdditionalTargets(primaryTarget, range, ownerTower.AdditionalTargets, additionalTargets, additionalProxies);
+
+        // CPU hedefler
         foreach (Transform target in additionalTargets)
         {
             if (target == null) continue;
-            
+
             if (_data.delayBetweenShots > 0)
             {
                 yield return new WaitForSeconds(_data.delayBetweenShots * 0.5f);
             }
-            
+
             // Ek hedefler için mana harcamıyoruz (zaten primary için harcandı)
             FireProjectile(target, true); // Split damage için true
         }
+
+        // GPU hedefler
+        foreach (EnemyProxy proxy in additionalProxies)
+        {
+            if (proxy == null || proxy.isDead) continue;
+
+            if (_data.delayBetweenShots > 0)
+            {
+                yield return new WaitForSeconds(_data.delayBetweenShots * 0.5f);
+            }
+
+            FireProjectileAtProxy(proxy);
+        }
     }
 
-    private List<Transform> FindAdditionalTargets(Transform primary, float range, int count)
+    private void FindAdditionalTargets(Transform primary, float range, int count, List<Transform> cpuTargets, List<EnemyProxy> gpuTargets)
     {
-        List<Transform> targets = new List<Transform>();
-        
-        Collider[] colliders = Physics.OverlapSphere(transform.position, range, (int)TargetLayerMask);
-        
-        foreach (var col in colliders)
+        int totalFound = 0;
+
+        // CPU dusmanlar (SpatialGrid)
+        if (SpatialGrid.Instance != null)
         {
-            if (targets.Count >= count) break;
-            if (col.transform == primary) continue;
-            
-            Enemy enemy = col.GetComponent<Enemy>();
-            if (enemy != null && !enemy.IsDead)
+            var enemies = SpatialGrid.Instance.GetEnemiesInRadius(transform.position, range);
+            foreach (var enemy in enemies)
             {
-                targets.Add(col.transform);
+                if (totalFound >= count) break;
+                if (enemy == null || enemy.IsDead) continue;
+                if (enemy.transform == primary) continue;
+
+                cpuTargets.Add(enemy.transform);
+                totalFound++;
             }
         }
-        
-        return targets;
+
+        // GPU dusmanlar (kalan slot'lar icin)
+        if (totalFound < count && EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            _gpuProxyBuffer.Clear();
+            EnemyGPUManager.Instance.GetEnemiesInRadius(transform.position, range, _gpuProxyBuffer);
+            for (int i = 0; i < _gpuProxyBuffer.Count; i++)
+            {
+                if (totalFound >= count) break;
+                var proxy = _gpuProxyBuffer[i];
+                if (proxy == null || proxy.isDead) continue;
+                // Primary hedef GPU proxy ise onu atla
+                if (_lastTargetProxy != null && proxy.gpuIndex == _lastTargetProxy.gpuIndex) continue;
+
+                gpuTargets.Add(proxy);
+                totalFound++;
+            }
+        }
     }
 
     private void FireProjectile(Transform target, bool isSplitDamage = false)
@@ -123,7 +209,7 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         float damage = GetEffectiveDamage();
         if (isSplitDamage && ownerTower.HasMultiTarget)
         {
-            damage *= 0.75f; // Split damage multiplier
+            damage *= ownerTower.SplitDamageMultiplier;
         }
 
         // Damage Coordinator: Hasar rezerve et
@@ -236,45 +322,162 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         }
     }
 
+    // GPU proxy targeting icin gecici liste (GC-friendly)
+    private static readonly List<EnemyProxy> _gpuProxyBuffer = new List<EnemyProxy>(64);
+
+    /// <summary>
+    /// GPU dusman icin: proxy pozisyonuna mermi firlat (Transform gerektirmez).
+    /// </summary>
+    private void FireProjectileAtProxy(EnemyProxy proxy)
+    {
+        if (proxy == null || proxy.isDead) return;
+
+        // Kuleye donme
+        Vector3 dir = (proxy.position - transform.position).normalized;
+        dir.y = 0;
+        if (dir != Vector3.zero) transform.rotation = Quaternion.LookRotation(dir);
+
+        float damage = GetEffectiveDamage();
+
+        Vector3 startPos = transform.position + Vector3.up * 1.5f;
+        Vector3 targetPos = proxy.position + Vector3.up * 0.5f;
+
+        if (_data.visualPrefab == null || SimpleObjectPool.Instance == null) return;
+
+        GameObject visual = SimpleObjectPool.Instance.SpawnFromPool(_data.visualPrefab, startPos, Quaternion.identity);
+        ArcProjectileController arcController = visual.GetComponent<ArcProjectileController>();
+
+        if (arcController != null)
+        {
+            ArcProjectileController.ArcConfig config = new ArcProjectileController.ArcConfig
+            {
+                baseSpeed = _data.baseSpeed,
+                speedCurve = _data.speedCurve,
+                trajectoryCurve = _data.trajectoryCurve,
+                arcHeight = _data.arcHeight,
+                scaleArcWithDistance = _data.scaleArcWithDistance
+            };
+
+            float finalDamage = damage;
+            EnemyProxy capturedProxy = proxy;
+
+            System.Action onImpact = () =>
+            {
+                HandleProxyImpact(capturedProxy, finalDamage);
+            };
+
+            arcController.Fire(startPos, targetPos, config, onImpact);
+        }
+        else
+        {
+            SimpleObjectPool.Instance.ReturnToPool(visual);
+        }
+    }
+
+    /// <summary>
+    /// GPU proxy impact: hasar + splash/pierce efektleri.
+    /// </summary>
+    private void HandleProxyImpact(EnemyProxy proxy, float damage)
+    {
+        if (proxy == null || proxy.isDead) return;
+
+        Vector3 impactPos = proxy.position;
+        proxy.TakeDamage(damage);
+
+        // Mana Siphon
+        if (ownerTower.HasManaSiphon && proxy.isDead)
+        {
+            ownerTower.AddMana(ownerTower.ManaPerKill);
+        }
+
+        // Splash
+        if (ownerTower.HasSplash && ownerTower.SplashRadius > 0)
+        {
+            ApplySplashDamage(impactPos, damage * ownerTower.SplashDamageMultiplier, ownerTower.SplashRadius);
+        }
+
+        // Pierce
+        if (ownerTower.HasPierce && ownerTower.PierceCount > 0)
+        {
+            ApplyPierceDamage(impactPos, damage * ownerTower.PierceDamageMultiplier, ownerTower.PierceCount);
+        }
+    }
+
     private void ApplySplashDamage(Vector3 center, float damage, float radius)
     {
-        Collider[] colliders = Physics.OverlapSphere(center, radius, (int)TargetLayerMask);
-        
-        foreach (var col in colliders)
+        if (radius <= 0) return;
+
+        // CPU dusmanlar
+        if (SpatialGrid.Instance != null)
         {
-            // Birincil hedefi atla (zaten vurduk)
-            Enemy enemy = col.GetComponent<Enemy>();
-            if (enemy != null && !enemy.IsDead)
+            var enemies = SpatialGrid.Instance.GetEnemiesInRadius(center, radius);
+            if (enemies != null)
             {
-                // Mesafeye göre azalan hasar (opsiyonel)
-                float dist = Vector3.Distance(center, col.transform.position);
-                float falloff = 1f - (dist / radius) * 0.5f; // %50 azalma max
-                enemy.TakeDamage(damage * falloff);
+                foreach (var enemy in enemies)
+                {
+                    if (enemy == null || enemy.IsDead) continue;
+                    float distSqr = (enemy.transform.position - center).sqrMagnitude;
+                    float dist = Mathf.Sqrt(distSqr);
+                    float falloff = 1f - (dist / radius) * 0.5f;
+                    enemy.TakeDamage(damage * falloff);
+                }
+            }
+        }
+
+        // GPU dusmanlar
+        if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            _gpuProxyBuffer.Clear();
+            EnemyGPUManager.Instance.GetEnemiesInRadius(center, radius, _gpuProxyBuffer);
+            for (int i = 0; i < _gpuProxyBuffer.Count; i++)
+            {
+                var proxy = _gpuProxyBuffer[i];
+                if (proxy == null || proxy.isDead) continue;
+                float dist = Mathf.Sqrt((proxy.position - center).sqrMagnitude);
+                float effectiveDist = Mathf.Max(0f, dist - proxy.hitRadius);
+                float falloff = 1f - (effectiveDist / radius) * 0.5f;
+                proxy.TakeDamage(damage * falloff);
             }
         }
     }
 
     private void ApplyPierceDamage(Vector3 origin, float damage, int pierceCount)
     {
-        // Pierce için ateş yönündeki en yakın düşmanları bul
-        List<Enemy> hitEnemies = new List<Enemy>();
-        Collider[] colliders = Physics.OverlapSphere(origin, 3f, (int)TargetLayerMask);
-        
-        foreach (var col in colliders)
+        if (pierceCount <= 0) return;
+
+        float pierceRange = Mathf.Max(GetEffectiveRange() * 0.5f, 3f);
+        int hitCount = 0;
+
+        // CPU dusmanlar
+        if (SpatialGrid.Instance != null)
         {
-            if (hitEnemies.Count >= pierceCount) break;
-            
-            Enemy enemy = col.GetComponent<Enemy>();
-            if (enemy != null && !enemy.IsDead && !hitEnemies.Contains(enemy))
+            var enemies = SpatialGrid.Instance.GetEnemiesInRadius(origin, pierceRange);
+            if (enemies != null)
             {
-                hitEnemies.Add(enemy);
-                enemy.TakeDamage(damage);
-                
-                // Mana Siphon kontrolü
-                if (ownerTower.HasManaSiphon && enemy.IsDead)
+                foreach (var enemy in enemies)
                 {
-                    ownerTower.AddMana(ownerTower.ManaPerKill);
+                    if (hitCount >= pierceCount) break;
+                    if (enemy == null || enemy.IsDead) continue;
+                    enemy.TakeDamage(damage);
+                    hitCount++;
+                    if (ownerTower.HasManaSiphon && enemy.IsDead)
+                        ownerTower.AddMana(ownerTower.ManaPerKill);
                 }
+            }
+        }
+
+        // GPU dusmanlar (kalan pierce slotlari ile)
+        if (hitCount < pierceCount && EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            _gpuProxyBuffer.Clear();
+            EnemyGPUManager.Instance.GetEnemiesInRadius(origin, pierceRange, _gpuProxyBuffer);
+            for (int i = 0; i < _gpuProxyBuffer.Count; i++)
+            {
+                if (hitCount >= pierceCount) break;
+                var proxy = _gpuProxyBuffer[i];
+                if (proxy == null || proxy.isDead) continue;
+                proxy.TakeDamage(damage);
+                hitCount++;
             }
         }
     }

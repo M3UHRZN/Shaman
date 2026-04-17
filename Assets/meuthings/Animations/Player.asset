@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5cec66a67d06db247a987eca08beecd3, type: 3}
+  m_Name: Player
+  m_EditorClassIdentifier: Assembly-CSharp::SpriteAnimationData
+  clips:
+  - clipName: Front
+    frames:
+    - {fileID: -1361448546, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 1466367894, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 1789231990, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: -1715863792, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 648528162, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: -985010085, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 1196670748, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: -544684507, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 1327078502, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 1438018903, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 960648073, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 918587153, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 389758224, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 2059205247, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 668822787, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 484783836, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: -1958437476, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 234725571, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: -1247886164, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: -1406761542, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: -314293355, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: -1953849088, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: 606494121, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    - {fileID: -1645671882, guid: ccf7732269cff1b44929ebf10a0465bd, type: 3}
+    frameRate: 24
+    loop: 1
+    directionCount: 1

@@ -79,6 +79,23 @@ public class EnemyData : ScriptableObject
     [Tooltip("Saniyede saldırı sayısı (ranged için)")]
     public float attackSpeed = 1f;
     
+    [Header("Loot")]
+    [Tooltip("Düşman öldüğünde düşürecek item tablosu (null ise drop yok)")]
+    public LootTableData lootTable;
+
     [Header("Görsel")]
     public Color enemyColor = Color.red;
+
+    [Tooltip("Düşman görsel ölçeği (eski prefab child GO scale yerine). 1 = sprite'ın doğal boyutu")]
+    public float visualScale = 1f;
+
+    [Tooltip("Hasar algilama yaricapi. Buyuk dusmanlar icin buyuk, kucukler icin kucuk yap. Saldirilarin carpma alani buna gore hesaplanir.")]
+    public float hitRadius = 0.5f;
+
+    [Tooltip("Zemin Y ofseti. Büyük düşmanlar yerin içine gömülmesin diye yükselt. 0 = normal")]
+    public float groundYOffset = 0f;
+
+    [Header("Animasyon")]
+    [Tooltip("Düşman sprite animasyon verisi (null ise statik sprite kullanılır)")]
+    public SpriteAnimationData animationData;
 }

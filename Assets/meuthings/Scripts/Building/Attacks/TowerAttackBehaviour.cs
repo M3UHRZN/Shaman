@@ -174,13 +174,27 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
             }
 
             Enemy bestEnemy = FindBestEnemyWithCoordinator(range, (int)TargetLayerMask, validateTag, tag);
-            
+
             if (bestEnemy != null)
             {
+                _lastTargetProxy = null;
                 _currentTarget = bestEnemy.transform;
                 return _currentTarget;
             }
-            
+
+            // CPU dusman bulunamadi — GPU kontrol et (coordinator CPU-only, GPU'yu atliyor)
+            if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+            {
+                EnemyProxy gpuEnemy = EnemyGPUManager.Instance.GetNearestEnemy(transform.position, range);
+                if (gpuEnemy != null)
+                {
+                    _lastTargetProxy = gpuEnemy;
+                    _currentTarget = null;
+                    return null; // Transform yok ama _lastTargetProxy set
+                }
+            }
+
+            _lastTargetProxy = null;
             _currentTarget = null;
             return null;
         }
@@ -207,26 +221,61 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
             tagFallback = CombatManager.Instance.enemyTag;
         }
 
-        // Coordinator yoksa eski davranış
+        // CPU düşmanları (SpatialGrid)
         Enemy nearestEnemy = SpatialGrid.Instance.GetNearestEnemy(transform.position, range, (int)TargetLayerMask, validateTagFallback, tagFallback);
-        
+
         if (nearestEnemy != null)
         {
+            // GPU düşman varsa mesafe karşılaştır
+            if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+            {
+                EnemyProxy gpuEnemy = EnemyGPUManager.Instance.GetNearestEnemy(transform.position, range);
+                if (gpuEnemy != null)
+                {
+                    float cpuDist = (nearestEnemy.transform.position - transform.position).sqrMagnitude;
+                    float gpuDist = (gpuEnemy.position - transform.position).sqrMagnitude;
+                    if (gpuDist < cpuDist)
+                    {
+                        // GPU düşman daha yakın — proxy'yi kaydet, pozisyona ateş et
+                        _lastTargetProxy = gpuEnemy;
+                        _currentTarget = null;
+                        return null; // Transform yok ama _lastTargetProxy set
+                    }
+                }
+            }
+            _lastTargetProxy = null;
             _currentTarget = nearestEnemy.transform;
             return _currentTarget;
         }
+
+        // CPU düşman yok, GPU düşman kontrol et
+        if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            EnemyProxy gpuEnemy = EnemyGPUManager.Instance.GetNearestEnemy(transform.position, range);
+            if (gpuEnemy != null)
+            {
+                _lastTargetProxy = gpuEnemy;
+                return null; // Transform yok ama _lastTargetProxy set
+            }
+        }
+
+        _lastTargetProxy = null;
         return null;
     }
+
+    // GPU düşman targeting icin
+    [System.NonSerialized] public EnemyProxy _lastTargetProxy;
 
     /// <summary>
     /// Coordinator ile en iyi düşmanı bul (saldırmaya değer ve en yakın).
     /// Eğer saldırmaya değer düşman bulunamazsa, claimlenmiş en yakın düşmanı döndür (fallback).
     /// </summary>
+    private static readonly List<Enemy> _sharedNeighborBuffer = new List<Enemy>(128);
+
     private Enemy FindBestEnemyWithCoordinator(float range, int layerMask, bool validateTag, string tag)
     {
-        // SpatialGrid'den range içindeki düşmanları al
-        List<Enemy> neighbors = new List<Enemy>();
-        SpatialGrid.Instance.GetNeighbors(transform.position, range, neighbors);
+        // SpatialGrid'den range içindeki düşmanları al (shared buffer — GC alloc yok)
+        SpatialGrid.Instance.GetNeighbors(transform.position, range, _sharedNeighborBuffer);
 
         Enemy bestEnemy = null;
         float bestDistSqr = float.MaxValue;
@@ -235,7 +284,7 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
         Enemy fallbackEnemy = null;
         float fallbackDistSqr = float.MaxValue;
 
-        foreach (var enemy in neighbors)
+        foreach (var enemy in _sharedNeighborBuffer)
         {
             if (enemy == null || enemy.IsDead) continue;
 

@@ -15,8 +15,8 @@ MonoBehaviour:
   enemyName: New Enemy
   prefab: {fileID: 2583235138057160835, guid: f0795b50c4998c2409ab83bc76b772c4, type: 3}
   icon: {fileID: 0}
-  maxHP: 30
-  moveSpeed: 3
+  maxHP: 150
+  moveSpeed: 4
   behaviorType: 0
   attackType: 0
   separationRadius: 1
@@ -24,9 +24,13 @@ MonoBehaviour:
   towerDetectionRange: 2
   attackRange: 1
   towerDamage: 10
-  playerDamage: 20
-  goldReward: 6
-  soulReward: 2
+  playerDamage: 50
+  goldReward: 1
+  soulReward: 1
   xpReward: 10
   attackSpeed: 1
+  lootTable: {fileID: 11400000, guid: 58693ad63fc5a5945883d76a5ab6e7dd, type: 2}
   enemyColor: {r: 1, g: 0, b: 0, a: 1}
+  visualScale: 0.1939403
+  groundYOffset: 1
+  animationData: {fileID: 11400000, guid: 78e96f44868730d46991985915c539f6, type: 2}

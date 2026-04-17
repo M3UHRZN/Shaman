@@ -233,46 +233,42 @@ public class AreaDenialAttackBehaviour : AttackBehaviour
 
     /// <summary>
     /// ULTRA-OPTIMIZED: SpatialGrid kullanarak patch içindeki düşmanlara hasar ver.
-    /// Physics.OverlapSphere yerine O(1) spatial query.
+    /// Collider gerektirmez - O(1) spatial query.
     /// </summary>
+    // GPU proxy sorgu sonuclari (GC-friendly)
+    private List<EnemyProxy> _gpuProxyResults = new List<EnemyProxy>(64);
+
     private void ApplyPatchDamage(DangerPatch patch)
     {
-        if (SpatialGrid.Instance == null)
+        // CPU düşmanları (SpatialGrid)
+        if (SpatialGrid.Instance != null)
         {
-            // Fallback: Physics (yavaş ama çalışır)
-            ApplyPatchDamagePhysics(patch);
-            return;
-        }
-
-        // SpatialGrid'den patch içindeki tüm düşmanları al
-        List<Enemy> enemies = SpatialGrid.Instance.GetEnemiesInRadius(patch.position, patch.radius);
-
-        if (enemies == null || enemies.Count == 0) return;
-
-        // Hasar uygula (GC-friendly)
-        for (int i = 0; i < enemies.Count; i++)
-        {
-            Enemy enemy = enemies[i];
-            if (enemy != null && !enemy.IsDead)
+            List<Enemy> enemies = SpatialGrid.Instance.GetEnemiesInRadius(patch.position, patch.radius);
+            if (enemies != null)
             {
-                enemy.TakeDamage(patch.damagePerTick);
+                for (int i = 0; i < enemies.Count; i++)
+                {
+                    Enemy enemy = enemies[i];
+                    if (enemy != null && !enemy.IsDead)
+                    {
+                        enemy.TakeDamage(patch.damagePerTick);
+                    }
+                }
             }
         }
-    }
 
-    /// <summary>
-    /// Fallback: SpatialGrid yoksa Physics kullan (daha yavaş).
-    /// </summary>
-    private void ApplyPatchDamagePhysics(DangerPatch patch)
-    {
-        Collider[] hits = Physics.OverlapSphere(patch.position, patch.radius, LayerMask.GetMask("Enemy"));
-
-        foreach (var hit in hits)
+        // GPU düşmanları
+        if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
         {
-            Enemy enemy = hit.GetComponent<Enemy>();
-            if (enemy != null && !enemy.IsDead)
+            _gpuProxyResults.Clear();
+            EnemyGPUManager.Instance.GetEnemiesInRadius(patch.position, patch.radius, _gpuProxyResults);
+            for (int i = 0; i < _gpuProxyResults.Count; i++)
             {
-                enemy.TakeDamage(patch.damagePerTick);
+                var proxy = _gpuProxyResults[i];
+                if (proxy != null && !proxy.isDead)
+                {
+                    proxy.TakeDamage(patch.damagePerTick);
+                }
             }
         }
     }
@@ -301,7 +297,7 @@ public class AreaDenialAttackBehaviour : AttackBehaviour
         public float endTime;
     }
 
-    #region Gizmos
+    /*#region Gizmos
 
     private void OnDrawGizmosSelected()
     {
@@ -352,5 +348,5 @@ public class AreaDenialAttackBehaviour : AttackBehaviour
         }
     }
 
-    #endregion
-}
+    #endregion*/
+} 

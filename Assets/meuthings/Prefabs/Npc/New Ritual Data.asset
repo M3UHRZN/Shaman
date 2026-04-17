@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 87c72e9815c74374bb93bce681696f36, type: 3}
+  m_Name: New Ritual Data
+  m_EditorClassIdentifier: Assembly-CSharp::RitualData
+  totalWaves: 1
+  baseEnemiesPerWave: 10
+  scalingType: 0
+  linearIncrease: 5
+  polynomialPower: 1.5
+  exponentialFactor: 1.3
+  enemyTypes:
+  - {fileID: 11400000, guid: ef47986adbe09674a9c8be63efbb8eb1, type: 2}
+  - {fileID: 11400000, guid: f24fe185de8746c4eabaa2908bf4d768, type: 2}
+  firstPreparationTime: 10
+  preparationTime: 10
+  npcMaxHP: 200
+  boundaryRadius: 15
+  timeScalingFactor: 300
+  completionLootTable: {fileID: 11400000, guid: f446bbafde455394cb92c9386450af2b, type: 2}
+  goldReward: 100
+  soulReward: 20
+  xpReward: 200

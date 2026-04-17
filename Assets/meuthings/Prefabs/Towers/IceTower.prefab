@@ -688,6 +688,7 @@ GameObject:
   - component: {fileID: 5632603010516118039}
   - component: {fileID: -2575875875094731419}
   - component: {fileID: 2137768706080923042}
+  - component: {fileID: 6339638610756484329}
   m_Layer: 8
   m_Name: IceTower
   m_TagString: Tower
@@ -732,6 +733,8 @@ MonoBehaviour:
   passiveDeathTime: 30
   manaTransferRange: 3
   firePoint: {fileID: 0}
+  _upgradeLevel: 0
+  _appliedUpgrades: []
 --- !u!65 &2137768706080923042
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -753,3 +756,16 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 2.010254, z: 1}
   m_Center: {x: 0, y: 1.005127, z: 0}
+--- !u!114 &6339638610756484329
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2362595116577268152}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 148b7eddd64298142912589e089ee21a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TowerInteractable
+  _manaPerSecond: 20

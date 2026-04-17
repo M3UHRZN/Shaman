@@ -4,8 +4,10 @@ using UnityEngine;
 /// Deterministik eğri tabanlı mermi kontrolcüsü.
 /// Verilerini direkt ProjectileAttackData'dan alır.
 /// </summary>
-public class ArcProjectileController : MonoBehaviour
+public class ArcProjectileController : MonoBehaviour, IProjectileTick
 {
+    // IProjectileTick
+    public bool IsActive => isInitialized;
     [System.Serializable]
     public struct ArcConfig
     {
@@ -30,9 +32,17 @@ public class ArcProjectileController : MonoBehaviour
     private bool isInitialized = false;
     private System.Action onCompleteCallback;
 
+    private void OnEnable()
+    {
+        if (ProjectileManager.Instance != null)
+            ProjectileManager.Instance.Register(this);
+    }
+
     private void OnDisable()
     {
         isInitialized = false;
+        if (ProjectileManager.Instance != null)
+            ProjectileManager.Instance.Unregister(this);
     }
 
     /// <summary>
@@ -76,7 +86,10 @@ public class ArcProjectileController : MonoBehaviour
         UpdatePosition(0f);
     }
 
-    void Update()
+    /// <summary>
+    /// ProjectileManager tarafından çağrılır — Update() yerine merkezi tick.
+    /// </summary>
+    public void Tick(float deltaTime)
     {
         if (!isInitialized) return;
 
@@ -84,12 +97,11 @@ public class ArcProjectileController : MonoBehaviour
         if (targetTransform != null && _config.homingStrength > 0f)
         {
             Vector3 newTargetPos = targetTransform.position + Vector3.up * 0.5f;
-            // Yumuşak geçiş (lerp) ile hedefi takip et
-            targetPosition = Vector3.Lerp(targetPosition, newTargetPos, _config.homingStrength * Time.deltaTime * 10f);
+            targetPosition = Vector3.Lerp(targetPosition, newTargetPos, _config.homingStrength * deltaTime * 10f);
         }
 
-        timeElapsed += Time.deltaTime;
-        
+        timeElapsed += deltaTime;
+
         // Normalleştirilmiş zaman (0 ile 1 arası)
         float linearT = timeElapsed / totalDuration;
 

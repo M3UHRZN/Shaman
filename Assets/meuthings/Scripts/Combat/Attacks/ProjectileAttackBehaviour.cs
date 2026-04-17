@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -25,29 +26,32 @@ public class ProjectileAttackBehaviour : AttackBehaviour
             return;
         }
 
-        // Hedef bul (upgrade range bonus dahil)
+        // Hedef bul (upgrade range bonus dahil) — GPU + CPU destekli
         float effectiveRange = GetEffectiveRange();
-        Transform target = FindNearestEnemy(effectiveRange);
-        if (target == null) return;
+        if (!FindNearestEnemyPosition(effectiveRange, out Vector3 targetPos, out Transform target))
+            return;
+
+        // GPU proxy'yi capture et (closure icin)
+        EnemyProxy capturedProxy = _lastFoundProxy;
 
         // Saldırıyı başlat (Coroutine ile çoklu mermi yönetimi)
-        StartCoroutine(PerformAttack(target));
+        StartCoroutine(PerformAttack(target, targetPos, capturedProxy));
 
         // Cooldown'u sıfırla (upgrade cooldown multiplier dahil)
         currentCooldown = GetEffectiveCooldown();
     }
 
-    private IEnumerator PerformAttack(Transform target)
+    private IEnumerator PerformAttack(Transform target, Vector3 targetPos, EnemyProxy proxy)
     {
-        // Normal çoklu atış (tek yönde, ard arda)
-        // NOT: Spread/Shotgun için SpreadAttackBehaviour kullanın
         int effectiveProjectileCount = GetEffectiveProjectileCount();
 
         for (int i = 0; i < effectiveProjectileCount; i++)
         {
-            if (target == null) break;
+            // Hedef hala geçerli mi kontrol et
+            bool targetValid = (target != null) || (proxy != null && !proxy.isDead);
+            if (!targetValid) break;
 
-            FireProjectile(target);
+            FireProjectile(target, targetPos, proxy);
 
             if (effectiveProjectileCount > 1)
             {
@@ -56,20 +60,28 @@ public class ProjectileAttackBehaviour : AttackBehaviour
         }
     }
 
-    private void FireProjectile(Transform target)
+    private void FireProjectile(Transform target, Vector3 fallbackTargetPos, EnemyProxy proxy)
     {
-        Vector3 startPos = transform.position + Vector3.up * 1.5f; // Başlangıç yüksekliği
-        Vector3 targetPos = target.position + Vector3.up * 0.5f;   // Hedef merkezi
+        Vector3 startPos = transform.position + Vector3.up * 1.5f;
+
+        // Hedef pozisyonu: Transform varsa ondan, yoksa proxy'den veya fallback'ten
+        Vector3 targetPos;
+        if (target != null)
+            targetPos = target.position + Vector3.up * 0.5f;
+        else if (proxy != null && !proxy.isDead)
+            targetPos = proxy.position + Vector3.up * 0.5f;
+        else
+            targetPos = fallbackTargetPos + Vector3.up * 0.5f;
 
         // 1. Görsel Mermiyi Havuzdan Çek
         if (_data.visualPrefab == null) return;
         if (SimpleObjectPool.Instance == null) return;
 
         GameObject visual = SimpleObjectPool.Instance.SpawnFromPool(_data.visualPrefab, startPos, Quaternion.identity);
-        
+
         // 2. Arc Controller'ı Al
         ArcProjectileController arcController = visual.GetComponent<ArcProjectileController>();
-        
+
         if (arcController == null)
         {
             Debug.LogError($"'{visual.name}' üzerinde 'ArcProjectileController' scripti yok! Lütfen Prefab'a ekleyin.");
@@ -77,56 +89,49 @@ public class ProjectileAttackBehaviour : AttackBehaviour
             return;
         }
 
-        // 3. Callback Tanımla (Mermi hedefe varınca ne olacak?)
+        // 3. Callback Tanımla — GPU ve CPU düşman destekli
         System.Action onImpact = () =>
         {
-            Vector3 impactPos = target != null ? target.position : targetPos;
+            Vector3 impactPos = target != null ? target.position :
+                               (proxy != null ? proxy.position : fallbackTargetPos);
 
             // Impact VFX spawn
             SpawnImpactVFX(impactPos);
 
-            // Hedef hala geçerli mi?
-            if (target != null)
-            {
-                Enemy enemy = target.GetComponent<Enemy>();
-                if (enemy != null && !enemy.IsDead)
-                {
-                    // Upgrade multiplier dahil hasar
-                    float effectiveDamage = GetEffectiveDamage();
-                    enemy.TakeDamage(effectiveDamage);
+            // Hasar ver — hem CPU Enemy hem GPU EnemyProxy
+            float effectiveDamage = GetEffectiveDamage();
+            DealDamageToEnemy(target, proxy, effectiveDamage);
 
-                    // Special effects
-                    HandleSpecialEffects(target.position, effectiveDamage);
-                }
-            }
+            // Special effects
+            HandleSpecialEffects(impactPos, effectiveDamage);
         };
 
-        // 4. Mermiyi Ateşle (Hız, Yörünge ve Callback Config'den yönetilir)
-        // Homing ayarları ScriptableObject'ten okunuyor
-        Transform homingTarget = _data.enableHoming ? target : null;
+        // 4. Mermiyi Ateşle
+        // GPU düşmanları Transform'a sahip değil → homing sadece CPU düşmanlar için
+        Transform homingTarget = (_data.enableHoming && target != null) ? target : null;
         float homingStrength = _data.enableHoming ? _data.homingStrength : 0f;
         arcController.Fire(startPos, targetPos, _data, onImpact, homingTarget, homingStrength);
     }
 
     #region Special Effects (Pierce, Splash, Chain)
 
+    // GPU proxy gecici listesi (GC-friendly)
+    private static readonly List<EnemyProxy> _gpuProxyBuffer = new List<EnemyProxy>(64);
+
     private void HandleSpecialEffects(Vector3 impactPosition, float damage)
     {
         if (PlayerAttackManager.Instance == null) return;
 
-        // Pierce: Merminin geçtiği düşmanları vur
         if (PlayerAttackManager.Instance.HasPierce)
         {
             ApplyPierceDamage(impactPosition, damage, PlayerAttackManager.Instance.PierceCount);
         }
 
-        // Splash: Patlama hasarı
         if (PlayerAttackManager.Instance.HasSplash)
         {
             ApplySplashDamage(impactPosition, damage * PlayerAttackManager.Instance.SplashDamagePercent, PlayerAttackManager.Instance.SplashRadius);
         }
 
-        // Chain: Yakındaki düşmanlara zincir
         if (PlayerAttackManager.Instance.HasChain)
         {
             ApplyChainDamage(impactPosition, damage * PlayerAttackManager.Instance.ChainDamagePercent, PlayerAttackManager.Instance.ChainCount, PlayerAttackManager.Instance.ChainRange);
@@ -136,21 +141,37 @@ public class ProjectileAttackBehaviour : AttackBehaviour
     private void ApplyPierceDamage(Vector3 origin, float damage, int pierceCount)
     {
         if (pierceCount <= 0) return;
-
-        // SpatialGrid kullan (Physics.OverlapSphere yerine - performans için)
-        var enemies = SpatialGrid.Instance?.GetEnemiesInRadius(origin, 3f);
-        if (enemies == null) return;
-
         int hitCount = 0;
 
-        foreach (var enemy in enemies)
+        // CPU dusmanlar
+        var enemies = SpatialGrid.Instance?.GetEnemiesInRadius(origin, 3f);
+        if (enemies != null)
         {
-            if (hitCount >= pierceCount) break;
-
-            if (enemy != null && !enemy.IsDead)
+            foreach (var enemy in enemies)
             {
-                enemy.TakeDamage(damage * PlayerAttackManager.Instance.PierceDamagePercent);
-                hitCount++;
+                if (hitCount >= pierceCount) break;
+                if (enemy != null && !enemy.IsDead)
+                {
+                    enemy.TakeDamage(damage * PlayerAttackManager.Instance.PierceDamagePercent);
+                    hitCount++;
+                }
+            }
+        }
+
+        // GPU dusmanlar
+        if (hitCount < pierceCount && EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            _gpuProxyBuffer.Clear();
+            EnemyGPUManager.Instance.GetEnemiesInRadius(origin, 3f, _gpuProxyBuffer);
+            for (int i = 0; i < _gpuProxyBuffer.Count; i++)
+            {
+                if (hitCount >= pierceCount) break;
+                var proxy = _gpuProxyBuffer[i];
+                if (proxy != null && !proxy.isDead)
+                {
+                    proxy.TakeDamage(damage * PlayerAttackManager.Instance.PierceDamagePercent);
+                    hitCount++;
+                }
             }
         }
     }
@@ -159,18 +180,37 @@ public class ProjectileAttackBehaviour : AttackBehaviour
     {
         if (radius <= 0) return;
 
-        // SpatialGrid kullan (Physics.OverlapSphere yerine - performans için)
+        // CPU dusmanlar
         var enemies = SpatialGrid.Instance?.GetEnemiesInRadius(center, radius);
-        if (enemies == null) return;
-
-        foreach (var enemy in enemies)
+        if (enemies != null)
         {
-            if (enemy != null && !enemy.IsDead)
+            foreach (var enemy in enemies)
             {
-                // Mesafeye göre azalan hasar
-                float dist = Vector3.Distance(center, enemy.transform.position);
-                float falloff = 1f - (dist / radius) * 0.5f; // Max %50 azalma
-                enemy.TakeDamage(damage * falloff);
+                if (enemy != null && !enemy.IsDead)
+                {
+                    float distSqr = (center - enemy.transform.position).sqrMagnitude;
+                    float dist = Mathf.Sqrt(distSqr);
+                    float falloff = 1f - (dist / radius) * 0.5f;
+                    enemy.TakeDamage(damage * falloff);
+                }
+            }
+        }
+
+        // GPU dusmanlar
+        if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            _gpuProxyBuffer.Clear();
+            EnemyGPUManager.Instance.GetEnemiesInRadius(center, radius, _gpuProxyBuffer);
+            for (int i = 0; i < _gpuProxyBuffer.Count; i++)
+            {
+                var proxy = _gpuProxyBuffer[i];
+                if (proxy != null && !proxy.isDead)
+                {
+                    float distSqr = (center - proxy.position).sqrMagnitude;
+                    float dist = Mathf.Sqrt(distSqr);
+                    float falloff = 1f - (dist / radius) * 0.5f;
+                    proxy.TakeDamage(damage * falloff);
+                }
             }
         }
     }
@@ -178,23 +218,37 @@ public class ProjectileAttackBehaviour : AttackBehaviour
     private void ApplyChainDamage(Vector3 origin, float damage, int chainCount, float chainRange)
     {
         if (chainCount <= 0) return;
-
-        // SpatialGrid kullan (Physics.OverlapSphere yerine - performans için)
-        var enemies = SpatialGrid.Instance?.GetEnemiesInRadius(origin, chainRange);
-        if (enemies == null) return;
-
         int hitCount = 0;
 
-        foreach (var enemy in enemies)
+        // CPU dusmanlar
+        var enemies = SpatialGrid.Instance?.GetEnemiesInRadius(origin, chainRange);
+        if (enemies != null)
         {
-            if (hitCount >= chainCount) break;
-
-            if (enemy != null && !enemy.IsDead)
+            foreach (var enemy in enemies)
             {
-                enemy.TakeDamage(damage);
-                hitCount++;
+                if (hitCount >= chainCount) break;
+                if (enemy != null && !enemy.IsDead)
+                {
+                    enemy.TakeDamage(damage);
+                    hitCount++;
+                }
+            }
+        }
 
-                // TODO: Chain lightning visual effect
+        // GPU dusmanlar
+        if (hitCount < chainCount && EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
+        {
+            _gpuProxyBuffer.Clear();
+            EnemyGPUManager.Instance.GetEnemiesInRadius(origin, chainRange, _gpuProxyBuffer);
+            for (int i = 0; i < _gpuProxyBuffer.Count; i++)
+            {
+                if (hitCount >= chainCount) break;
+                var proxy = _gpuProxyBuffer[i];
+                if (proxy != null && !proxy.isDead)
+                {
+                    proxy.TakeDamage(damage);
+                    hitCount++;
+                }
             }
         }
     }
