@@ -20,7 +20,13 @@ public class PlayerStats : MonoBehaviour
     [SerializeField] private int soul;
     [SerializeField] private int level;
     [SerializeField] private float currentXP;
-    
+
+    // Level'a göre türetilen runtime değerler — RecalculateDerivedStats() ile güncellenir
+    private float _runtimeMaxHealth;
+    private float _runtimeMaxMana;
+    private float _runtimeDamageMultiplier;
+    private float _runtimeAttackSpeedMultiplier;
+
     // Events
     public event Action<float, float> OnHealthChanged; // current, max
     public event Action<float, float> OnManaChanged; // current, max
@@ -32,23 +38,23 @@ public class PlayerStats : MonoBehaviour
     
     // Properties
     public float CurrentHealth => currentHealth;
-    public float MaxHealth => baseData.maxHealth;
+    public float MaxHealth => _runtimeMaxHealth;
     public float HealthPercent => currentHealth / MaxHealth;
-    
+
     public float CurrentMana => currentMana;
-    public float MaxMana => baseData.maxMana;
+    public float MaxMana => _runtimeMaxMana;
     public float ManaPercent => currentMana / MaxMana;
-    
+
     public int Gold => gold;
     public int Soul => soul;
-    
+
     public int Level => level;
     public float CurrentXP => currentXP;
     public float XPToNextLevel => baseData.GetXPForLevel(level);
     public float XPPercent => currentXP / XPToNextLevel;
-    
-    public float DamageMultiplier => baseData.baseDamageMultiplier;
-    public float AttackSpeedMultiplier => baseData.baseAttackSpeedMultiplier;
+
+    public float DamageMultiplier => _runtimeDamageMultiplier;
+    public float AttackSpeedMultiplier => _runtimeAttackSpeedMultiplier;
     public float MoveSpeed => baseData.baseMoveSpeed;
     
     public bool IsDead => currentHealth <= 0;
@@ -61,6 +67,10 @@ public class PlayerStats : MonoBehaviour
             return;
         }
         Instance = this;
+
+        // Property'ler (MaxHealth vb.) Awake aşamasında da geçerli olsun — level=0 iken levelsAboveStart=0, base değerler gelir
+        if (baseData != null)
+            RecalculateDerivedStats();
     }
     
     private void Start()
@@ -93,20 +103,35 @@ public class PlayerStats : MonoBehaviour
             Debug.LogError("PlayerData atanmamış!");
             return;
         }
-        
-        currentHealth = baseData.maxHealth;
-        currentMana = baseData.maxMana;
+
         gold = baseData.startingGold;
         soul = baseData.startingSoul;
         level = baseData.startingLevel;
         currentXP = 0;
-        
+
+        RecalculateDerivedStats();
+        currentHealth = _runtimeMaxHealth;
+        currentMana = _runtimeMaxMana;
+
         // Event'leri tetikle
         OnHealthChanged?.Invoke(currentHealth, MaxHealth);
         OnManaChanged?.Invoke(currentMana, MaxMana);
         OnGoldChanged?.Invoke(gold);
         OnSoulChanged?.Invoke(soul);
         OnXPChanged?.Invoke(currentXP, XPToNextLevel);
+    }
+
+    /// <summary>
+    /// Level'a göre max HP/Mana ve çarpanları yeniden hesapla.
+    /// Level 1 = base değerler; her level +healthPerLevel/+manaPerLevel/+damagePerLevel/+attackSpeedPerLevel.
+    /// </summary>
+    private void RecalculateDerivedStats()
+    {
+        int levelsAboveStart = Mathf.Max(0, level - 1);
+        _runtimeMaxHealth = baseData.maxHealth + baseData.healthPerLevel * levelsAboveStart;
+        _runtimeMaxMana = baseData.maxMana + baseData.manaPerLevel * levelsAboveStart;
+        _runtimeDamageMultiplier = baseData.baseDamageMultiplier + baseData.damagePerLevel * levelsAboveStart;
+        _runtimeAttackSpeedMultiplier = baseData.baseAttackSpeedMultiplier + baseData.attackSpeedPerLevel * levelsAboveStart;
     }
     
     #region Health
@@ -115,7 +140,8 @@ public class PlayerStats : MonoBehaviour
     {
         if (currentHealth < MaxHealth && !IsDead)
         {
-            ModifyHealth(baseData.healthRegen * Time.deltaTime);
+            // REGEN_INTERVAL tick'i içinde doğru miktar — Time.deltaTime burada yanlış olurdu
+            ModifyHealth(baseData.healthRegen * REGEN_INTERVAL);
         }
     }
     
@@ -158,7 +184,7 @@ public class PlayerStats : MonoBehaviour
     {
         if (currentMana < MaxMana)
         {
-            ModifyMana(baseData.manaRegen * Time.deltaTime);
+            ModifyMana(baseData.manaRegen * REGEN_INTERVAL);
         }
     }
     
@@ -240,21 +266,41 @@ public class PlayerStats : MonoBehaviour
     
     public void AddXP(float amount)
     {
+        // Max level'deyken XP biriktirme — overflow olmasın
+        if (level >= baseData.maxLevel)
+        {
+            currentXP = 0;
+            OnXPChanged?.Invoke(currentXP, XPToNextLevel);
+            return;
+        }
+
         currentXP += amount;
-        
+
         // Level up check
-        while (currentXP >= XPToNextLevel)
+        while (currentXP >= XPToNextLevel && level < baseData.maxLevel)
         {
             currentXP -= XPToNextLevel;
             LevelUp();
         }
-        
+
+        // Max level'e ulaştıysak artan XP'yi sıfırla
+        if (level >= baseData.maxLevel)
+            currentXP = 0;
+
         OnXPChanged?.Invoke(currentXP, XPToNextLevel);
     }
-    
+
     private void LevelUp()
     {
         level++;
+
+        RecalculateDerivedStats();
+        // Level atlayınca full HP/Mana refill
+        currentHealth = _runtimeMaxHealth;
+        currentMana = _runtimeMaxMana;
+        OnHealthChanged?.Invoke(currentHealth, MaxHealth);
+        OnManaChanged?.Invoke(currentMana, MaxMana);
+
         OnLevelUp?.Invoke(level);
 
         #if UNITY_EDITOR
@@ -287,13 +333,16 @@ public class PlayerStats : MonoBehaviour
     /// </summary>
     public void LoadSaveData(PlayerSaveData data)
     {
-        currentHealth = data.currentHealth;
-        currentMana = data.currentMana;
         gold = data.gold;
         soul = data.soul;
         level = data.level;
         currentXP = data.currentXP;
-        
+
+        // Önce level'a göre max'ları türet, sonra current'leri clamp ederek yükle
+        RecalculateDerivedStats();
+        currentHealth = Mathf.Min(data.currentHealth, _runtimeMaxHealth);
+        currentMana = Mathf.Min(data.currentMana, _runtimeMaxMana);
+
         // Event'leri tetikle
         OnHealthChanged?.Invoke(currentHealth, MaxHealth);
         OnManaChanged?.Invoke(currentMana, MaxMana);

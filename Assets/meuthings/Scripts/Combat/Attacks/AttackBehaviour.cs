@@ -133,6 +133,12 @@ public abstract class AttackBehaviour : MonoBehaviour
     {
         float baseDmg = BaseData.baseDamage;
 
+        // Karakter progression damage multiplier (level'a göre artan)
+        if (PlayerStats.Instance != null)
+        {
+            baseDmg *= PlayerStats.Instance.DamageMultiplier;
+        }
+
         if (PlayerAttackManager.Instance != null)
         {
             baseDmg *= PlayerAttackManager.Instance.GlobalDamageMultiplier;
@@ -151,6 +157,12 @@ public abstract class AttackBehaviour : MonoBehaviour
         if (PlayerAttackManager.Instance != null)
         {
             cd *= PlayerAttackManager.Instance.GlobalCooldownMultiplier;
+        }
+
+        // Attack speed ↑ → cooldown ↓ (division)
+        if (PlayerStats.Instance != null && PlayerStats.Instance.AttackSpeedMultiplier > 0f)
+        {
+            cd /= PlayerStats.Instance.AttackSpeedMultiplier;
         }
 
         return cd;

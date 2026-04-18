@@ -143,8 +143,10 @@ public class IsometricCharacterController : MonoBehaviour
 
     private void MoveAndRotate(Vector3 moveDir)
     {
-         _controller.Move(moveDir * moveSpeed * Time.deltaTime);
-        
+        // PlayerStats varsa runtime MoveSpeed oku; yoksa inspector fallback
+        float effectiveSpeed = PlayerStats.Instance != null ? PlayerStats.Instance.MoveSpeed : moveSpeed;
+        _controller.Move(moveDir * effectiveSpeed * Time.deltaTime);
+
         if (moveDir != Vector3.zero)
         {
             Quaternion targetRot = Quaternion.LookRotation(moveDir);
