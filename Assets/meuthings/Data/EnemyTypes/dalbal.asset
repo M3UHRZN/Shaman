@@ -22,7 +22,7 @@ MonoBehaviour:
   separationRadius: 1.2
   separationForce: 3
   towerDetectionRange: 10
-  attackRange: 8
+  attackRange: 12
   towerDamage: 5
   playerDamage: 2
   goldReward: 5
