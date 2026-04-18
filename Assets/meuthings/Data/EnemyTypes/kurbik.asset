@@ -35,3 +35,8 @@ MonoBehaviour:
   hitRadius: 1
   groundYOffset: 3.8
   animationData: {fileID: 11400000, guid: 70abeb0d979f8d9409939869685ed52e, type: 2}
+  meleeSwitchHPPercent: 0
+  meleeAttackRange: 1.5
+  meleeAnimationData: {fileID: 0}
+  rangedProjectilePrefab: {fileID: 0}
+  rangedProjectileSpeed: 8

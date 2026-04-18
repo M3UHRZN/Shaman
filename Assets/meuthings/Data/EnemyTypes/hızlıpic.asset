@@ -31,6 +31,12 @@ MonoBehaviour:
   attackSpeed: 1
   lootTable: {fileID: 11400000, guid: 58693ad63fc5a5945883d76a5ab6e7dd, type: 2}
   enemyColor: {r: 1, g: 0, b: 0, a: 1}
-  visualScale: 0.1939403
+  visualScale: 0.19
+  hitRadius: 0.5
   groundYOffset: 1
   animationData: {fileID: 11400000, guid: 78e96f44868730d46991985915c539f6, type: 2}
+  meleeSwitchHPPercent: 0
+  meleeAttackRange: 1.5
+  meleeAnimationData: {fileID: 0}
+  rangedProjectilePrefab: {fileID: 0}
+  rangedProjectileSpeed: 8

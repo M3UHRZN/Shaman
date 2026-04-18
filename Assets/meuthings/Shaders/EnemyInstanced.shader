@@ -37,7 +37,7 @@ Shader "Shaman/EnemyInstanced"
                 float3 position;
                 float scale;
                 uint textureSlice;   // Texture2DArray slice (frame index)
-                uint _pad0;
+                uint flipX;          // 0=normal, 1=yatay cevir (tek yonlu sprite'lar icin)
                 uint _pad1;
                 uint _pad2;
                 float4 color;        // Tint / damage flash
@@ -101,8 +101,9 @@ Shader "Shaman/EnemyInstanced"
 
                     output.positionCS = TransformWorldToHClip(billboarded);
 
-                    // Per-frame slice: UV dogrudan quad UV'si (0-1)
+                    // Per-frame slice: UV dogrudan quad UV'si (0-1), flipX ise X'i ters cevir
                     output.uv = input.uv;
+                    if (data.flipX > 0) output.uv.x = 1.0 - output.uv.x;
 
                     output.color = data.color;
                     output.texSlice = data.textureSlice;

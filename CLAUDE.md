@@ -106,7 +106,13 @@ EnemyProxy nearest = EnemyGPUManager.Instance.GetNearestEnemy(towerPos, range);
 ```
 
 **`EnemyGPUData` struct** (CPU↔GPU mirror via ComputeBuffer):
-- Fields: `position`, `velocity`, `knockbackVelocity`, `speed`, `currentHP/maxHP`, `attackRange`, `state` (0=dead, 1=moving, 2=attacking, 3=stunned), `speedMultiplier`, `behaviorType` (0=PlayerOnly, 1=Smart), `groundYOffset`
+- Fields: `position`, `velocity`, `separationForce`, `avoidanceForce`, `knockbackVelocity`, `speed`, `currentHP/maxHP`, `attackRange`, `attackSpeed`, `separationRadius`, `separationStrength`, `lastAttackTime`, `state` (0=dead, 1=moving, 2=attacking, 3=stunned), `targetType` (0=none, 1=player, 2=tower, 3=npc), `enemyTypeIndex`, `towerDetectionRange`, `speedMultiplier`, `behaviorType` (0=PlayerOnly, 1=Smart), `groundYOffset`
+
+**`EnemyData` enums:**
+- `EnemyBehaviorType`: `PlayerOnly` (sadece oyuncuya gider), `Smart` (kule varsa kuleye gider) — GPU'ya `behaviorType` uint olarak yazılır
+- `EnemyAttackType`: `Melee`, `Ranged`, `Both` — **sadece CPU tarafında** (`proxy.data.attackType`), GPU struct'ında YOK. Ranged saldırı mantığı CPU'da EnemyGPUManager readback döngüsünde işlenir.
+
+**CPU-side attack dispatch**: Compute shader `state=2` (attacking) yazar. `AsyncGPUReadback` tamamlandığında `EnemyGPUManager` her proxy'nin `state==2` ve `attackType`'ına bakarak hasar uygular ya da mermi fırlatır. Yeni saldırı tipi eklerken bu readback callback'ine ekle.
 
 **Obstacle buffer** is rebuilt by `EnemyObstacleProvider` — add new obstacle sources there, not in `EnemyGPUManager` directly.
 
@@ -215,6 +221,8 @@ PlayerInventory:            OnItemChanged(ItemData, int)
 17. **EnemyGPUManager dispatch**: Uses `_bufferHighWaterMark` (not `_activeCount`) to dispatch compute kernels — sparse index support after despawn
 18. **Texture2DArray slices**: Each slice = one animation frame (not one sprite sheet). `proxy.GetCurrentFrameSlice()` computes: baseSlice + clipOffset + direction * fpd + frameIndex
 19. **EnemyObstacleProvider**: Obstacle list rebuilt every 0.5s by polling — no event-driven update. Add new obstacle categories in `RebuildObstacleList()`, not in `EnemyGPUManager`
+20. **behaviorType vs attackType**: `behaviorType` (GPU struct field) controls *movement targeting* in the compute shader. `attackType` (EnemyData field, CPU-only) controls *what kind of attack* the enemy performs — it is NOT sent to GPU. New enemy behavior variants that only differ in attack style (e.g. Melee vs Ranged) still share the same GPU movement kernels.
+21. **New enemy type registration**: Add the `EnemyData` SO to `EnemyGPUManager._enemyTypes[]` inspector array — this triggers `BuildTextureArray()` to include its sprites in the `Texture2DArray`.
 
 ---
 
@@ -224,6 +232,8 @@ PlayerInventory:            OnItemChanged(ItemData, int)
 - `CLAUDE_ATTACK_TYPES.md` — Attack type details and implementation reference
 - `SCENE_SETUP_GUIDE.md` — Scene setup (Türkçe)
 - `DEVELOPER_GUIDE.md` — Comprehensive developer guide
+- `Claudework.md` — Tower & player attack upgrade system design plan
+- `animationplan.md` — Animation system extension notes
 
 ---
 

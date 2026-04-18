@@ -1,0 +1,697 @@
+fileFormatVersion: 2
+guid: 2f7363c68aa48d24e8e862ecae7e8402
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 1
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 0
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 70
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 4096
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 2
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_0"
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 3609
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c1fceca14e9f8464eb91d59c961d3d90
+      internalID: 1056409655
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_1"
+      rect:
+        serializedVersion: 2
+        x: 1354
+        y: 3609
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 55131858c0af13f4296cb66afb85c507
+      internalID: 937320464
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_2"
+      rect:
+        serializedVersion: 2
+        x: 2708
+        y: 3609
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6ad19e1870690004991f534626a6e325
+      internalID: -406818114
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_3"
+      rect:
+        serializedVersion: 2
+        x: 4062
+        y: 3609
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 22a9ad1498ce2314eacc3b771aafb53d
+      internalID: 1558023492
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_4"
+      rect:
+        serializedVersion: 2
+        x: 5416
+        y: 3609
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a4d6c46bd04bd224d92992bdab2cf2f0
+      internalID: -696512068
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_5"
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 2707
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6fb835124b2e0364a898b0d62de25e9c
+      internalID: 1671195386
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_6"
+      rect:
+        serializedVersion: 2
+        x: 1354
+        y: 2707
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3f0eff88a6bfe5f4a82663d2c4d46590
+      internalID: -1803103045
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_7"
+      rect:
+        serializedVersion: 2
+        x: 2708
+        y: 2707
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 775f877bdf1613b4eba4821550d81175
+      internalID: 914975301
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_8"
+      rect:
+        serializedVersion: 2
+        x: 4062
+        y: 2707
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9840c6de51d100745a50d39267680c57
+      internalID: -580678281
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_9"
+      rect:
+        serializedVersion: 2
+        x: 5416
+        y: 2707
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1a15a207dde111f4e9d8a522b26cea97
+      internalID: 386513277
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_10"
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1805
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0e1bc6e1895746349ab6668908318371
+      internalID: 678794877
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_11"
+      rect:
+        serializedVersion: 2
+        x: 1354
+        y: 1805
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 55e2bf5f3a99818409ef89144837559b
+      internalID: -1098501610
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_12"
+      rect:
+        serializedVersion: 2
+        x: 2708
+        y: 1805
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9286aa798fa54814887c5595ab784c9d
+      internalID: -1472254281
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_13"
+      rect:
+        serializedVersion: 2
+        x: 4062
+        y: 1805
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 68a1b09c74d533848b7f66e7770db380
+      internalID: -2001241954
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_14"
+      rect:
+        serializedVersion: 2
+        x: 5416
+        y: 1805
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5b8574b8f266ea9458fb2e0ea1bb04a4
+      internalID: -84435907
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_15"
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 903
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 442412a9ad7d57b4cae39768993eda6d
+      internalID: -1632025685
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_16"
+      rect:
+        serializedVersion: 2
+        x: 1354
+        y: 903
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 13db2ced7a5ab1e4184438538735db9b
+      internalID: 1782798863
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_17"
+      rect:
+        serializedVersion: 2
+        x: 2708
+        y: 903
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f80f1709405ab9b4ca63d64a9e9529bf
+      internalID: -713879902
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_18"
+      rect:
+        serializedVersion: 2
+        x: 4062
+        y: 903
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3391dd13146dba345991215c60798e47
+      internalID: 1609261001
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_19"
+      rect:
+        serializedVersion: 2
+        x: 5416
+        y: 903
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5411e48ea2cfde74481adc2ceb914402
+      internalID: -1077525487
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_20"
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0fbb8387c7e6b2d45be0a9cdfe827667
+      internalID: -1418220998
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_21"
+      rect:
+        serializedVersion: 2
+        x: 1354
+        y: 1
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c8fe0a5a56a9a264994736a774b3c0f3
+      internalID: 47082827
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_22"
+      rect:
+        serializedVersion: 2
+        x: 2708
+        y: 1
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 454db6a36f89a154ebecd2cbc7eaf094
+      internalID: -301779624
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "ABAZI_S\xDCR\xDCN_SPRITE_23"
+      rect:
+        serializedVersion: 2
+        x: 4062
+        y: 1
+        width: 1354
+        height: 902
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c3593c0aab0e83046b1cac2bef461206
+      internalID: -1558197482
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: a66da407a7a646f468ce0775f64306d1
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries:
+      - key: SpriteEditor.SliceSettings
+        value: '{"sliceOnImport":false,"gridCellCount":{"x":5.0,"y":5.0},"gridSpriteSize":{"x":1354.0,"y":902.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":0.0,"y":0.0},"pivot":{"x":0.5,"y":0.5},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":0,"pivotUnitMode":0,"slicingType":2,"keepEmptyRects":false,"isAlternate":false}'
+    nameFileIdTable:
+      "ABAZI_S\xDCR\xDCN_SPRITE_0": 1056409655
+      "ABAZI_S\xDCR\xDCN_SPRITE_1": 937320464
+      "ABAZI_S\xDCR\xDCN_SPRITE_10": 678794877
+      "ABAZI_S\xDCR\xDCN_SPRITE_11": -1098501610
+      "ABAZI_S\xDCR\xDCN_SPRITE_12": -1472254281
+      "ABAZI_S\xDCR\xDCN_SPRITE_13": -2001241954
+      "ABAZI_S\xDCR\xDCN_SPRITE_14": -84435907
+      "ABAZI_S\xDCR\xDCN_SPRITE_15": -1632025685
+      "ABAZI_S\xDCR\xDCN_SPRITE_16": 1782798863
+      "ABAZI_S\xDCR\xDCN_SPRITE_17": -713879902
+      "ABAZI_S\xDCR\xDCN_SPRITE_18": 1609261001
+      "ABAZI_S\xDCR\xDCN_SPRITE_19": -1077525487
+      "ABAZI_S\xDCR\xDCN_SPRITE_2": -406818114
+      "ABAZI_S\xDCR\xDCN_SPRITE_20": -1418220998
+      "ABAZI_S\xDCR\xDCN_SPRITE_21": 47082827
+      "ABAZI_S\xDCR\xDCN_SPRITE_22": -301779624
+      "ABAZI_S\xDCR\xDCN_SPRITE_23": -1558197482
+      "ABAZI_S\xDCR\xDCN_SPRITE_3": 1558023492
+      "ABAZI_S\xDCR\xDCN_SPRITE_4": -696512068
+      "ABAZI_S\xDCR\xDCN_SPRITE_5": 1671195386
+      "ABAZI_S\xDCR\xDCN_SPRITE_6": -1803103045
+      "ABAZI_S\xDCR\xDCN_SPRITE_7": 914975301
+      "ABAZI_S\xDCR\xDCN_SPRITE_8": -580678281
+      "ABAZI_S\xDCR\xDCN_SPRITE_9": 386513277
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

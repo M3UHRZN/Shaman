@@ -276,16 +276,12 @@ public class EnemyGPUManager : MonoBehaviour
             // Bu dusman tipinin ilk frame'inin slice index'i
             _baseSliceMap[enemyData] = (uint)allSprites.Count;
 
-            // Tum klip ve frame'leri sirali ekle
-            // Siralama: [clip0_frame0, clip0_frame1, ..., clip1_frame0, ...]
-            // Proxy animasyon tick'i zaten clipIndex ve frameIndex ile dogru frame'i hesaplar
+            // Tum klip ve frame'leri sirali ekle (Walk, Attack, MeleeWalk, MeleeAttack, ...)
             foreach (var clip in enemyData.animationData.clips)
             {
                 if (clip.frames == null) continue;
                 for (int f = 0; f < clip.frames.Length; f++)
-                {
-                    allSprites.Add(clip.frames[f]); // null olabilir, asagida handle edilir
-                }
+                    allSprites.Add(clip.frames[f]);
             }
         }
 
@@ -354,12 +350,17 @@ public class EnemyGPUManager : MonoBehaviour
 
             var slicePixels = new Color32[maxW * maxH]; // Seffaf baslangic
 
+            // Sprite'i slice'in tam ortasina yaz — boyle yapilmazsa flipX sirasinda
+            // bos seffaf kisim diger tarafa gecer ve gorsel kayar.
+            int xOff = (maxW - sw) / 2;
+            int yOff = (maxH - sh) / 2;
+
             for (int row = 0; row < sh; row++)
             {
                 for (int col = 0; col < sw; col++)
                 {
                     int srcIdx = (sy + row) * srcW + (sx + col);
-                    int dstIdx = row * maxW + col;
+                    int dstIdx = (yOff + row) * maxW + (xOff + col);
                     if (srcIdx >= 0 && srcIdx < srcPixels.Length)
                         slicePixels[dstIdx] = srcPixels[srcIdx];
                 }
@@ -547,6 +548,100 @@ public class EnemyGPUManager : MonoBehaviour
 
         // Despawn (bir sonraki frame'de)
         DespawnEnemy(proxy.gpuIndex);
+    }
+
+    // ===================================================================
+    // RANGED / MELEE GECIS VE SALDIRI DISPATCH
+    // ===================================================================
+
+    /// <summary>
+    /// Readback callback'inde her aktif proxy için çağrılır.
+    /// HP eşiği kontrolü ve saldırı zamanlamasını (ranged mermi / melee hasar) yönetir.
+    /// </summary>
+    private void ProcessEnemyCombat(EnemyProxy proxy, EnemyGPUData gpuData, int index)
+    {
+        // --- HP esigi: ranged → melee mod gecisi ---
+        if (!proxy.isMeleeMode && proxy.data.meleeSwitchHPPercent > 0f)
+        {
+            float switchThreshold = proxy.data.maxHP * proxy.data.meleeSwitchHPPercent;
+            if (gpuData.currentHP > 0f && gpuData.currentHP <= switchThreshold)
+            {
+                proxy.SwitchToMeleeMode();
+                // GPU buffer'daki attackRange'i melee degerine guncelle
+                _enemyDataCPU[index].attackRange = proxy.data.meleeAttackRange;
+                _dirtyIndices.Add(index);
+            }
+        }
+
+        // --- Saldiri dispatch (state == 2: hedef menzilde) ---
+        if (gpuData.state != 2) return;
+
+        float now = Time.time;
+        float attackInterval = proxy.data.attackSpeed > 0f ? 1f / proxy.data.attackSpeed : 1f;
+
+        if (!proxy.isMeleeMode && proxy.data.rangedProjectilePrefab != null)
+        {
+            // Ranged mod: mermi firlatma
+            if (now - proxy.lastRangedAttackTime >= attackInterval)
+            {
+                proxy.lastRangedAttackTime = now;
+                SpawnEnemyProjectile(proxy);
+            }
+        }
+        else
+        {
+            // Melee mod (veya rangedProjectilePrefab atanmamis): direkt hasar
+            if (now - proxy.lastMeleeAttackTime >= attackInterval)
+            {
+                proxy.lastMeleeAttackTime = now;
+                if (PlayerStats.Instance != null && !PlayerStats.Instance.IsDead)
+                    PlayerStats.Instance.ModifyHealth(-proxy.data.playerDamage);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Proxy konumundan oyuncuya doğru mermi fırlatır.
+    /// </summary>
+    private void SpawnEnemyProjectile(EnemyProxy proxy)
+    {
+        if (SimpleObjectPool.Instance == null) return;
+        if (PlayerStats.Instance == null || PlayerStats.Instance.IsDead) return;
+
+        Vector3 spawnPos = proxy.position + Vector3.up * 0.3f;
+        GameObject projObj = SimpleObjectPool.Instance.SpawnFromPool(
+            proxy.data.rangedProjectilePrefab, spawnPos, Quaternion.identity);
+
+        if (projObj == null) return;
+
+        var proj = projObj.GetComponent<EnemyProjectile>();
+        if (proj != null)
+            proj.Fire(proxy.data.playerDamage, proxy.data.rangedProjectileSpeed);
+    }
+
+    /// <summary>
+    /// Proxy animasyonunu GPU state + isMeleeMode'a göre eşitler.
+    /// Melee modda önce "MeleeAttack"/"MeleeWalk" dener, SO'da yoksa "Attack"/"Walk"'a düşer.
+    /// PlayAnimation içindeki guard sayesinde aynı klip tekrar tetiklenmez.
+    /// </summary>
+    private static void SyncProxyAnimation(EnemyProxy proxy)
+    {
+        if (proxy.animData == null) return;
+
+        if (proxy.state == 2) // Saldiri
+        {
+            if (proxy.isMeleeMode && proxy.animData.GetClipIndex("MeleeAttack") >= 0)
+                proxy.PlayAnimation("MeleeAttack");
+            else if (proxy.animData.GetClipIndex("Attack") >= 0)
+                proxy.PlayAnimation("Attack");
+        }
+        else if (proxy.state == 1) // Hareket
+        {
+            if (proxy.isMeleeMode && proxy.animData.GetClipIndex("MeleeWalk") >= 0)
+                proxy.PlayAnimation("MeleeWalk");
+            else
+                proxy.PlayAnimation("Walk");
+        }
     }
 
     // ===================================================================
@@ -859,6 +954,10 @@ public class EnemyGPUManager : MonoBehaviour
             _enemyDataCPU[i].state = gpuData.state;
             _enemyDataCPU[i].velocity = gpuData.velocity;
 
+            // Saldiri dispatch ve ranged→melee gecis
+            if (gpuData.state != 0)
+                ProcessEnemyCombat(proxy, gpuData, i);
+
             // Olum kontrolu (GPU tarafinda HP <= 0)
             // Olumu hemen isleme — iterasyonu bozar (DespawnEnemy _activeIndices'i degistirir)
             if (gpuData.state == 0 && !proxy.isDead)
@@ -891,6 +990,9 @@ public class EnemyGPUManager : MonoBehaviour
             var proxy = _proxies[i];
             if (proxy == null || proxy.isDead) continue;
 
+            // --- Animasyon durumunu GPU state'e esitle (Walk / Attack) ---
+            SyncProxyAnimation(proxy);
+
             // --- Animasyon Tick ---
             TickProxyAnimation(proxy, dt);
 
@@ -912,6 +1014,7 @@ public class EnemyGPUManager : MonoBehaviour
             renderArr[count].position = proxy.position;
             renderArr[count].scale = scale;
             renderArr[count].textureSlice = frameSlice;
+            renderArr[count].flipX = proxy.flipX ? 1u : 0u;
             renderArr[count].color = new Vector4(1f, 1f, 1f, 1f);
 
             // Hasar flash efekti
@@ -960,26 +1063,41 @@ public class EnemyGPUManager : MonoBehaviour
             }
         }
 
-        // --- YON GUNCELLEME (velocity bazli, kamera-relative) ---
-        if (clip.directionCount > 1)
+        // --- YON + FLIPX GUNCELLEME (velocity bazli, kamera-relative) ---
+        Vector3 velocity = _enemyDataCPU[proxy.gpuIndex].velocity;
+        velocity.y = 0f;
+
+        if (velocity.sqrMagnitude > 0.01f)
         {
-            // GPU readback'ten gelen velocity
-            Vector3 vel = _enemyDataCPU[proxy.gpuIndex].velocity;
-            vel.y = 0f;
-
-            if (vel.sqrMagnitude > 0.01f)
+            // Kamera transform'unu frame basina 1 kez cache'le
+            if (_camCacheFrame != Time.frameCount)
             {
-                // Kamera transform'unu frame basina 1 kez cache'le
-                if (_camCacheFrame != Time.frameCount)
-                {
-                    _camCacheFrame = Time.frameCount;
-                    _cachedCamTransform = Camera.main?.transform;
-                }
+                _camCacheFrame = Time.frameCount;
+                _cachedCamTransform = Camera.main?.transform;
+            }
 
-                if (_cachedCamTransform != null)
+            if (_cachedCamTransform != null)
+            {
+                Vector3 velNorm = velocity.normalized;
+                float rightDot = Vector3.Dot(velNorm, _cachedCamTransform.right);
+
+                if (clip.directionCount >= 4)
                 {
+                    // 4+ yon: tum yonler ayri frame, flip yok
                     proxy.currentDirection = ComputeDirectionIndex(
-                        vel.normalized, _cachedCamTransform, clip.directionCount);
+                        velNorm, _cachedCamTransform, clip.directionCount);
+                }
+                else if (clip.directionCount == 2)
+                {
+                    // 2 yon (on/arka): direction on/arkaya gore, flipX sol/saga gore
+                    proxy.currentDirection = ComputeDirectionIndex(
+                        velNorm, _cachedCamTransform, 2);
+                    proxy.flipX = proxy.data.flipXInvert ? rightDot > 0f : rightDot < 0f;
+                }
+                else
+                {
+                    // 1 yon (tek sprite): sadece flipX
+                    proxy.flipX = proxy.data.flipXInvert ? rightDot > 0f : rightDot < 0f;
                 }
             }
         }

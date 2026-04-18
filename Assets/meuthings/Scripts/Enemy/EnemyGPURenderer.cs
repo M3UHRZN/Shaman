@@ -57,7 +57,7 @@ public class EnemyGPURenderer : MonoBehaviour
         public Vector3 position;   // 12 bytes
         public float scale;        // 4 bytes
         public uint textureSlice;  // 4 bytes (Texture2DArray slice = frame index)
-        public uint _pad0;         // 4 bytes (alignment padding)
+        public uint flipX;         // 4 bytes (0=normal, 1=yatay cevir)
         public uint _pad1;         // 4 bytes
         public uint _pad2;         // 4 bytes
         public Vector4 color;      // 16 bytes
