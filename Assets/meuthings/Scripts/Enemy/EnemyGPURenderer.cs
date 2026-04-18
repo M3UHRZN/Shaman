@@ -279,14 +279,12 @@ public class EnemyGPURenderer : MonoBehaviour
             _bufferDirty = false;
         }
 
-        // Y-Billboard: sag = kamera sagi, yukari = DUNYA yukari (Vector3.up).
-        // cam.transform.up kullanilsa sprite'lar kameraya dogru egrilir (izometrik icin yanlis).
-        // Vector3.up ile sprite'lar sahada dik durur, sadece yatay eksende kameraya bakar.
+        // Camera vektorlerini shader'a gonder (billboard icin)
         Camera cam = Camera.main;
         if (cam != null)
         {
             _instancedMaterial.SetVector(CameraRightID, cam.transform.right);
-            _instancedMaterial.SetVector(CameraUpID, Vector3.up);
+            _instancedMaterial.SetVector(CameraUpID, cam.transform.up);
         }
 
         // Bounds'u kameranin etrafinda tut (frustum culling bypass)
