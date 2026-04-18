@@ -27,6 +27,14 @@ public class PlayerStats : MonoBehaviour
     private float _runtimeDamageMultiplier;
     private float _runtimeAttackSpeedMultiplier;
 
+    // Reward card'lar ve skill tree perk'lerinin yazdığı kalıcı bonus toplamları
+    // (level'den türetilemez — save/load'da ayrı tutulur)
+    private float _permanentBonusMaxHealth;
+    private float _permanentBonusMaxMana;
+    private float _permanentBonusDamageMultiplier;
+    private float _permanentBonusAttackSpeedMultiplier;
+    private float _permanentBonusMoveSpeed;
+
     // Events
     public event Action<float, float> OnHealthChanged; // current, max
     public event Action<float, float> OnManaChanged; // current, max
@@ -55,7 +63,7 @@ public class PlayerStats : MonoBehaviour
 
     public float DamageMultiplier => _runtimeDamageMultiplier;
     public float AttackSpeedMultiplier => _runtimeAttackSpeedMultiplier;
-    public float MoveSpeed => baseData.baseMoveSpeed;
+    public float MoveSpeed => baseData.baseMoveSpeed + _permanentBonusMoveSpeed;
     
     public bool IsDead => currentHealth <= 0;
     
@@ -109,6 +117,13 @@ public class PlayerStats : MonoBehaviour
         level = baseData.startingLevel;
         currentXP = 0;
 
+        // Yeni oyun başlangıcı — kalıcı bonusları sıfırla (ör. in-game "yeni oyun" menüsü)
+        _permanentBonusMaxHealth = 0f;
+        _permanentBonusMaxMana = 0f;
+        _permanentBonusDamageMultiplier = 0f;
+        _permanentBonusAttackSpeedMultiplier = 0f;
+        _permanentBonusMoveSpeed = 0f;
+
         RecalculateDerivedStats();
         currentHealth = _runtimeMaxHealth;
         currentMana = _runtimeMaxMana;
@@ -128,10 +143,41 @@ public class PlayerStats : MonoBehaviour
     private void RecalculateDerivedStats()
     {
         int levelsAboveStart = Mathf.Max(0, level - 1);
-        _runtimeMaxHealth = baseData.maxHealth + baseData.healthPerLevel * levelsAboveStart;
-        _runtimeMaxMana = baseData.maxMana + baseData.manaPerLevel * levelsAboveStart;
-        _runtimeDamageMultiplier = baseData.baseDamageMultiplier + baseData.damagePerLevel * levelsAboveStart;
-        _runtimeAttackSpeedMultiplier = baseData.baseAttackSpeedMultiplier + baseData.attackSpeedPerLevel * levelsAboveStart;
+        _runtimeMaxHealth = baseData.maxHealth + baseData.healthPerLevel * levelsAboveStart + _permanentBonusMaxHealth;
+        _runtimeMaxMana = baseData.maxMana + baseData.manaPerLevel * levelsAboveStart + _permanentBonusMaxMana;
+        _runtimeDamageMultiplier = baseData.baseDamageMultiplier + baseData.damagePerLevel * levelsAboveStart + _permanentBonusDamageMultiplier;
+        _runtimeAttackSpeedMultiplier = baseData.baseAttackSpeedMultiplier + baseData.attackSpeedPerLevel * levelsAboveStart + _permanentBonusAttackSpeedMultiplier;
+    }
+
+    /// <summary>
+    /// Reward card'lar ve skill tree perk'leri buradan kalıcı bonus yazar.
+    /// Değerler flat olarak eklenir; çarpanlar için 0.10 = +%10.
+    /// HP/Mana tavanı yükselirse current da aynı miktarda artar.
+    /// </summary>
+    public void AddPermanentBonus(float bonusHealth, float bonusMana, float bonusDamageMult, float bonusAtkSpdMult, float bonusMoveSpeed)
+    {
+        _permanentBonusMaxHealth += bonusHealth;
+        _permanentBonusMaxMana += bonusMana;
+        _permanentBonusDamageMultiplier += bonusDamageMult;
+        _permanentBonusAttackSpeedMultiplier += bonusAtkSpdMult;
+        _permanentBonusMoveSpeed += bonusMoveSpeed;
+
+        float oldMaxHealth = _runtimeMaxHealth;
+        float oldMaxMana = _runtimeMaxMana;
+
+        RecalculateDerivedStats();
+
+        // Tavan yükseldiyse current'a aynı diff'i ekle — "heal on upgrade" davranışı
+        float healthDelta = _runtimeMaxHealth - oldMaxHealth;
+        if (healthDelta > 0f)
+            currentHealth = Mathf.Min(currentHealth + healthDelta, _runtimeMaxHealth);
+
+        float manaDelta = _runtimeMaxMana - oldMaxMana;
+        if (manaDelta > 0f)
+            currentMana = Mathf.Min(currentMana + manaDelta, _runtimeMaxMana);
+
+        OnHealthChanged?.Invoke(currentHealth, MaxHealth);
+        OnManaChanged?.Invoke(currentMana, MaxMana);
     }
     
     #region Health
@@ -324,7 +370,12 @@ public class PlayerStats : MonoBehaviour
             gold = this.gold,
             soul = this.soul,
             level = this.level,
-            currentXP = this.currentXP
+            currentXP = this.currentXP,
+            permanentBonusMaxHealth = _permanentBonusMaxHealth,
+            permanentBonusMaxMana = _permanentBonusMaxMana,
+            permanentBonusDamageMultiplier = _permanentBonusDamageMultiplier,
+            permanentBonusAttackSpeedMultiplier = _permanentBonusAttackSpeedMultiplier,
+            permanentBonusMoveSpeed = _permanentBonusMoveSpeed
         };
     }
     
@@ -338,7 +389,14 @@ public class PlayerStats : MonoBehaviour
         level = data.level;
         currentXP = data.currentXP;
 
-        // Önce level'a göre max'ları türet, sonra current'leri clamp ederek yükle
+        // Permanent bonus'ları RecalculateDerivedStats'tan ÖNCE yükle — tavan hesabı bunları içeriyor
+        _permanentBonusMaxHealth = data.permanentBonusMaxHealth;
+        _permanentBonusMaxMana = data.permanentBonusMaxMana;
+        _permanentBonusDamageMultiplier = data.permanentBonusDamageMultiplier;
+        _permanentBonusAttackSpeedMultiplier = data.permanentBonusAttackSpeedMultiplier;
+        _permanentBonusMoveSpeed = data.permanentBonusMoveSpeed;
+
+        // Level + bonus türetmesi, sonra current'leri clamp ederek yükle
         RecalculateDerivedStats();
         currentHealth = Mathf.Min(data.currentHealth, _runtimeMaxHealth);
         currentMana = Mathf.Min(data.currentMana, _runtimeMaxMana);
@@ -366,4 +424,12 @@ public class PlayerSaveData
     public int soul;
     public int level;
     public float currentXP;
+
+    // Reward card + skill tree perk'lerinden gelen kalıcı bonuslar
+    // (level'den türetilemez; ayrı saklanmalı, yoksa yükleme tavan hesabını bozar)
+    public float permanentBonusMaxHealth;
+    public float permanentBonusMaxMana;
+    public float permanentBonusDamageMultiplier;
+    public float permanentBonusAttackSpeedMultiplier;
+    public float permanentBonusMoveSpeed;
 }
