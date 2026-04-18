@@ -57,12 +57,6 @@ public class EnemyProxy
     /// <summary>Son melee saldırı zamanı — CPU tarafı cooldown için.</summary>
     public float lastMeleeAttackTime;
 
-    /// <summary>Melee mod animasyon verisi (null ise animData değişmez).</summary>
-    public SpriteAnimationData meleeAnimData;
-
-    /// <summary>Texture2DArray'de melee animasyonunun başlangıç slice'ı.</summary>
-    public uint meleeBaseSlice;
-
     public EnemyProxy(int index, EnemyData enemyData)
     {
         gpuIndex = index;
@@ -195,21 +189,18 @@ public class EnemyProxy
     }
 
     /// <summary>
-    /// Melee moda geç: animasyon verisini ve baseSlice'ı güncelle, Walk animasyonunu başlat.
+    /// Melee moda geç. Tek SO kullanıldığından animData/baseSlice değişmez;
+    /// SyncProxyAnimation "MeleeWalk"/"MeleeAttack" kliplerini oynatır.
     /// GPU tarafındaki attackRange güncellenmesi EnemyGPUManager.ProcessEnemyCombat'ta yapılır.
     /// </summary>
     public void SwitchToMeleeMode()
     {
         if (isMeleeMode) return;
         isMeleeMode = true;
-
-        if (meleeAnimData != null)
-        {
-            animData = meleeAnimData;
-            baseSlice = meleeBaseSlice;
-            currentClipIndex = -1; // Yeni animData için sıfırla
-        }
-
-        PlayAnimation("Walk");
+        // MeleeWalk varsa onu, yoksa normal Walk
+        if (animData != null && animData.GetClipIndex("MeleeWalk") >= 0)
+            PlayAnimation("MeleeWalk");
+        else
+            PlayAnimation("Walk");
     }
 }

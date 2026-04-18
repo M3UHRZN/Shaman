@@ -39,8 +39,6 @@ public class EnemyGPUManager : MonoBehaviour
     // Per-frame Texture2DArray: her slice = tek bir sprite frame
     // EnemyData → ilk frame'in slice index'i (baseSlice)
     private Dictionary<EnemyData, uint> _baseSliceMap = new Dictionary<EnemyData, uint>();
-    // Melee animasyonu için ayrı baseSlice (meleeAnimationData yoksa ranged baseSlice ile aynı)
-    private Dictionary<EnemyData, uint> _meleeBaseSliceMap = new Dictionary<EnemyData, uint>();
 
     // GPU Buffers
     private ComputeBuffer _enemyBuffer;
@@ -272,41 +270,18 @@ public class EnemyGPUManager : MonoBehaviour
             if (enemyData.animationData == null || enemyData.animationData.clips == null)
             {
                 _baseSliceMap[enemyData] = 0;
-                _meleeBaseSliceMap[enemyData] = 0;
                 continue;
             }
 
             // Bu dusman tipinin ilk frame'inin slice index'i
             _baseSliceMap[enemyData] = (uint)allSprites.Count;
 
-            // Tum klip ve frame'leri sirali ekle
-            // Siralama: [clip0_frame0, clip0_frame1, ..., clip1_frame0, ...]
-            // Proxy animasyon tick'i zaten clipIndex ve frameIndex ile dogru frame'i hesaplar
+            // Tum klip ve frame'leri sirali ekle (Walk, Attack, MeleeWalk, MeleeAttack, ...)
             foreach (var clip in enemyData.animationData.clips)
             {
                 if (clip.frames == null) continue;
                 for (int f = 0; f < clip.frames.Length; f++)
-                {
-                    allSprites.Add(clip.frames[f]); // null olabilir, asagida handle edilir
-                }
-            }
-
-            // Melee animasyon verisi — ayri ise ek slice'lar ekle, yoksa ranged baseSlice'i kullan
-            if (enemyData.meleeAnimationData != null
-                && enemyData.meleeAnimationData != enemyData.animationData
-                && enemyData.meleeAnimationData.clips != null)
-            {
-                _meleeBaseSliceMap[enemyData] = (uint)allSprites.Count;
-                foreach (var clip in enemyData.meleeAnimationData.clips)
-                {
-                    if (clip.frames == null) continue;
-                    for (int f = 0; f < clip.frames.Length; f++)
-                        allSprites.Add(clip.frames[f]);
-                }
-            }
-            else
-            {
-                _meleeBaseSliceMap[enemyData] = _baseSliceMap[enemyData];
+                    allSprites.Add(clip.frames[f]);
             }
         }
 
@@ -375,12 +350,17 @@ public class EnemyGPUManager : MonoBehaviour
 
             var slicePixels = new Color32[maxW * maxH]; // Seffaf baslangic
 
+            // Sprite'i slice'in tam ortasina yaz — boyle yapilmazsa flipX sirasinda
+            // bos seffaf kisim diger tarafa gecer ve gorsel kayar.
+            int xOff = (maxW - sw) / 2;
+            int yOff = (maxH - sh) / 2;
+
             for (int row = 0; row < sh; row++)
             {
                 for (int col = 0; col < sw; col++)
                 {
                     int srcIdx = (sy + row) * srcW + (sx + col);
-                    int dstIdx = row * maxW + col;
+                    int dstIdx = (yOff + row) * maxW + (xOff + col);
                     if (srcIdx >= 0 && srcIdx < srcPixels.Length)
                         slicePixels[dstIdx] = srcPixels[srcIdx];
                 }
@@ -439,13 +419,6 @@ public class EnemyGPUManager : MonoBehaviour
         return 0;
     }
 
-    private uint GetMeleeBaseSliceForEnemy(EnemyData data)
-    {
-        if (_meleeBaseSliceMap.TryGetValue(data, out uint baseSlice))
-            return baseSlice;
-        return GetBaseSliceForEnemy(data); // Fallback: ranged ile aynı
-    }
-
     // ===================================================================
     // SPAWN / DESPAWN
     // ===================================================================
@@ -497,8 +470,6 @@ public class EnemyGPUManager : MonoBehaviour
         proxy.position = position;
         proxy.onDeath = HandleProxyDeath;
         proxy.baseSlice = GetBaseSliceForEnemy(data);
-        proxy.meleeAnimData = data.meleeAnimationData;
-        proxy.meleeBaseSlice = GetMeleeBaseSliceForEnemy(data);
         proxy.PlayAnimation("Walk"); // Varsayilan animasyon
         _proxies[index] = proxy;
 
@@ -649,21 +620,27 @@ public class EnemyGPUManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Proxy animasyonunu GPU state'e göre eşitler (Walk ↔ Attack).
+    /// Proxy animasyonunu GPU state + isMeleeMode'a göre eşitler.
+    /// Melee modda önce "MeleeAttack"/"MeleeWalk" dener, SO'da yoksa "Attack"/"Walk"'a düşer.
     /// PlayAnimation içindeki guard sayesinde aynı klip tekrar tetiklenmez.
     /// </summary>
     private static void SyncProxyAnimation(EnemyProxy proxy)
     {
         if (proxy.animData == null) return;
 
-        if (proxy.state == 2) // Saldiri animasyonu
+        if (proxy.state == 2) // Saldiri
         {
-            if (proxy.animData.GetClipIndex("Attack") >= 0)
+            if (proxy.isMeleeMode && proxy.animData.GetClipIndex("MeleeAttack") >= 0)
+                proxy.PlayAnimation("MeleeAttack");
+            else if (proxy.animData.GetClipIndex("Attack") >= 0)
                 proxy.PlayAnimation("Attack");
         }
-        else if (proxy.state == 1) // Hareket animasyonu
+        else if (proxy.state == 1) // Hareket
         {
-            proxy.PlayAnimation("Walk");
+            if (proxy.isMeleeMode && proxy.animData.GetClipIndex("MeleeWalk") >= 0)
+                proxy.PlayAnimation("MeleeWalk");
+            else
+                proxy.PlayAnimation("Walk");
         }
     }
 
@@ -1102,18 +1079,25 @@ public class EnemyGPUManager : MonoBehaviour
             if (_cachedCamTransform != null)
             {
                 Vector3 velNorm = velocity.normalized;
+                float rightDot = Vector3.Dot(velNorm, _cachedCamTransform.right);
 
-                if (clip.directionCount > 1)
+                if (clip.directionCount >= 4)
                 {
-                    // Cok yonlu sprite: yon frame indeksini hesapla
+                    // 4+ yon: tum yonler ayri frame, flip yok
                     proxy.currentDirection = ComputeDirectionIndex(
                         velNorm, _cachedCamTransform, clip.directionCount);
                 }
+                else if (clip.directionCount == 2)
+                {
+                    // 2 yon (on/arka): direction on/arkaya gore, flipX sol/saga gore
+                    proxy.currentDirection = ComputeDirectionIndex(
+                        velNorm, _cachedCamTransform, 2);
+                    proxy.flipX = proxy.data.flipXInvert ? rightDot > 0f : rightDot < 0f;
+                }
                 else
                 {
-                    // Tek yonlu sprite: kamera sagina gore yatay flip
-                    float rightDot = Vector3.Dot(velNorm, _cachedCamTransform.right);
-                    proxy.flipX = rightDot < 0f;
+                    // 1 yon (tek sprite): sadece flipX
+                    proxy.flipX = proxy.data.flipXInvert ? rightDot > 0f : rightDot < 0f;
                 }
             }
         }

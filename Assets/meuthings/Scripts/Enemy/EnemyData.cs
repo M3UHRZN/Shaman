@@ -96,8 +96,13 @@ public class EnemyData : ScriptableObject
     public float groundYOffset = 0f;
 
     [Header("Animasyon")]
-    [Tooltip("Düşman sprite animasyon verisi — ranged modda (veya tek modlu düşmanlar için) kullanılır")]
+    [Tooltip("Tek SO'da tüm klipler: Walk, Attack, MeleeWalk (opsiyonel), MeleeAttack (opsiyonel)")]
     public SpriteAnimationData animationData;
+
+    [Tooltip("Sprite varsayılan olarak SOLA bakıyorsa işaretle — flipX mantığını tersine çevirir.\n" +
+             "İşaretsiz (default): sprite sağa bakıyor, sola gidince flip.\n" +
+             "İşaretli: sprite sola bakıyor, sağa gidince flip.")]
+    public bool flipXInvert = false;
 
     [Header("Ranged → Melee Geçiş")]
     [Tooltip("Can bu yüzdenin altına düşünce melee moda geçer. 0 = geçiş yok, 0.5 = %50 can.")]
@@ -106,9 +111,6 @@ public class EnemyData : ScriptableObject
 
     [Tooltip("Melee modunda kullanılacak saldırı menzili. GPU attackRange bu değere güncellenir.")]
     public float meleeAttackRange = 1.5f;
-
-    [Tooltip("Melee modunda kullanılacak animasyon verisi (null ise aynı animationData kullanılır)")]
-    public SpriteAnimationData meleeAnimationData;
 
     [Header("Ranged Saldırı")]
     [Tooltip("Uzak saldırı için mermi prefab. SimpleObjectPool'da kayıtlı olmalı. Null ise ranged saldırı yok.")]

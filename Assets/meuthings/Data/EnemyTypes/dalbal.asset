@@ -16,7 +16,7 @@ MonoBehaviour:
   prefab: {fileID: 4643200967849064277, guid: 69c83aee71889c5428cbd4b6adf1624d, type: 3}
   icon: {fileID: 0}
   maxHP: 200
-  moveSpeed: 4
+  moveSpeed: 11
   behaviorType: 0
   attackType: 1
   separationRadius: 1.2
@@ -33,10 +33,10 @@ MonoBehaviour:
   enemyColor: {r: 1, g: 0, b: 0, a: 1}
   visualScale: 0.3
   hitRadius: 0.5
-  groundYOffset: 1
-  animationData: {fileID: 11400000, guid: d8cab486dd71f0e47ae91bc232540314, type: 2}
+  groundYOffset: 1.5
+  animationData: {fileID: 11400000, guid: 0c20c9ea8aced544a9206ac2c8f25f8b, type: 2}
+  flipXInvert: 1
   meleeSwitchHPPercent: 0.5
   meleeAttackRange: 3
-  meleeAnimationData: {fileID: 11400000, guid: 2ce4862dc02621244bcfca7319d34365, type: 2}
   rangedProjectilePrefab: {fileID: 1906560575672793730, guid: 38a12d4828a8cc049bd96619aaed8a73, type: 3}
   rangedProjectileSpeed: 8
