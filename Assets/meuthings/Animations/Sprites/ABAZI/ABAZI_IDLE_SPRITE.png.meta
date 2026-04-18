@@ -1,0 +1,720 @@
+fileFormatVersion: 2
+guid: 81ab87d7dc6ea7b48821708ba8fb9e16
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 0
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 4096
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 2
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 6633
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2581fed7c6b99a44b9c2ab72f8309c2f
+      internalID: 85120798
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_1
+      rect:
+        serializedVersion: 2
+        x: 825
+        y: 6633
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0d913a8aa6e42cc49ad51dcfef8526e7
+      internalID: -1473834463
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_2
+      rect:
+        serializedVersion: 2
+        x: 1650
+        y: 6633
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ffa9d2cb86991a04dbd884e45176ccbd
+      internalID: -1548517137
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_3
+      rect:
+        serializedVersion: 2
+        x: 2475
+        y: 6633
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: becd9a4168b2296459687421ddfaeb2d
+      internalID: 1999722525
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_4
+      rect:
+        serializedVersion: 2
+        x: 3300
+        y: 6633
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2dc49d1be8858ce4baec71a5a0aacf1f
+      internalID: -667417351
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_5
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 4975
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c1f1a00299eec5048953d580458fdf0b
+      internalID: -1262079871
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_6
+      rect:
+        serializedVersion: 2
+        x: 825
+        y: 4975
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a272dc189ebd23a4da0f0cb54c9c8766
+      internalID: -537947842
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_7
+      rect:
+        serializedVersion: 2
+        x: 1650
+        y: 4975
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cc6dc4965171a9644ac7c780ec74aecc
+      internalID: 758827283
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_8
+      rect:
+        serializedVersion: 2
+        x: 2475
+        y: 4975
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b6e04acc49ede7048b9e69e63ba1b862
+      internalID: 1511862888
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_9
+      rect:
+        serializedVersion: 2
+        x: 3300
+        y: 4975
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 91adb151d49950c4a8668d04e52239d6
+      internalID: -735674716
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_10
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 3317
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ff000cd7ca5c9494a9d94cafd1a96460
+      internalID: -51216088
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_11
+      rect:
+        serializedVersion: 2
+        x: 825
+        y: 3317
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ef505c8f2dea8154cbf874e9aa53a950
+      internalID: 1129849234
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_12
+      rect:
+        serializedVersion: 2
+        x: 1650
+        y: 3317
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 411699f5f07e2094ea544d3e6526786d
+      internalID: -1168533253
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_13
+      rect:
+        serializedVersion: 2
+        x: 2475
+        y: 3317
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b71eab5330ca8ed439fc298d99c8c862
+      internalID: 1826398602
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_14
+      rect:
+        serializedVersion: 2
+        x: 3300
+        y: 3317
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1fcea5ec31835c942ab7c8cc79d252b9
+      internalID: 169751923
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_15
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1659
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4b7d106d4cd9aa04f9db3cb7329904f6
+      internalID: 1590778704
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_16
+      rect:
+        serializedVersion: 2
+        x: 825
+        y: 1659
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b61d12d49f06ff4478c87812402ee8a1
+      internalID: 403676993
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_17
+      rect:
+        serializedVersion: 2
+        x: 1650
+        y: 1659
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ba1eec7291a151346b89f328c260b7c2
+      internalID: 1934586180
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_18
+      rect:
+        serializedVersion: 2
+        x: 2475
+        y: 1659
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fdd6e576d9bafb042a093fc012d0e0df
+      internalID: 256087653
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_19
+      rect:
+        serializedVersion: 2
+        x: 3300
+        y: 1659
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4b65751cd0e06904180f7cf13e4adb65
+      internalID: 126251495
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_20
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d68d87bd139ddc344854813d340fdfcf
+      internalID: 323669487
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_21
+      rect:
+        serializedVersion: 2
+        x: 825
+        y: 1
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fd9b5ace15a1fe2498f9dcfdde89c2a8
+      internalID: 438170
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_22
+      rect:
+        serializedVersion: 2
+        x: 1650
+        y: 1
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 532f3cb76802c7d49bb4917e04d9d6af
+      internalID: -1176227446
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_23
+      rect:
+        serializedVersion: 2
+        x: 2475
+        y: 1
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 924b62b96ab4e7d439251d02847667fa
+      internalID: 2134043388
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ABAZI_IDLE_SPRITE_24
+      rect:
+        serializedVersion: 2
+        x: 3300
+        y: 1
+        width: 825
+        height: 1658
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 503c06ac67541c04c9e24893668e7911
+      internalID: -5508467
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 741c4f060a839e04683aa6cc4e70d4a6
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries:
+      - key: SpriteEditor.SliceSettings
+        value: '{"sliceOnImport":false,"gridCellCount":{"x":5.0,"y":5.0},"gridSpriteSize":{"x":825.0,"y":1658.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":0.0,"y":0.0},"pivot":{"x":0.5,"y":0.5},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":0,"pivotUnitMode":0,"slicingType":2,"keepEmptyRects":false,"isAlternate":false}'
+    nameFileIdTable:
+      ABAZI_IDLE_SPRITE_0: 85120798
+      ABAZI_IDLE_SPRITE_1: -1473834463
+      ABAZI_IDLE_SPRITE_10: -51216088
+      ABAZI_IDLE_SPRITE_11: 1129849234
+      ABAZI_IDLE_SPRITE_12: -1168533253
+      ABAZI_IDLE_SPRITE_13: 1826398602
+      ABAZI_IDLE_SPRITE_14: 169751923
+      ABAZI_IDLE_SPRITE_15: 1590778704
+      ABAZI_IDLE_SPRITE_16: 403676993
+      ABAZI_IDLE_SPRITE_17: 1934586180
+      ABAZI_IDLE_SPRITE_18: 256087653
+      ABAZI_IDLE_SPRITE_19: 126251495
+      ABAZI_IDLE_SPRITE_2: -1548517137
+      ABAZI_IDLE_SPRITE_20: 323669487
+      ABAZI_IDLE_SPRITE_21: 438170
+      ABAZI_IDLE_SPRITE_22: -1176227446
+      ABAZI_IDLE_SPRITE_23: 2134043388
+      ABAZI_IDLE_SPRITE_24: -5508467
+      ABAZI_IDLE_SPRITE_3: 1999722525
+      ABAZI_IDLE_SPRITE_4: -667417351
+      ABAZI_IDLE_SPRITE_5: -1262079871
+      ABAZI_IDLE_SPRITE_6: -537947842
+      ABAZI_IDLE_SPRITE_7: 758827283
+      ABAZI_IDLE_SPRITE_8: 1511862888
+      ABAZI_IDLE_SPRITE_9: -735674716
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

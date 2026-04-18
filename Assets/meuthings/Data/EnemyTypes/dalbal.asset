@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d09d662f86d88b640bd12521d9dd9f1d, type: 3}
+  m_Name: dalbal
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyData
+  enemyName: abazi
+  prefab: {fileID: 4643200967849064277, guid: 69c83aee71889c5428cbd4b6adf1624d, type: 3}
+  icon: {fileID: 0}
+  maxHP: 200
+  moveSpeed: 4
+  behaviorType: 0
+  attackType: 1
+  separationRadius: 1.2
+  separationForce: 3
+  towerDetectionRange: 10
+  attackRange: 8
+  towerDamage: 5
+  playerDamage: 2
+  goldReward: 5
+  soulReward: 1
+  xpReward: 10
+  attackSpeed: 1
+  lootTable: {fileID: 11400000, guid: 58693ad63fc5a5945883d76a5ab6e7dd, type: 2}
+  enemyColor: {r: 1, g: 0, b: 0, a: 1}
+  visualScale: 0.3
+  hitRadius: 0.5
+  groundYOffset: 1
+  animationData: {fileID: 11400000, guid: d8cab486dd71f0e47ae91bc232540314, type: 2}
+  meleeSwitchHPPercent: 0.5
+  meleeAttackRange: 3
+  meleeAnimationData: {fileID: 11400000, guid: 2ce4862dc02621244bcfca7319d34365, type: 2}
+  rangedProjectilePrefab: {fileID: 1906560575672793730, guid: 38a12d4828a8cc049bd96619aaed8a73, type: 3}
+  rangedProjectileSpeed: 8
