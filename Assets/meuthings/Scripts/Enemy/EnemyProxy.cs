@@ -35,6 +35,12 @@ public class EnemyProxy
     public bool isPlaying;
     public uint baseSlice;           // Texture2DArray'deki ilk frame'in slice index'i
 
+    /// <summary>
+    /// Yatay flip — directionCount==1 sprite'larda hareket yonune gore shader'a gecilir.
+    /// directionCount > 1 durumunda kullanilmaz (ayri yon frame'leri var).
+    /// </summary>
+    public bool flipX;
+
     // ===================================================================
     // Ranged / Melee geçiş sistemi
     // ===================================================================

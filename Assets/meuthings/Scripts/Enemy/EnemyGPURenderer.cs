@@ -57,7 +57,7 @@ public class EnemyGPURenderer : MonoBehaviour
         public Vector3 position;   // 12 bytes
         public float scale;        // 4 bytes
         public uint textureSlice;  // 4 bytes (Texture2DArray slice = frame index)
-        public uint _pad0;         // 4 bytes (alignment padding)
+        public uint flipX;         // 4 bytes (0=normal, 1=yatay cevir)
         public uint _pad1;         // 4 bytes
         public uint _pad2;         // 4 bytes
         public Vector4 color;      // 16 bytes
@@ -279,12 +279,14 @@ public class EnemyGPURenderer : MonoBehaviour
             _bufferDirty = false;
         }
 
-        // Camera vektorlerini shader'a gonder (billboard icin)
+        // Y-Billboard: sag = kamera sagi, yukari = DUNYA yukari (Vector3.up).
+        // cam.transform.up kullanilsa sprite'lar kameraya dogru egrilir (izometrik icin yanlis).
+        // Vector3.up ile sprite'lar sahada dik durur, sadece yatay eksende kameraya bakar.
         Camera cam = Camera.main;
         if (cam != null)
         {
             _instancedMaterial.SetVector(CameraRightID, cam.transform.right);
-            _instancedMaterial.SetVector(CameraUpID, cam.transform.up);
+            _instancedMaterial.SetVector(CameraUpID, Vector3.up);
         }
 
         // Bounds'u kameranin etrafinda tut (frustum culling bypass)

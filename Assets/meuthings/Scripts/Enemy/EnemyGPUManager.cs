@@ -1037,6 +1037,7 @@ public class EnemyGPUManager : MonoBehaviour
             renderArr[count].position = proxy.position;
             renderArr[count].scale = scale;
             renderArr[count].textureSlice = frameSlice;
+            renderArr[count].flipX = proxy.flipX ? 1u : 0u;
             renderArr[count].color = new Vector4(1f, 1f, 1f, 1f);
 
             // Hasar flash efekti
@@ -1085,26 +1086,34 @@ public class EnemyGPUManager : MonoBehaviour
             }
         }
 
-        // --- YON GUNCELLEME (velocity bazli, kamera-relative) ---
-        if (clip.directionCount > 1)
+        // --- YON + FLIPX GUNCELLEME (velocity bazli, kamera-relative) ---
+        Vector3 velocity = _enemyDataCPU[proxy.gpuIndex].velocity;
+        velocity.y = 0f;
+
+        if (velocity.sqrMagnitude > 0.01f)
         {
-            // GPU readback'ten gelen velocity
-            Vector3 vel = _enemyDataCPU[proxy.gpuIndex].velocity;
-            vel.y = 0f;
-
-            if (vel.sqrMagnitude > 0.01f)
+            // Kamera transform'unu frame basina 1 kez cache'le
+            if (_camCacheFrame != Time.frameCount)
             {
-                // Kamera transform'unu frame basina 1 kez cache'le
-                if (_camCacheFrame != Time.frameCount)
-                {
-                    _camCacheFrame = Time.frameCount;
-                    _cachedCamTransform = Camera.main?.transform;
-                }
+                _camCacheFrame = Time.frameCount;
+                _cachedCamTransform = Camera.main?.transform;
+            }
 
-                if (_cachedCamTransform != null)
+            if (_cachedCamTransform != null)
+            {
+                Vector3 velNorm = velocity.normalized;
+
+                if (clip.directionCount > 1)
                 {
+                    // Cok yonlu sprite: yon frame indeksini hesapla
                     proxy.currentDirection = ComputeDirectionIndex(
-                        vel.normalized, _cachedCamTransform, clip.directionCount);
+                        velNorm, _cachedCamTransform, clip.directionCount);
+                }
+                else
+                {
+                    // Tek yonlu sprite: kamera sagina gore yatay flip
+                    float rightDot = Vector3.Dot(velNorm, _cachedCamTransform.right);
+                    proxy.flipX = rightDot < 0f;
                 }
             }
         }
