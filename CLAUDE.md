@@ -52,6 +52,8 @@ Assets/meuthings/Scripts/
 ├── Animation/           # SpriteAnimationData, SpriteAnimationDataConfig (asset builder),
 │                        # SpriteAnimationEntity, SpriteAnimationManager
 ├── Player/              # PlayerStats.cs, PlayerData.cs, PlayerInteractor.cs, IInteractable.cs
+│                        # PlayerSkillTreeData, PlayerSkillTreeManager, PlayerPerkData
+│                        # LevelRewardManager, LevelRewardData, LevelRewardPoolData, StatBuffRewardData
 ├── Combat/              # CombatManager, PlayerAttackManager, PlayerAttackUpgradeManager,
 │                        # PlayerAttackUpgradeTester, ProjectileManager, IProjectileTick
 │   └── Attacks/         # AttackBehaviour, AttackData, AttackFactory, AttackFactoryRegistry
@@ -73,10 +75,12 @@ Assets/meuthings/Scripts/
 │                        # InventorySaveData
 ├── SafeZone/            # SafeZone.cs, SafeZoneEnemyRepeller.cs
 ├── WorldEvent/          # RitualManager, RitualNPC, RitualBoundary, RitualUI, RitualData,
-│                        # SkillTreeInteractable
+│                        # SkillTreeInteractable, PlayerSkillTreeInteractable
 ├── UI/                  # SkillTreeUI, SkillTreeNodeUI, SkillTreeBezierLine
+│                        # PlayerSkillTreeUI, PlayerSkillTreeNodeUI
+│                        # LevelRewardUI, LevelRewardCardUI
 │                        # DamageNumberManager, DamageNumber, RuntimePanelActivator
-├── Editor/              # SkillTreeEditorWindow
+├── Editor/              # SkillTreeEditorWindow, PlayerSkillTreeEditorWindow
 └── Utils/               # SpatialGrid, SimpleObjectPool, SaveManager, PerformanceStats,
                          # AdvancedBillboard, AutoSceneSetup (editor)
 # Scripts/ kök dosyaları:
@@ -267,6 +271,8 @@ LevelRewardManager:         (none — fires via callback to LevelRewardUI)
 25. **SaveManager kayıt kapsamı**: `GameSaveData` şu alt blokları kapsar — `PlayerSaveData`, `BuildingSaveData` (`List<TowerSaveData>`), `PlayerAttackUpgradeSaveData`, `InventorySaveData`, `TowerTypeUpgradeSaveData`, `FusionUnlockSaveData`, `PlayerSkillTreeSaveData`. Yeni kalıcı sistem eklerken buraya yeni alan + serialize/deserialize eklenmeli.
 26. **StatPerk load path**: `PlayerSkillTreeManager.UnlockNodeWithoutCost` kasıtlı olarak `StatPerk` tipini `ApplyNode`'dan atlar — `PlayerStats.LoadSaveData` perm bonus toplamlarını zaten geri yükler, tekrar uygulamak double-count yaratır. `AttackUnlock` ve `AttackTierUpgrade` hâlâ uygulanır (tier guard varsa).
 27. **PlayerSkillTreeNodeUI prefab**: Tower'ın `SkillTreeNodeUI` prefabını KULLANMA — component tipi farklı (`PlayerSkillTreeNodeUI` gerekiyor). Ayrı prefab oluştur.
+28. **Panel-on-same-GO Awake tuzağı**: `PlayerSkillTreeUI` (ve benzer "panel hem GO hem referans" kalıpları) `Awake`'de `_skillTreePanel.SetActive(false)` ÇAĞIRMAMALI — GO inactive başlarsa `OpenSkillTree` içindeki `SetActive(true)` Awake'i tetikler, Awake de tekrar `SetActive(false)` yapar → panel açılmaz. Paneli inspector'da kapalı bırak, Awake'de sadece event/listener kurulumu yap.
+29. **PlayerAttackUpgradeData save/load**: Yeni upgrade SO'ları `PlayerAttackUpgradeManager._availableUpgrades` inspector listesine MUTLAKA eklenmeli. `LoadSaveData` kayıttan gelen tier'ları `GetUpgradeData(attackName, tier)` ile çözümler — listede yoksa upgrade yüklenmez. Skill tree'deki `AttackTierUpgrade` node'un referans verdiği SO da bu listede olmak zorunda.
 
 ---
 
