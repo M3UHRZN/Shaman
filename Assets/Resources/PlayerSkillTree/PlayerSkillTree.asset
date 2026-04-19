@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e31caf7fb3082894e96df56e8c3e2916, type: 3}
+  m_Name: PlayerSkillTree
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSkillTreeData
+  nodes:
+  - nodeId: node_0
+    displayName: Yeni Node
+    description: 
+    icon: {fileID: 0}
+    type: 0
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 0}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds: []
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: -44, y: -161}
+  - nodeId: node_1
+    displayName: Yeni Node
+    description: 
+    icon: {fileID: 0}
+    type: 2
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 0}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds: []
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: 459, y: -130}
+  - nodeId: node_2
+    displayName: Yeni Node
+    description: 
+    icon: {fileID: 0}
+    type: 1
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 0}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds: []
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: -243.63632, y: -392.72723}
+  - nodeId: node_3
+    displayName: Yeni Node
+    description: 
+    icon: {fileID: 0}
+    type: 2
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 0}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds: []
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: 149.0909, y: -450.90903}
+  lineCurvature: 0.5
+  lineWidth: 3
+  lineLockedColor: {r: 0.35, g: 0.35, b: 0.35, a: 0.5}
+  lineUnlockedColor: {r: 0.3, g: 0.9, b: 0.4, a: 0.9}

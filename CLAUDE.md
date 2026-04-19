@@ -167,7 +167,7 @@ For MonoBehaviour entities (player, NPC), use `SpriteAnimationEntity.PlayAnimati
 | -100 | `PlayerStats`, `CombatManager`, `GridSystem`, `SpatialGrid`, `SimpleObjectPool`, `PlayerInventory` |
 | -80  | `EnemyGPUManager`, `EnemyManager` |
 | -50  | `BuildingManager`, `PlayerInteractor` |
-| 0    | `EnemySpawner`, `TowerDamageCoordinator`, `TowerUpgradeManager`, `PlayerAttackUpgradeManager`, `RitualManager`, `TowerTypeUpgradeManager`, `FusionUnlockManager`, `DamageNumberManager` |
+| 0    | `EnemySpawner`, `TowerDamageCoordinator`, `TowerUpgradeManager`, `PlayerAttackUpgradeManager`, `RitualManager`, `TowerTypeUpgradeManager`, `FusionUnlockManager`, `DamageNumberManager`, `LevelRewardManager`, `PlayerSkillTreeManager` |
 | DDOL | `SaveManager` |
 
 ---
@@ -189,6 +189,8 @@ TowerTypeUpgradeManager:    OnTypeUpgradeUnlocked(TowerData, TowerUpgradeData) /
 FusionUnlockManager:        OnFusionUnlocked(TowerFusionData)              // static
 SafeZone:                   OnPlayerInSafeZone(bool)                        // static
 PlayerInventory:            OnItemChanged(ItemData, int)                    // static
+PlayerSkillTreeManager:     OnPlayerNodeUnlocked(PlayerSkillNode)           // static
+LevelRewardManager:         (none — fires via callback to LevelRewardUI)
 ```
 
 ---
@@ -224,7 +226,9 @@ PlayerInventory:            OnItemChanged(ItemData, int)                    // s
 | Animation | `SpriteAnimationData.cs`, `SpriteAnimationDataConfig.cs`, `SpriteAnimationEntity.cs`, `SpriteAnimationManager.cs` |
 | Items | `ItemData.cs`, `LootTableData.cs`, `PlayerInventory.cs`, `WorldPickup.cs`, `EnemyLootDropper.cs` |
 | Safe Zone | `SafeZone.cs`, `SafeZoneEnemyRepeller.cs` |
-| Skill Tree UI | `SkillTreeUI.cs`, `SkillTreeNodeUI.cs`, `SkillTreeBezierLine.cs`, `SkillTreeInteractable.cs` |
+| Tower Skill Tree UI | `SkillTreeUI.cs`, `SkillTreeNodeUI.cs`, `SkillTreeBezierLine.cs`, `SkillTreeInteractable.cs` |
+| Player Skill Tree | `PlayerSkillTreeManager.cs`, `PlayerSkillTreeData.cs`, `PlayerPerkData.cs`, `PlayerSkillTreeUI.cs`, `PlayerSkillTreeNodeUI.cs`, `PlayerSkillTreeInteractable.cs` |
+| Level-Up Rewards | `LevelRewardManager.cs`, `LevelRewardData.cs`, `LevelRewardPoolData.cs`, `StatBuffRewardData.cs`, `LevelRewardUI.cs`, `LevelRewardCardUI.cs` |
 | World Events | `RitualManager.cs`, `RitualData.cs`, `RitualNPC.cs`, `RitualBoundary.cs`, `RitualUI.cs` |
 | Input | `ShamanInput.inputactions`, `IsometricCharacterController.cs` |
 | Save/Load | `SaveManager.cs`, `PlayerSaveData.cs`, `TowerSaveData.cs` |
@@ -260,7 +264,9 @@ PlayerInventory:            OnItemChanged(ItemData, int)                    // s
 22. **EnemyProjectile pooling**: Ranged düşman mermileri `SimpleObjectPool` üzerinden spawn edilir — prefab pool listesine eklenmeli ve `IPoolable` implement etmeli. Havuz anahtarı `prefab.name`.
 23. **SpriteAnimationDataConfig**: `SpriteAnimationData` SO'larını el ile düzenlemek yerine Config SO'sunu doldurup "SO Oluştur" ile üret (menuName: `Animation/Sprite Anim Config`).
 24. **AutoSceneSetup**: Editor'de sahne açıldığında `ObjectPool` GO'sunu otomatik oluşturur (`#if UNITY_EDITOR`). Runtime'da çalışmaz — playmode öncesi sahnede manuel kontrol gerekebilir.
-25. **SaveManager kayıt kapsamı**: `GameSaveData` şu alt blokları kapsar — `PlayerSaveData`, `BuildingSaveData` (`List<TowerSaveData>`), `PlayerAttackUpgradeSaveData`, `InventorySaveData`, `TowerTypeUpgradeSaveData`, `FusionUnlockSaveData`. Yeni kalıcı sistem eklerken buraya yeni alan + serialize/deserialize eklenmeli.
+25. **SaveManager kayıt kapsamı**: `GameSaveData` şu alt blokları kapsar — `PlayerSaveData`, `BuildingSaveData` (`List<TowerSaveData>`), `PlayerAttackUpgradeSaveData`, `InventorySaveData`, `TowerTypeUpgradeSaveData`, `FusionUnlockSaveData`, `PlayerSkillTreeSaveData`. Yeni kalıcı sistem eklerken buraya yeni alan + serialize/deserialize eklenmeli.
+26. **StatPerk load path**: `PlayerSkillTreeManager.UnlockNodeWithoutCost` kasıtlı olarak `StatPerk` tipini `ApplyNode`'dan atlar — `PlayerStats.LoadSaveData` perm bonus toplamlarını zaten geri yükler, tekrar uygulamak double-count yaratır. `AttackUnlock` ve `AttackTierUpgrade` hâlâ uygulanır (tier guard varsa).
+27. **PlayerSkillTreeNodeUI prefab**: Tower'ın `SkillTreeNodeUI` prefabını KULLANMA — component tipi farklı (`PlayerSkillTreeNodeUI` gerekiyor). Ayrı prefab oluştur.
 
 ---
 
@@ -300,6 +306,8 @@ Assets/Resources/
 ├── Player/           ← PlayerData SO'ları
 ├── PlayerAttacks/    ← Player AttackData SO'ları
 ├── PlayerUpgrades/   ← PlayerAttackUpgradeData SO'ları
+├── PlayerSkillTree/  ← PlayerSkillTreeData SO + PlayerPerkData SO'ları
+├── LevelRewards/     ← LevelRewardPoolData SO + StatBuffRewardData SO'ları
 ├── TowerData/        ← TowerData SO'ları
 ├── TowerUpgrades/    ← TowerUpgradeData SO'ları
 ├── DOTweenSettings.asset

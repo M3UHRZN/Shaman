@@ -35,7 +35,8 @@
       "Bash(grep:*)",
       "Bash(find C:UsersmetinDocumentsunityShamanAssets -name *.shadergraph -o -name *Sprite*Shader* -o -name *sprite*shader*)",
       "mcp__UnityMCP__execute_menu_item",
-      "mcp__UnityMCP__validate_script"
+      "mcp__UnityMCP__validate_script",
+      "mcp__UnityMCP__get_sha"
     ]
   }
 }
