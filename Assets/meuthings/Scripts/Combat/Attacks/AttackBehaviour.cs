@@ -3,6 +3,12 @@ using UnityEngine;
 public abstract class AttackBehaviour : MonoBehaviour
 {
     protected float currentCooldown;
+
+    // Bu attack'a özgü kalıcı upgrade çarpanları (PlayerAttackUpgradeData ile güncellenir)
+    private float _localDamageMultiplier = 1f;
+    private float _localCooldownMultiplier = 1f;
+    private float _localRangeBonus = 0f;
+    private int   _localProjectileBonus = 0;
     
     // Abstract Properties that concrete classes must implement
     public abstract AttackData BaseData { get; }
@@ -117,11 +123,18 @@ public abstract class AttackBehaviour : MonoBehaviour
     }
 
     /// <summary>
-    /// Global upgrade uygulandığında çağrılır. Alt sınıflar override edebilir.
+    /// Per-attack upgrade uygulandığında çağrılır.
+    /// targetAttackName bu attack ile eşleşiyorsa local multiplier'ları günceller.
     /// </summary>
     public virtual void OnGlobalUpgradeApplied(PlayerAttackUpgradeData upgrade)
     {
-        // Alt sınıflar override edebilir
+        if (upgrade == null || BaseData == null) return;
+        if (upgrade.targetAttackName != BaseData.attackName) return;
+
+        _localDamageMultiplier   *= upgrade.damageMultiplier;
+        _localCooldownMultiplier *= upgrade.cooldownMultiplier;
+        _localRangeBonus         += upgrade.rangeBonus;
+        _localProjectileBonus    += upgrade.projectileCountBonus;
     }
 
     #region Effective Stats (with Global Upgrade Multipliers)
@@ -133,16 +146,13 @@ public abstract class AttackBehaviour : MonoBehaviour
     {
         float baseDmg = BaseData.baseDamage;
 
-        // Karakter progression damage multiplier (level'a göre artan)
+        baseDmg *= _localDamageMultiplier;
+
         if (PlayerStats.Instance != null)
-        {
             baseDmg *= PlayerStats.Instance.DamageMultiplier;
-        }
 
         if (PlayerAttackManager.Instance != null)
-        {
             baseDmg *= PlayerAttackManager.Instance.GlobalDamageMultiplier;
-        }
 
         return baseDmg;
     }
@@ -154,16 +164,13 @@ public abstract class AttackBehaviour : MonoBehaviour
     {
         float cd = BaseData.baseCooldown;
 
-        if (PlayerAttackManager.Instance != null)
-        {
-            cd *= PlayerAttackManager.Instance.GlobalCooldownMultiplier;
-        }
+        cd *= _localCooldownMultiplier;
 
-        // Attack speed ↑ → cooldown ↓ (division)
+        if (PlayerAttackManager.Instance != null)
+            cd *= PlayerAttackManager.Instance.GlobalCooldownMultiplier;
+
         if (PlayerStats.Instance != null && PlayerStats.Instance.AttackSpeedMultiplier > 0f)
-        {
             cd /= PlayerStats.Instance.AttackSpeedMultiplier;
-        }
 
         return cd;
     }
@@ -175,10 +182,10 @@ public abstract class AttackBehaviour : MonoBehaviour
     {
         float range = BaseData.baseRange;
 
+        range += _localRangeBonus;
+
         if (PlayerAttackManager.Instance != null)
-        {
             range += PlayerAttackManager.Instance.GlobalRangeBonus;
-        }
 
         return range;
     }

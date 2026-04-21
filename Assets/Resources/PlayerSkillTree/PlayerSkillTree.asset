@@ -25,7 +25,7 @@ MonoBehaviour:
     goldCost: 300
     soulCost: 2
     itemCosts: []
-    uiPosition: {x: -217.77777, y: 302.22223}
+    uiPosition: {x: -218.88889, y: 302.22223}
   - nodeId: root_upgrade
     displayName: "Nova Ustal\u0131\u011F\u0131 I"
     description: "NovaPulse hasar\u0131 +%25"
@@ -34,11 +34,12 @@ MonoBehaviour:
     targetAttackData: {fileID: 0}
     targetUpgradeData: {fileID: 11400000, guid: 4826e910d9ae88446823c9697002db21, type: 2}
     targetPerkData: {fileID: 0}
-    prerequisiteNodeIds: []
+    prerequisiteNodeIds:
+    - node_5
     goldCost: 200
     soulCost: 0
     itemCosts: []
-    uiPosition: {x: 220, y: 300}
+    uiPosition: {x: 222.77779, y: 300}
   - nodeId: def_perk
     displayName: Demir Kalp
     description: Max HP +50
@@ -52,7 +53,7 @@ MonoBehaviour:
     goldCost: 300
     soulCost: 1
     itemCosts: []
-    uiPosition: {x: -220, y: 550}
+    uiPosition: {x: -220, y: 548.8889}
   - nodeId: off_perk
     displayName: "K\u0131l\u0131\xE7 Ustas\u0131"
     description: "T\xFCm sald\u0131r\u0131larda +%10 hasar"
@@ -66,7 +67,7 @@ MonoBehaviour:
     goldCost: 400
     soulCost: 2
     itemCosts: []
-    uiPosition: {x: 220, y: 552.2222}
+    uiPosition: {x: 218.88889, y: 552.2222}
   - nodeId: capstone_perk
     displayName: "H\u0131zl\u0131 Vuru\u015F"
     description: "Sald\u0131r\u0131 h\u0131z\u0131 +%10 (her iki dal\u0131 gerektirir)"
@@ -82,7 +83,47 @@ MonoBehaviour:
     soulCost: 5
     itemCosts: []
     uiPosition: {x: 0, y: 800}
-  lineCurvature: 0.5
-  lineWidth: 3
+  - nodeId: node_5
+    displayName: Nova Pulse
+    description: 
+    icon: {fileID: 0}
+    type: 0
+    targetAttackData: {fileID: 11400000, guid: eaf672029352984479aa3b48a1e1a0c0, type: 2}
+    targetUpgradeData: {fileID: 0}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds: []
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: 217.77779, y: 58.88889}
+  - nodeId: node_6
+    displayName: Mortar
+    description: "fazla patlay\u0131c\u0131 bir \u015Fey"
+    icon: {fileID: 1238643973, guid: 47a5cde8da1ccea4aaeb89af63a68530, type: 3}
+    type: 0
+    targetAttackData: {fileID: 11400000, guid: b15dfd7197407dd49adfea5f8b9fd0dd, type: 2}
+    targetUpgradeData: {fileID: 0}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds: []
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: -947.1428, y: -70.55556}
+  - nodeId: node_7
+    displayName: Yeni Node
+    description: 
+    icon: {fileID: 0}
+    type: 2
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 0}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds:
+    - node_6
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: -923.3333, y: 241.66666}
+  lineCurvature: 0
+  lineWidth: 10
   lineLockedColor: {r: 0.35, g: 0.35, b: 0.35, a: 0.5}
   lineUnlockedColor: {r: 0.3, g: 0.9, b: 0.4, a: 0.9}

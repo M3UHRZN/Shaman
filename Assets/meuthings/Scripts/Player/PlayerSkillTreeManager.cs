@@ -97,18 +97,27 @@ public class PlayerSkillTreeManager : MonoBehaviour
         switch (node.type)
         {
             case PlayerSkillNodeType.AttackUnlock:
-                if (node.targetAttackData != null && PlayerAttackManager.Instance != null)
-                    PlayerAttackManager.Instance.AddAttack(node.targetAttackData);
+                if (node.targetAttackData == null)
+                    { Debug.LogWarning($"[SkillTree] '{node.nodeId}': targetAttackData atanmamış!"); break; }
+                if (PlayerAttackManager.Instance == null)
+                    { Debug.LogWarning("[SkillTree] PlayerAttackManager.Instance null — AttackUnlock uygulanamadı."); break; }
+                PlayerAttackManager.Instance.AddAttack(node.targetAttackData);
                 break;
 
             case PlayerSkillNodeType.AttackTierUpgrade:
-                if (node.targetUpgradeData != null && PlayerAttackUpgradeManager.Instance != null)
-                    PlayerAttackUpgradeManager.Instance.ApplyUpgrade(node.targetUpgradeData);
+                if (node.targetUpgradeData == null)
+                    { Debug.LogWarning($"[SkillTree] '{node.nodeId}': targetUpgradeData atanmamış!"); break; }
+                if (PlayerAttackUpgradeManager.Instance == null)
+                    { Debug.LogWarning("[SkillTree] PlayerAttackUpgradeManager.Instance null — upgrade uygulanamadı."); break; }
+                PlayerAttackUpgradeManager.Instance.ApplyUpgrade(node.targetUpgradeData);
                 break;
 
             case PlayerSkillNodeType.StatPerk:
-                if (node.targetPerkData != null && PlayerStats.Instance != null)
-                    node.targetPerkData.Apply(PlayerStats.Instance);
+                if (node.targetPerkData == null)
+                    { Debug.LogWarning($"[SkillTree] '{node.nodeId}': targetPerkData atanmamış!"); break; }
+                if (PlayerStats.Instance == null)
+                    { Debug.LogWarning("[SkillTree] PlayerStats.Instance null — perk uygulanamadı."); break; }
+                node.targetPerkData.Apply(PlayerStats.Instance);
                 break;
         }
     }

@@ -10,13 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4ce2181feeb6bab4390746dbc230dfa5, type: 3}
-  m_Name: Motar
+  m_Name: Explosive Bolt
   m_EditorClassIdentifier: Assembly-CSharp::ExplosiveProjectileData
   attackName: Explosive Bolt
   icon: {fileID: 0}
   visualPrefab: {fileID: 1906560575672793730, guid: 709e5f6ca0edcb94d9d7bb45f424f7e5, type: 3}
   baseDamage: 0
-  baseCooldown: 15
+  baseCooldown: 4
   baseRange: 20
   projectileCount: 1
   delayBetweenShots: 0.1
