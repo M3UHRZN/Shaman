@@ -6016,6 +6016,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAttackManager
   initialAttacks:
   - {fileID: 11400000, guid: b0b4766b4a55ba2439a64b6de6a77ab7, type: 2}
+  - {fileID: 11400000, guid: acbc6cda149530d4194b2e12ae3e2a60, type: 2}
+  - {fileID: 11400000, guid: 691889756269e4b408537d8ca8a40987, type: 2}
   activeAttacks: []
 --- !u!114 &1371272577
 MonoBehaviour:
@@ -6661,9 +6663,9 @@ MonoBehaviour:
   - prefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
     amount: 200
   - prefab: {fileID: 1906560575672793730, guid: 7dc7d4da1f4c02549b0b9074ed613fd4, type: 3}
-    amount: 200
+    amount: 199
   - prefab: {fileID: 1906560575672793730, guid: 709e5f6ca0edcb94d9d7bb45f424f7e5, type: 3}
-    amount: 50
+    amount: 500
   - prefab: {fileID: 2142037243632381849, guid: 126a59b3f436e3f4e9b1d17b217d8ab7, type: 3}
     amount: 50
   - prefab: {fileID: 1906560575672793730, guid: 38a12d4828a8cc049bd96619aaed8a73, type: 3}

@@ -15,7 +15,7 @@ MonoBehaviour:
   attackName: "Pompal\u0131"
   icon: {fileID: 0}
   visualPrefab: {fileID: 0}
-  baseDamage: 10
+  baseDamage: 50
   baseCooldown: 3
   baseRange: 15
   projectileCount: 7

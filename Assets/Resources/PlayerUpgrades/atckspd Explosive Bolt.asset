@@ -15,7 +15,7 @@ MonoBehaviour:
   upgradeName: mortar damage
   tier: 1
   description: 
-  targetAttackName: "BaseB\xFCy\xFC"
+  targetAttackName: Explosive Bolt
   requiredPlayerLevel: 1
   requiredPreviousTier: 0
   goldCost: 0

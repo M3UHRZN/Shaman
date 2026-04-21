@@ -20,9 +20,9 @@ MonoBehaviour:
   requiredPreviousTier: 0
   goldCost: 100
   soulCost: 0
-  damageMultiplier: 1
-  cooldownMultiplier: 1
-  rangeBonus: 0
+  damageMultiplier: 2
+  cooldownMultiplier: 0.01
+  rangeBonus: 15
   projectileCountBonus: 0
   unlockPierce: 0
   pierceCount: 0
@@ -31,6 +31,6 @@ MonoBehaviour:
   splashRadius: 0
   splashDamagePercent: 0.5
   unlockChain: 0
-  chainCount: 0
-  chainRange: 3
+  chainCount: 5
+  chainRange: 6
   chainDamagePercent: 0.5
