@@ -15,25 +15,25 @@ MonoBehaviour:
   enemyName: abazi
   prefab: {fileID: 4643200967849064277, guid: 69c83aee71889c5428cbd4b6adf1624d, type: 3}
   icon: {fileID: 0}
-  maxHP: 200
-  moveSpeed: 11
+  maxHP: 100
+  moveSpeed: 6
   behaviorType: 0
   attackType: 1
-  separationRadius: 1.2
-  separationForce: 3
+  separationRadius: 1
+  separationForce: 1
   towerDetectionRange: 10
-  attackRange: 12
+  attackRange: 10
   towerDamage: 5
   playerDamage: 2
-  goldReward: 5
+  goldReward: 10
   soulReward: 1
   xpReward: 10
-  attackSpeed: 1
+  attackSpeed: 0.5
   lootTable: {fileID: 11400000, guid: 58693ad63fc5a5945883d76a5ab6e7dd, type: 2}
   enemyColor: {r: 1, g: 0, b: 0, a: 1}
   visualScale: 0.3
   hitRadius: 0.5
-  groundYOffset: 1.5
+  groundYOffset: 1.1
   animationData: {fileID: 11400000, guid: 0c20c9ea8aced544a9206ac2c8f25f8b, type: 2}
   flipXInvert: 1
   meleeSwitchHPPercent: 0.5

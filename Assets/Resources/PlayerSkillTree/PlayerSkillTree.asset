@@ -25,7 +25,7 @@ MonoBehaviour:
     goldCost: 300
     soulCost: 2
     itemCosts: []
-    uiPosition: {x: -220, y: 300}
+    uiPosition: {x: -217.77777, y: 302.22223}
   - nodeId: root_upgrade
     displayName: "Nova Ustal\u0131\u011F\u0131 I"
     description: "NovaPulse hasar\u0131 +%25"
@@ -66,7 +66,7 @@ MonoBehaviour:
     goldCost: 400
     soulCost: 2
     itemCosts: []
-    uiPosition: {x: 220, y: 550}
+    uiPosition: {x: 220, y: 552.2222}
   - nodeId: capstone_perk
     displayName: "H\u0131zl\u0131 Vuru\u015F"
     description: "Sald\u0131r\u0131 h\u0131z\u0131 +%10 (her iki dal\u0131 gerektirir)"
