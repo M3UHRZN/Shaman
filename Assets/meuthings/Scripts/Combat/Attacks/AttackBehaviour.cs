@@ -140,22 +140,26 @@ public abstract class AttackBehaviour : MonoBehaviour
     #region Effective Stats (with Global Upgrade Multipliers)
 
     /// <summary>
-    /// Global upgrade multiplier'ları dahil efektif hasar.
+    /// Herhangi bir ham hasar değerine tüm upgrade çarpanlarını uygular.
+    /// explosionDamage, damagePerTick gibi ikincil hasar alanları için kullanılır.
     /// </summary>
-    protected float GetEffectiveDamage()
+    protected float GetEffectiveDamage(float rawDamage)
     {
-        float baseDmg = BaseData.baseDamage;
-
-        baseDmg *= _localDamageMultiplier;
+        rawDamage *= _localDamageMultiplier;
 
         if (PlayerStats.Instance != null)
-            baseDmg *= PlayerStats.Instance.DamageMultiplier;
+            rawDamage *= PlayerStats.Instance.DamageMultiplier;
 
         if (PlayerAttackManager.Instance != null)
-            baseDmg *= PlayerAttackManager.Instance.GlobalDamageMultiplier;
+            rawDamage *= PlayerAttackManager.Instance.GlobalDamageMultiplier;
 
-        return baseDmg;
+        return rawDamage;
     }
+
+    /// <summary>
+    /// Global upgrade multiplier'ları dahil efektif hasar (baseDamage üzerinden).
+    /// </summary>
+    protected float GetEffectiveDamage() => GetEffectiveDamage(BaseData.baseDamage);
 
     /// <summary>
     /// Global upgrade multiplier'ları dahil efektif cooldown.

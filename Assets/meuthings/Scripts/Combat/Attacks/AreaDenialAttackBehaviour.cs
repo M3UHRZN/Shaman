@@ -166,7 +166,7 @@ public class AreaDenialAttackBehaviour : AttackBehaviour
         {
             position = spawnPos,
             radius = _data.patchRadius,
-            damagePerTick = GetEffectiveDamage() * _data.damagePerTick / _data.baseDamage, // Upgrade multiplier dahil
+            damagePerTick = GetEffectiveDamage(_data.damagePerTick),
             tickRate = _data.damageTickRate,
             duration = _data.patchDuration,
             visualObject = visual,

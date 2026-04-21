@@ -107,9 +107,9 @@ public class PlayerSkillTreeManager : MonoBehaviour
             case PlayerSkillNodeType.AttackTierUpgrade:
                 if (node.targetUpgradeData == null)
                     { Debug.LogWarning($"[SkillTree] '{node.nodeId}': targetUpgradeData atanmamış!"); break; }
-                if (PlayerAttackUpgradeManager.Instance == null)
-                    { Debug.LogWarning("[SkillTree] PlayerAttackUpgradeManager.Instance null — upgrade uygulanamadı."); break; }
-                PlayerAttackUpgradeManager.Instance.ApplyUpgrade(node.targetUpgradeData);
+                if (PlayerAttackManager.Instance == null)
+                    { Debug.LogWarning("[SkillTree] PlayerAttackManager.Instance null — upgrade uygulanamadı."); break; }
+                PlayerAttackManager.Instance.ApplyGlobalUpgrade(node.targetUpgradeData);
                 break;
 
             case PlayerSkillNodeType.StatPerk:

@@ -110,12 +110,12 @@ MonoBehaviour:
     itemCosts: []
     uiPosition: {x: -947.1428, y: -70.55556}
   - nodeId: node_7
-    displayName: Yeni Node
+    displayName: 5xdmg
     description: 
     icon: {fileID: 0}
-    type: 2
+    type: 1
     targetAttackData: {fileID: 0}
-    targetUpgradeData: {fileID: 0}
+    targetUpgradeData: {fileID: 11400000, guid: 633abb5b123b9714aa50d5de50e2f270, type: 2}
     targetPerkData: {fileID: 0}
     prerequisiteNodeIds:
     - node_6
@@ -123,6 +123,33 @@ MonoBehaviour:
     soulCost: 0
     itemCosts: []
     uiPosition: {x: -923.3333, y: 241.66666}
+  - nodeId: node_8
+    displayName: sppd
+    description: 
+    icon: {fileID: 0}
+    type: 1
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 11400000, guid: d36bed27acf87fd4b8cdf5632989adef, type: 2}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds:
+    - node_7
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: -924.99994, y: 508.3333}
+  - nodeId: node_10
+    displayName: Yeni Node
+    description: 
+    icon: {fileID: 0}
+    type: 1
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 11400000, guid: d36bed27acf87fd4b8cdf5632989adef, type: 2}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds: []
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: -668.88885, y: 473.3333}
   lineCurvature: 0
   lineWidth: 10
   lineLockedColor: {r: 0.35, g: 0.35, b: 0.35, a: 0.5}

@@ -80,7 +80,7 @@ public class PassiveAoEAttackBehaviour : AttackBehaviour
     {
         Vector3 center = transform.position;
         float radius = _data.auraRadius;
-        float damage = _data.damagePerTick * GetDamageMultiplier();
+        float damage = GetEffectiveDamage(_data.damagePerTick);
 
         // CPU dusmanlar (SpatialGrid)
         if (SpatialGrid.Instance != null)
@@ -170,18 +170,6 @@ public class PassiveAoEAttackBehaviour : AttackBehaviour
             case AuraType.Burn:
                 break;
         }
-    }
-
-    /// <summary>
-    /// Hasar çarpanını al (global upgrade dahil).
-    /// </summary>
-    private float GetDamageMultiplier()
-    {
-        if (PlayerAttackManager.Instance != null)
-        {
-            return PlayerAttackManager.Instance.GlobalDamageMultiplier;
-        }
-        return 1f;
     }
 
     #region VFX Management

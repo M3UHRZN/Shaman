@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 730dc3074791fd44cb59ea5096ae2a0b, type: 3}
   m_Name: "BaseB\xFCy\xFC"
   m_EditorClassIdentifier: Assembly-CSharp::ProjectileAttackData
-  attackName: aaaa
+  attackName: "BaseB\xFCy\xFC"
   icon: {fileID: 0}
   visualPrefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
   baseDamage: 10

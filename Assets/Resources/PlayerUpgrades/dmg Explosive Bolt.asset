@@ -18,9 +18,9 @@ MonoBehaviour:
   targetAttackName: Explosive Bolt
   requiredPlayerLevel: 1
   requiredPreviousTier: 0
-  goldCost: 100
+  goldCost: 0
   soulCost: 0
-  damageMultiplier: 1
+  damageMultiplier: 5
   cooldownMultiplier: 1
   rangeBonus: 0
   projectileCountBonus: 0

@@ -10,6 +10,7 @@ using UnityEngine;
 public class ChainAttackBehaviour : AttackBehaviour
 {
     private ChainAttackData _data;
+    private float _localChainDamagePercent = -1f; // -1 = data default'u kullan
 
     public override AttackData BaseData => _data;
 
@@ -32,6 +33,15 @@ public class ChainAttackBehaviour : AttackBehaviour
     {
         _data = data;
         Initialize(data);
+    }
+
+    public override void OnGlobalUpgradeApplied(PlayerAttackUpgradeData upgrade)
+    {
+        base.OnGlobalUpgradeApplied(upgrade);
+        if (upgrade == null || BaseData == null) return;
+        if (upgrade.targetAttackName != BaseData.attackName) return;
+        if (upgrade.chainDamagePercent > 0f)
+            _localChainDamagePercent = upgrade.chainDamagePercent;
     }
 
     protected override void TryAttack()
@@ -135,7 +145,8 @@ public class ChainAttackBehaviour : AttackBehaviour
             if (!next.HasValue) break;
 
             previousPosition = currentPos;
-            currentDamage *= _data.damageDecayPerChain;
+            float decay = _localChainDamagePercent > 0f ? _localChainDamagePercent : _data.damageDecayPerChain;
+            currentDamage *= decay;
 
             if (_data.chainDelay > 0)
             {

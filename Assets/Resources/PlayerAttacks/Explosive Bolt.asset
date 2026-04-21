@@ -15,7 +15,7 @@ MonoBehaviour:
   attackName: Explosive Bolt
   icon: {fileID: 0}
   visualPrefab: {fileID: 1906560575672793730, guid: 709e5f6ca0edcb94d9d7bb45f424f7e5, type: 3}
-  baseDamage: 0
+  baseDamage: 60
   baseCooldown: 4
   baseRange: 20
   projectileCount: 1
@@ -68,11 +68,11 @@ MonoBehaviour:
   impactVFXScale: {x: 1, y: 1, z: 1}
   impactVFXDuration: 1.5
   explosionRadius: 5
-  explosionDamage: 60
+  explosionDamage: 0
   knockbackForce: 0
   explosionVFXPrefab: {fileID: 725748389856807714, guid: 4bda94453d2ca7444a0fff05b2d425f5, type: 3}
   explosionDelay: 0.05
-  useDamageFalloff: 1
+  useDamageFalloff: 0
   centerDamagePercent: 1
   edgeDamagePercent: 0.1
   explosionVFXScale: {x: 1, y: 1, z: 1}
