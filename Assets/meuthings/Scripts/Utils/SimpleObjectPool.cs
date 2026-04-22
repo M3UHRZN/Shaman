@@ -1,49 +1,68 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Pool;
 
 /// <summary>
 /// Pool'dan çıkarken state reset için interface.
 /// </summary>
 public interface IPoolable
 {
-    /// <summary>
-    /// Obje pool'dan çıkarıldığında çağrılır.
-    /// Tüm state'i başlangıç durumuna sıfırlar.
-    /// </summary>
+    /// <summary>Obje pool'dan çıkarıldığında çağrılır. Tüm state'i başlangıç durumuna sıfırlar.</summary>
     void OnSpawnFromPool();
 
-    /// <summary>
-    /// Obje pool'a geri döndürüldüğünde çağrılır.
-    /// Temizlik işlemleri için kullanılır.
-    /// </summary>
+    /// <summary>Obje pool'a geri döndürüldüğünde çağrılır. Temizlik işlemleri için kullanılır.</summary>
     void OnReturnToPool();
 }
 
 /// <summary>
-/// Basit, jenerik olmayan bir GameObject havuzu.
-/// IPoolable interface'i ile opsiyonel state reset destekler.
+/// Unity'nin built-in <see cref="UnityEngine.Pool.ObjectPool{T}"/> üzerine inşa edilmiş,
+/// prefab-bazlı singleton GameObject havuzu.
+///
+/// Özellikler:
+///  • Her prefab tipi için ayrı ObjectPool&lt;GameObject&gt; (stack-tabanlı, GC-dostu)
+///  • collectionCheck: double-release hatalarını Editor'da yakalar
+///  • maxSize limiti ile sonsuz büyümeyi engeller
+///  • IPoolable callback desteği (cachedlenmiş GetComponents)
+///  • DontDestroyOnLoad: sahne geçişlerinde pool korunur
+///  • OnDestroy'da tüm pool'lar Dispose edilir (bellek temizliği)
 /// </summary>
-[DefaultExecutionOrder(-100)] // Diğer sistemlerden önce başlat
+[DefaultExecutionOrder(-100)]
 public class SimpleObjectPool : MonoBehaviour
 {
-    private Dictionary<string, Queue<GameObject>> poolDictionary = new Dictionary<string, Queue<GameObject>>();
-
-    // IPoolable component cache (performans için)
-    private Dictionary<GameObject, IPoolable[]> poolableCache = new Dictionary<GameObject, IPoolable[]>();
-
-    // Pool key cache — her spawn/return'de string alloc önleme
-    private Dictionary<GameObject, string> _keyCache = new Dictionary<GameObject, string>();
-
+    // ── Inspector ────────────────────────────────────────────────────────────
     [System.Serializable]
     public struct PoolItem
     {
         public GameObject prefab;
-        public int amount;
+        public int        prewarmAmount;
+
+        [Tooltip("Pool'un maksimum tutabileceği inaktif obje sayısı. Aşıldığında obje Destroy edilir.")]
+        public int maxSize;
     }
 
-    public List<PoolItem> prewarmItems;
+    [SerializeField] private List<PoolItem> prewarmItems = new();
 
+    [Tooltip("Tüm havuzlar için varsayılan max boyut (PoolItem.maxSize = 0 ise kullanılır).")]
+    [SerializeField] private int defaultMaxSize = 100;
+
+    // ── Singleton ────────────────────────────────────────────────────────────
     public static SimpleObjectPool Instance { get; private set; }
+
+    // ── Internal state ───────────────────────────────────────────────────────
+
+    /// <summary>Prefab adı → Unity ObjectPool</summary>
+    private readonly Dictionary<string, ObjectPool<GameObject>> _pools
+        = new Dictionary<string, ObjectPool<GameObject>>();
+
+    /// <summary>Prefab adı → prefab referansı (runtime'da yeni pool açmak için)</summary>
+    private readonly Dictionary<string, GameObject> _prefabRegistry
+        = new Dictionary<string, GameObject>();
+
+    /// <summary>GameObject → IPoolable[] (GetComponents çağrısını önbelleğe alır)</summary>
+    private readonly Dictionary<GameObject, IPoolable[]> _poolableCache
+        = new Dictionary<GameObject, IPoolable[]>();
+
+    // ── Lifecycle ────────────────────────────────────────────────────────────
 
     private void Awake()
     {
@@ -52,165 +71,189 @@ public class SimpleObjectPool : MonoBehaviour
             Destroy(gameObject);
             return;
         }
-        Instance = this;
 
-        PrewarmPool();
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+
+        PrewarmAll();
     }
 
-    private void PrewarmPool()
+    private void OnDestroy()
     {
-        if (prewarmItems == null) return;
+        if (Instance != this) return;
 
+        foreach (var pool in _pools.Values)
+            pool.Dispose();
+
+        _pools.Clear();
+        _prefabRegistry.Clear();
+        _poolableCache.Clear();
+        Instance = null;
+    }
+
+    // ── Prewarm ──────────────────────────────────────────────────────────────
+
+    private void PrewarmAll()
+    {
         foreach (var item in prewarmItems)
         {
             if (item.prefab == null) continue;
 
-            string key = GetPoolKey(item.prefab.name);
-            if (!poolDictionary.ContainsKey(key))
-            {
-                poolDictionary.Add(key, new Queue<GameObject>());
-            }
+            string key = NormalizeKey(item.prefab.name);
+            int max = item.maxSize > 0 ? item.maxSize : defaultMaxSize;
+            ObjectPool<GameObject> pool = GetOrCreatePool(item.prefab, key, max);
 
-            for (int i = 0; i < item.amount; i++)
-            {
-                CreateNewObject(item.prefab, key);
-            }
+            // Prewarm: objeleri al, hemen geri ver → havuz sıcak başlar
+            var temp = new GameObject[item.prewarmAmount];
+            for (int i = 0; i < item.prewarmAmount; i++)
+                temp[i] = pool.Get();
+            for (int i = 0; i < item.prewarmAmount; i++)
+                pool.Release(temp[i]);
         }
     }
 
-    private GameObject CreateNewObject(GameObject prefab, string key)
-    {
-        GameObject obj = Instantiate(prefab, transform); // Keep hierarchy clean
-        obj.name = prefab.name;
-        obj.SetActive(false);
-        poolDictionary[key].Enqueue(obj);
-        return obj;
-    }
+    // ── Public API ───────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Havuzdan obje çeker. Yoksa yenisini oluşturur.
+    /// Havuzdan bir obje çeker ve konumlandırır.
+    /// Havuz boşsa Unity ObjectPool otomatik olarak yeni bir örnek oluşturur.
     /// </summary>
     public GameObject SpawnFromPool(GameObject prefab, Vector3 position, Quaternion rotation)
     {
         if (prefab == null) return null;
 
-        string key = GetPoolKey(prefab.name);
+        string key = NormalizeKey(prefab.name);
+        ObjectPool<GameObject> pool = GetOrCreatePool(prefab, key, defaultMaxSize);
 
-        if (!poolDictionary.ContainsKey(key))
-        {
-            poolDictionary.Add(key, new Queue<GameObject>());
-        }
-
-        GameObject objectToSpawn;
-
-        if (poolDictionary[key].Count == 0)
-        {
-            CreateNewObject(prefab, key);
-        }
-
-        objectToSpawn = poolDictionary[key].Dequeue();
-        
-        // Eğer obje destroy edilmişse, yeni bir tane oluştur
-        if (objectToSpawn == null)
-        {
-            objectToSpawn = Instantiate(prefab, transform);
-            objectToSpawn.name = prefab.name;
-        }
-        
-        objectToSpawn.SetActive(true);
-        objectToSpawn.transform.position = position;
-        objectToSpawn.transform.rotation = rotation;
-
-        // IPoolable callback - state reset
-        NotifySpawn(objectToSpawn);
-
-        return objectToSpawn;
-    }
-
-    /// <summary>
-    /// IPoolable componentleri bilgilendir (spawn).
-    /// </summary>
-    private void NotifySpawn(GameObject obj)
-    {
-        IPoolable[] poolables = GetCachedPoolables(obj);
-        for (int i = 0; i < poolables.Length; i++)
-        {
-            poolables[i].OnSpawnFromPool();
-        }
-    }
-
-    /// <summary>
-    /// IPoolable componentleri bilgilendir (return).
-    /// </summary>
-    private void NotifyReturn(GameObject obj)
-    {
-        IPoolable[] poolables = GetCachedPoolables(obj);
-        for (int i = 0; i < poolables.Length; i++)
-        {
-            poolables[i].OnReturnToPool();
-        }
-    }
-
-    /// <summary>
-    /// IPoolable componentlerini cache'le (performans için).
-    /// </summary>
-    private IPoolable[] GetCachedPoolables(GameObject obj)
-    {
-        if (!poolableCache.TryGetValue(obj, out IPoolable[] poolables))
-        {
-            poolables = obj.GetComponents<IPoolable>();
-            poolableCache[obj] = poolables;
-        }
-        return poolables;
+        GameObject obj = pool.Get();  // actionOnGet: SetActive(true)
+        obj.transform.SetPositionAndRotation(position, rotation);
+        NotifySpawn(obj);
+        return obj;
     }
 
     /// <summary>
     /// Objeyi havuza geri gönderir.
+    /// Pool maxSize'a ulaştıysa Unity otomatik olarak Destroy eder (actionOnDestroy).
     /// </summary>
-    public void ReturnToPool(GameObject objectToReturn)
+    public void ReturnToPool(GameObject obj)
     {
-        if (objectToReturn == null) return;
+        if (obj == null) return;
 
-        // IPoolable callback - cleanup before deactivate
-        NotifyReturn(objectToReturn);
+        string key = NormalizeKey(obj.name);
 
-        objectToReturn.SetActive(false);
+        NotifyReturn(obj);
 
-        // Cache'li key kullan — string alloc önleme
-        string key = GetCachedPoolKey(objectToReturn);
-
-        if (!poolDictionary.ContainsKey(key))
+        if (_pools.TryGetValue(key, out ObjectPool<GameObject> pool))
         {
-            poolDictionary.Add(key, new Queue<GameObject>());
+            pool.Release(obj);  // actionOnRelease: SetActive(false)
         }
-
-        poolDictionary[key].Enqueue(objectToReturn);
+        else
+        {
+            // Havuzu tanımıyorsak güvenli fallback
+            Debug.LogWarning($"[SimpleObjectPool] '{key}' için kayıtlı pool bulunamadı. Obje devre dışı bırakılıyor.");
+            obj.SetActive(false);
+        }
     }
 
-    /// <summary>
-    /// Güvenli pool key oluşturur - "(Clone)" suffix'lerini temizler.
-    /// </summary>
-    private string GetPoolKey(string name)
+    // ── Pool Factory ─────────────────────────────────────────────────────────
+
+    private ObjectPool<GameObject> GetOrCreatePool(GameObject prefab, string key, int maxSize)
     {
-        // "(Clone)" veya " (Clone)" suffix'lerini kaldır
-        const string cloneSuffix = "(Clone)";
-        while (name.EndsWith(cloneSuffix))
+        if (_pools.TryGetValue(key, out ObjectPool<GameObject> existing))
+            return existing;
+
+        _prefabRegistry[key] = prefab;
+
+        var newPool = new ObjectPool<GameObject>(
+            createFunc:      () => CreatePooledObject(key),
+            actionOnGet:     static obj => obj.SetActive(true),
+            actionOnRelease: static obj => obj.SetActive(false),
+            actionOnDestroy: obj =>
+            {
+                _poolableCache.Remove(obj);
+                Destroy(obj);
+            },
+            collectionCheck: Application.isEditor, // Editor'da double-release hatalarını yakala
+            defaultCapacity: 10,
+            maxSize:         maxSize
+        );
+
+        _pools[key] = newPool;
+        return newPool;
+    }
+
+    private GameObject CreatePooledObject(string key)
+    {
+        if (!_prefabRegistry.TryGetValue(key, out GameObject prefab))
         {
-            name = name.Substring(0, name.Length - cloneSuffix.Length).TrimEnd();
+            Debug.LogError($"[SimpleObjectPool] '{key}' prefab'ı registry'de bulunamadı!");
+            return null;
         }
+
+        GameObject obj = Instantiate(prefab, transform);
+        obj.name = prefab.name;  // "(Clone)" suffix'ini temizler
+        obj.SetActive(false);
+        return obj;
+    }
+
+    // ── IPoolable Callbacks ──────────────────────────────────────────────────
+
+    private void NotifySpawn(GameObject obj)
+    {
+        IPoolable[] poolables = GetCachedPoolables(obj);
+        for (int i = 0; i < poolables.Length; i++)
+            poolables[i].OnSpawnFromPool();
+    }
+
+    private void NotifyReturn(GameObject obj)
+    {
+        IPoolable[] poolables = GetCachedPoolables(obj);
+        for (int i = 0; i < poolables.Length; i++)
+            poolables[i].OnReturnToPool();
+    }
+
+    private IPoolable[] GetCachedPoolables(GameObject obj)
+    {
+        if (!_poolableCache.TryGetValue(obj, out IPoolable[] poolables))
+        {
+            poolables = obj.GetComponents<IPoolable>();
+            _poolableCache[obj] = poolables;
+        }
+        return poolables;
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>"(Clone)" suffix'lerini temizleyerek normalize edilmiş pool key döner.</summary>
+    private static string NormalizeKey(string name)
+    {
+        const string suffix = "(Clone)";
+        while (name.EndsWith(suffix))
+            name = name.Substring(0, name.Length - suffix.Length).TrimEnd();
         return name;
     }
 
-    /// <summary>
-    /// GameObject bazında cache'lenmiş pool key — string alloc önleme.
-    /// </summary>
-    private string GetCachedPoolKey(GameObject obj)
+    // ── Debug / Editor Helpers ───────────────────────────────────────────────
+
+#if UNITY_EDITOR
+    /// <summary>Inspector sağ-tık → "Log Pool Stats" ile pool durumunu logla.</summary>
+    [ContextMenu("Log Pool Stats")]
+    private void LogPoolStats()
     {
-        if (!_keyCache.TryGetValue(obj, out string key))
+        if (_pools.Count == 0)
         {
-            key = GetPoolKey(obj.name);
-            _keyCache[obj] = key;
+            Debug.Log("[SimpleObjectPool] Henüz aktif pool yok.");
+            return;
         }
-        return key;
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("[SimpleObjectPool] Pool İstatistikleri:");
+        foreach (var kv in _pools)
+        {
+            var p = kv.Value;
+            sb.AppendLine($"  {kv.Key,-30} | Active: {p.CountActive,4} | Inactive: {p.CountInactive,4} | Total: {p.CountAll,4}");
+        }
+        Debug.Log(sb.ToString());
     }
+#endif
 }
