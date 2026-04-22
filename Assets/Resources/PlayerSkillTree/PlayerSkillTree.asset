@@ -1,0 +1,170 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e31caf7fb3082894e96df56e8c3e2916, type: 3}
+  m_Name: PlayerSkillTree
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSkillTreeData
+  nodes:
+  - nodeId: root_attack
+    displayName: "\u015Eim\u015Fek \xC7a\u011Fr\u0131s\u0131"
+    description: "Yeni sald\u0131r\u0131: Chain Lightning"
+    icon: {fileID: 0}
+    type: 0
+    targetAttackData: {fileID: 11400000, guid: acbc6cda149530d4194b2e12ae3e2a60, type: 2}
+    targetUpgradeData: {fileID: 0}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds: []
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: -214.60316, y: 57.936527}
+  - nodeId: root_upgrade
+    displayName: "Nova Ustal\u0131\u011F\u0131 I"
+    description: "NovaPulse hasar\u0131 +%25"
+    icon: {fileID: 0}
+    type: 1
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 11400000, guid: 4826e910d9ae88446823c9697002db21, type: 2}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds:
+    - node_5
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: 222.77779, y: 300}
+  - nodeId: def_perk
+    displayName: Demir Kalp
+    description: Max HP +50
+    icon: {fileID: 0}
+    type: 2
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 0}
+    targetPerkData: {fileID: 11400000, guid: ba9d3bcb27631b04f9f92cf50c7a47d6, type: 2}
+    prerequisiteNodeIds:
+    - node_10
+    goldCost: 0
+    soulCost: 1
+    itemCosts: []
+    uiPosition: {x: -220, y: 552.2222}
+  - nodeId: off_perk
+    displayName: "K\u0131l\u0131\xE7 Ustas\u0131"
+    description: "T\xFCm sald\u0131r\u0131larda +%10 hasar"
+    icon: {fileID: 0}
+    type: 2
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 0}
+    targetPerkData: {fileID: 11400000, guid: 94731caced216bb489f677c4c8eb4f93, type: 2}
+    prerequisiteNodeIds:
+    - root_upgrade
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: 218.88889, y: 555.55554}
+  - nodeId: capstone_perk
+    displayName: "H\u0131zl\u0131 Vuru\u015F"
+    description: "Sald\u0131r\u0131 h\u0131z\u0131 +%10 (her iki dal\u0131 gerektirir)"
+    icon: {fileID: 0}
+    type: 2
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 0}
+    targetPerkData: {fileID: 11400000, guid: 5bf2f955eadc1b44f88e83d4188f01ec, type: 2}
+    prerequisiteNodeIds:
+    - def_perk
+    - off_perk
+    goldCost: 0
+    soulCost: 5
+    itemCosts: []
+    uiPosition: {x: 0, y: 800}
+  - nodeId: node_5
+    displayName: Nova Pulse
+    description: 
+    icon: {fileID: 0}
+    type: 0
+    targetAttackData: {fileID: 11400000, guid: eaf672029352984479aa3b48a1e1a0c0, type: 2}
+    targetUpgradeData: {fileID: 0}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds: []
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: 217.77779, y: 58.88889}
+  - nodeId: node_6
+    displayName: Mortar
+    description: "fazla patlay\u0131c\u0131 bir \u015Fey"
+    icon: {fileID: 1238643973, guid: 47a5cde8da1ccea4aaeb89af63a68530, type: 3}
+    type: 0
+    targetAttackData: {fileID: 11400000, guid: b15dfd7197407dd49adfea5f8b9fd0dd, type: 2}
+    targetUpgradeData: {fileID: 0}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds: []
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: -907.6666, y: -35.404037}
+  - nodeId: node_7
+    displayName: 5xdmg
+    description: 
+    icon: {fileID: 0}
+    type: 1
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 11400000, guid: 633abb5b123b9714aa50d5de50e2f270, type: 2}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds:
+    - node_6
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: -916.6666, y: 238.33333}
+  - nodeId: node_8
+    displayName: sppd
+    description: 
+    icon: {fileID: 0}
+    type: 1
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 11400000, guid: d36bed27acf87fd4b8cdf5632989adef, type: 2}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds:
+    - node_7
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: -920.58435, y: 524.69696}
+  - nodeId: "cokh\u0131zl\u0131"
+    displayName: Yeni Node
+    description: 
+    icon: {fileID: 0}
+    type: 1
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 11400000, guid: d36bed27acf87fd4b8cdf5632989adef, type: 2}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds: []
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: -658.28284, y: 531.51514}
+  - nodeId: node_10
+    displayName: Chain Lightning++
+    description: 
+    icon: {fileID: 1775669009216684005, guid: a2c110585eb710b408972fbc3b96136d, type: 3}
+    type: 1
+    targetAttackData: {fileID: 0}
+    targetUpgradeData: {fileID: 11400000, guid: f0ff9a07e9011cf479e796f04f118989, type: 2}
+    targetPerkData: {fileID: 0}
+    prerequisiteNodeIds:
+    - root_attack
+    goldCost: 0
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: -212.85713, y: 316.19046}
+  lineCurvature: 0
+  lineWidth: 10
+  lineLockedColor: {r: 0.35, g: 0.35, b: 0.35, a: 0.5}
+  lineUnlockedColor: {r: 0.3, g: 0.9, b: 0.4, a: 0.9}

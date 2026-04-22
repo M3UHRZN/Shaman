@@ -19,12 +19,12 @@ MonoBehaviour:
   baseCooldown: 1
   baseRange: 1
   chainCount: 10
-  chainRange: 5
-  damageDecayPerChain: 1
+  chainRange: 8
+  damageDecayPerChain: 0.8
   chainDelay: 0.2
   initialRange: 6
   chainVFXPrefab: {fileID: 1697703675278837443, guid: 00a88348a23396a4f973418086ff935c, type: 3}
-  playerVFXOffset: {x: 0, y: 1.35, z: 0}
+  playerVFXOffset: {x: 0, y: 2.5, z: 1}
   enemyVFXOffset: {x: 0, y: 0.5, z: 0}
   vfxScale: {x: 1, y: 1, z: 1}
   vfxDuration: 0.5

@@ -3,6 +3,12 @@ using UnityEngine;
 public abstract class AttackBehaviour : MonoBehaviour
 {
     protected float currentCooldown;
+
+    // Bu attack'a özgü kalıcı upgrade çarpanları (PlayerAttackUpgradeData ile güncellenir)
+    private float _localDamageMultiplier = 1f;
+    private float _localCooldownMultiplier = 1f;
+    private float _localRangeBonus = 0f;
+    private int   _localProjectileBonus = 0;
     
     // Abstract Properties that concrete classes must implement
     public abstract AttackData BaseData { get; }
@@ -117,29 +123,43 @@ public abstract class AttackBehaviour : MonoBehaviour
     }
 
     /// <summary>
-    /// Global upgrade uygulandığında çağrılır. Alt sınıflar override edebilir.
+    /// Per-attack upgrade uygulandığında çağrılır.
+    /// targetAttackName bu attack ile eşleşiyorsa local multiplier'ları günceller.
     /// </summary>
     public virtual void OnGlobalUpgradeApplied(PlayerAttackUpgradeData upgrade)
     {
-        // Alt sınıflar override edebilir
+        if (upgrade == null || BaseData == null) return;
+        if (upgrade.targetAttackName != BaseData.attackName) return;
+
+        _localDamageMultiplier   *= upgrade.damageMultiplier;
+        _localCooldownMultiplier *= upgrade.cooldownMultiplier;
+        _localRangeBonus         += upgrade.rangeBonus;
+        _localProjectileBonus    += upgrade.projectileCountBonus;
     }
 
     #region Effective Stats (with Global Upgrade Multipliers)
 
     /// <summary>
-    /// Global upgrade multiplier'ları dahil efektif hasar.
+    /// Herhangi bir ham hasar değerine tüm upgrade çarpanlarını uygular.
+    /// explosionDamage, damagePerTick gibi ikincil hasar alanları için kullanılır.
     /// </summary>
-    protected float GetEffectiveDamage()
+    protected float GetEffectiveDamage(float rawDamage)
     {
-        float baseDmg = BaseData.baseDamage;
+        rawDamage *= _localDamageMultiplier;
+
+        if (PlayerStats.Instance != null)
+            rawDamage *= PlayerStats.Instance.DamageMultiplier;
 
         if (PlayerAttackManager.Instance != null)
-        {
-            baseDmg *= PlayerAttackManager.Instance.GlobalDamageMultiplier;
-        }
+            rawDamage *= PlayerAttackManager.Instance.GlobalDamageMultiplier;
 
-        return baseDmg;
+        return rawDamage;
     }
+
+    /// <summary>
+    /// Global upgrade multiplier'ları dahil efektif hasar (baseDamage üzerinden).
+    /// </summary>
+    protected float GetEffectiveDamage() => GetEffectiveDamage(BaseData.baseDamage);
 
     /// <summary>
     /// Global upgrade multiplier'ları dahil efektif cooldown.
@@ -148,10 +168,13 @@ public abstract class AttackBehaviour : MonoBehaviour
     {
         float cd = BaseData.baseCooldown;
 
+        cd *= _localCooldownMultiplier;
+
         if (PlayerAttackManager.Instance != null)
-        {
             cd *= PlayerAttackManager.Instance.GlobalCooldownMultiplier;
-        }
+
+        if (PlayerStats.Instance != null && PlayerStats.Instance.AttackSpeedMultiplier > 0f)
+            cd /= PlayerStats.Instance.AttackSpeedMultiplier;
 
         return cd;
     }
@@ -163,10 +186,10 @@ public abstract class AttackBehaviour : MonoBehaviour
     {
         float range = BaseData.baseRange;
 
+        range += _localRangeBonus;
+
         if (PlayerAttackManager.Instance != null)
-        {
             range += PlayerAttackManager.Instance.GlobalRangeBonus;
-        }
 
         return range;
     }

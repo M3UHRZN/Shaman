@@ -167,27 +167,38 @@ public class PlayerAttackManager : MonoBehaviour
     {
         if (upgrade == null) return;
 
-        // Stat bonuslarını uygula
-        _globalDamageMultiplier *= upgrade.damageMultiplier;
-        _globalCooldownMultiplier *= upgrade.cooldownMultiplier;
-        _globalRangeBonus += upgrade.rangeBonus;
-        _globalProjectileBonus += upgrade.projectileCountBonus;
+        bool isPerAttack = !string.IsNullOrEmpty(upgrade.targetAttackName);
 
-        // Special effects
+        if (isPerAttack)
+        {
+            // Per-attack upgrade: sadece ilgili behaviour'a dispatch et, global'lere dokunma
+            foreach (var attack in activeAttacks)
+                attack?.OnGlobalUpgradeApplied(upgrade);
+
+            #if UNITY_EDITOR
+            Debug.Log($"[AttackUpgrade] Per-attack: '{upgrade.targetAttackName}' → {upgrade.upgradeName}");
+            #endif
+            return;
+        }
+
+        // Truly global upgrade (targetAttackName boş): tüm saldırıları etkiler
+        _globalDamageMultiplier   *= upgrade.damageMultiplier;
+        _globalCooldownMultiplier *= upgrade.cooldownMultiplier;
+        _globalRangeBonus         += upgrade.rangeBonus;
+        _globalProjectileBonus    += upgrade.projectileCountBonus;
+
         if (upgrade.unlockPierce)
         {
             _hasPierce = true;
             _pierceCount = Mathf.Max(_pierceCount, upgrade.pierceCount);
             _pierceDamagePercent = upgrade.pierceDamagePercent;
         }
-
         if (upgrade.unlockSplash)
         {
             _hasSplash = true;
             _splashRadius = Mathf.Max(_splashRadius, upgrade.splashRadius);
             _splashDamagePercent = upgrade.splashDamagePercent;
         }
-
         if (upgrade.unlockChain)
         {
             _hasChain = true;
@@ -196,17 +207,11 @@ public class PlayerAttackManager : MonoBehaviour
             _chainDamagePercent = upgrade.chainDamagePercent;
         }
 
-        // Tüm aktif saldırılara bildir
         foreach (var attack in activeAttacks)
-        {
-            if (attack != null)
-            {
-                attack.OnGlobalUpgradeApplied(upgrade);
-            }
-        }
+            attack?.OnGlobalUpgradeApplied(upgrade);
 
         #if UNITY_EDITOR
-        Debug.Log($"Global upgrade uygulandı: {upgrade.upgradeName}");
+        Debug.Log($"[AttackUpgrade] Global: {upgrade.upgradeName}");
         #endif
     }
 

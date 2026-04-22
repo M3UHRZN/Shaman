@@ -105,6 +105,20 @@ public class PlayerAttackUpgradeManager : MonoBehaviour
         return _availableUpgrades.Find(u => u.targetAttackName == attackName && u.tier == tier);
     }
 
+    /// <summary>
+    /// Skill tree node'u tarafından doğrudan çağrılır — maliyet kontrolü yapılmaz.
+    /// </summary>
+    public void ApplyUpgrade(PlayerAttackUpgradeData upgrade)
+    {
+        if (upgrade == null) return;
+        int currentTier = GetAttackTier(upgrade.targetAttackName);
+        if (upgrade.tier <= currentTier) return; // Zaten uygulanmış
+
+        _attackUpgradeTiers[upgrade.targetAttackName] = upgrade.tier;
+        PlayerAttackManager.Instance.ApplyGlobalUpgrade(upgrade);
+        OnAttackUpgraded?.Invoke(upgrade.targetAttackName, upgrade.tier);
+    }
+
     // Save/Load
     public Dictionary<string, int> GetSaveData()
     {

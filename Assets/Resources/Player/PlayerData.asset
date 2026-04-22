@@ -13,14 +13,19 @@ MonoBehaviour:
   m_Name: PlayerData
   m_EditorClassIdentifier: Assembly-CSharp::PlayerData
   maxHealth: 100
-  healthRegen: 1
+  healthRegen: 0.01
   maxMana: 200
   manaRegen: 5
   startingGold: 0
   startingSoul: 0
   startingLevel: 1
-  baseXPToNextLevel: 100
+  baseXPToNextLevel: 5
   xpMultiplierPerLevel: 1.2
-  baseDamageMultiplier: 20
+  maxLevel: 50
+  healthPerLevel: 5
+  manaPerLevel: 10
+  damagePerLevel: 0
+  attackSpeedPerLevel: 0
+  baseDamageMultiplier: 1
   baseAttackSpeedMultiplier: 1
-  baseMoveSpeed: 8
+  baseMoveSpeed: 6

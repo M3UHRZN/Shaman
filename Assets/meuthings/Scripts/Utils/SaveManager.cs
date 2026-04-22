@@ -30,6 +30,7 @@ public class SaveManager : MonoBehaviour
         public InventorySaveData inventoryData;
         public TowerTypeUpgradeSaveData towerTypeUpgradeData;
         public FusionUnlockSaveData fusionUnlockData;
+        public PlayerSkillTreeSaveData playerSkillTreeData;
         public string timestamp;
     }
 
@@ -62,6 +63,7 @@ public class SaveManager : MonoBehaviour
             inventoryData = PlayerInventory.Instance != null ? PlayerInventory.Instance.GetSaveData() : null,
             towerTypeUpgradeData = TowerTypeUpgradeManager.Instance != null ? TowerTypeUpgradeManager.Instance.GetSaveData() : null,
             fusionUnlockData = FusionUnlockManager.Instance != null ? FusionUnlockManager.Instance.GetSaveData() : null,
+            playerSkillTreeData = PlayerSkillTreeManager.Instance != null ? PlayerSkillTreeManager.Instance.GetSaveData() : null,
             timestamp = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
         };
 
@@ -103,6 +105,10 @@ public class SaveManager : MonoBehaviour
         // Fusion kilit verilerini yükle
         if (saveData.fusionUnlockData != null && FusionUnlockManager.Instance != null)
             FusionUnlockManager.Instance.LoadSaveData(saveData.fusionUnlockData);
+
+        // Oyuncu skill tree verilerini yükle
+        if (saveData.playerSkillTreeData != null && PlayerSkillTreeManager.Instance != null)
+            PlayerSkillTreeManager.Instance.LoadSaveData(saveData.playerSkillTreeData);
 
         Debug.Log($"Oyun yüklendi! (Kayıt: {saveData.timestamp})");
     }

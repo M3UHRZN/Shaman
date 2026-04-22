@@ -33,10 +33,10 @@ MonoBehaviour:
   enemyColor: {r: 1, g: 0, b: 0, a: 1}
   visualScale: 0.6
   hitRadius: 1
-  groundYOffset: 3.8
+  groundYOffset: 2.1
   animationData: {fileID: 11400000, guid: 70abeb0d979f8d9409939869685ed52e, type: 2}
+  flipXInvert: 0
   meleeSwitchHPPercent: 0
   meleeAttackRange: 1.5
-  meleeAnimationData: {fileID: 0}
   rangedProjectilePrefab: {fileID: 0}
   rangedProjectileSpeed: 8

@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f50a3bd49f8acb40b39bc16185dbceb, type: 3}
+  m_Name: DefaultRewardPool
+  m_EditorClassIdentifier: Assembly-CSharp::LevelRewardPoolData
+  entries:
+  - {fileID: 11400000, guid: a406516268b9c5d4782d808c73d2c7e3, type: 2}
+  - {fileID: 11400000, guid: 102b5e27dad3d434a92410b692dff42e, type: 2}
+  - {fileID: 11400000, guid: 8f7a1e9475b32fe4ea697fa96d69124f, type: 2}
+  - {fileID: 11400000, guid: 9ac93ca1fb6aef142a557162f08eaebe, type: 2}
+  - {fileID: 11400000, guid: a8b208b6eeddbc643b7041abbc7c2505, type: 2}

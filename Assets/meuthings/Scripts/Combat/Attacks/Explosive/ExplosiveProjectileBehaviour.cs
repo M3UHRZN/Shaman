@@ -152,8 +152,7 @@ public class ExplosiveProjectileBehaviour : AttackBehaviour
 
     private void ApplyExplosionDamage(Vector3 center)
     {
-        float baseExplosionDamage = _data.explosionDamage *
-            (PlayerAttackManager.Instance != null ? PlayerAttackManager.Instance.GlobalDamageMultiplier : 1f);
+        float baseExplosionDamage = GetEffectiveDamage(_data.explosionDamage);
 
         // CPU düşmanları (SpatialGrid)
         if (SpatialGrid.Instance != null)

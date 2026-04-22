@@ -4,9 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # Shaman - Unity Game Project
 
-**Engine**: Unity (URP) | **Language**: C# | **Input**: New Input System (`ShamanInput.inputactions`)
+**Engine**: Unity 6000.3.9f1 (URP) | **Language**: C# | **Input**: New Input System (`ShamanInput.inputactions`)
 
 Isometric action game with tower defense mechanics, mana economy, and Ritual world event system.
+
+**Tooling notes:**
+- UnityMCP server is integrated — prefer `manage_script`, `manage_scene`, `read_console`, `manage_scriptable_object` over raw file edits for Unity-aware operations.
+- After `create_script` / `manage_script`, always poll `read_console` to confirm compile succeeded before using the new types.
 
 ---
 
@@ -45,24 +49,46 @@ Isometric action game with tower defense mechanics, mana economy, and Ritual wor
 
 ```
 Assets/meuthings/Scripts/
-├── Animation/           # SpriteAnimationData, SpriteAnimationEntity, SpriteAnimationManager
+├── Animation/           # SpriteAnimationData, SpriteAnimationDataConfig (asset builder),
+│                        # SpriteAnimationEntity, SpriteAnimationManager
 ├── Player/              # PlayerStats.cs, PlayerData.cs, PlayerInteractor.cs, IInteractable.cs
-├── Combat/              # CombatManager, AttackBehaviour, AttackData, ProjectileManager
-│   └── Attacks/         # Nova/, Explosive/, Spread/, Chain/, PassiveAoE/, BounceProjectile/
-│                        # AreaDenial/, Orbiting/, ArcProjectile
-├── Building/            # BuildingManager, Tower, GridSystem, TowerUpgradeManager, TowerInteractable.cs
-│   └── Attacks/         # TowerProjectileAttack.cs, TowerAttackBehaviour.cs
-├── Enemy/               # Enemy.cs (CPU), EnemyData.cs, EnemySpawner.cs
-│                        # EnemyGPUManager, EnemyGPURenderer, EnemyProxy, EnemyManager, EnemyObstacleProvider
-├── Items/               # ItemData.cs, LootTableData.cs, PlayerInventory.cs, WorldPickup.cs, EnemyLootDropper.cs
+│                        # PlayerSkillTreeData, PlayerSkillTreeManager, PlayerPerkData
+│                        # LevelRewardManager, LevelRewardData, LevelRewardPoolData, StatBuffRewardData
+├── Combat/              # CombatManager, PlayerAttackManager, PlayerAttackUpgradeManager,
+│                        # PlayerAttackUpgradeTester, ProjectileManager, IProjectileTick
+│   └── Attacks/         # AttackBehaviour, AttackData, AttackFactory, AttackFactoryRegistry
+│                        # ProjectileAttackBehaviour/Data, ArcProjectileController, DummyProjectile
+│                        # OrbDamageDealer, OrbitingAttackBehaviour/Data, AreaDenialAttackBehaviour/Data
+│                        # PlayerAttackUpgradeData, Nova/, Explosive/, Spread/, Chain/,
+│                        # PassiveAoE/, BounceProjectile/
+├── Building/            # BuildingManager, BuildingTestInput, Tower, TowerData, TowerInteractable
+│                        # GridSystem, GridCell, ProjectileVisual
+│                        # TowerUpgradeManager/Data/Button, TowerTypeUpgradeManager,
+│                        # TowerSkillTreeData, TowerFusionData, FusionUnlockManager,
+│                        # TowerDamageCoordinator
+│                        # *SaveData.cs: TowerSaveData, TowerTypeUpgradeSaveData, FusionUnlockSaveData
+│   └── Attacks/         # TowerAttackBehaviour/Data, TowerProjectileAttack, TowerProjectileData
+├── Enemy/               # Enemy.cs (CPU), EnemyData.cs, EnemySpawner.cs, EnemyManager.cs
+│                        # EnemyGPUManager, EnemyGPURenderer, EnemyProxy, EnemyObstacleProvider
+│                        # EnemyProjectile (ranged enemy mermisi)
+├── Items/               # ItemData, LootTableData, PlayerInventory, WorldPickup, EnemyLootDropper,
+│                        # InventorySaveData
 ├── SafeZone/            # SafeZone.cs, SafeZoneEnemyRepeller.cs
-├── WorldEvent/          # RitualManager, RitualNPC, RitualBoundary, RitualUI, RitualData, SkillTreeInteractable.cs
-├── UI/                  # SkillTreeUI.cs, SkillTreeNodeUI.cs, SkillTreeBezierLine.cs
-│                        # DamageNumberManager.cs, DamageNumber.cs, RuntimePanelActivator.cs
-├── Editor/              # SkillTreeEditorWindow.cs
-└── Utils/               # SpatialGrid, SimpleObjectPool, SaveManager, PerformanceStats
-GameStateManager.cs      # Execution order: -200
+├── WorldEvent/          # RitualManager, RitualNPC, RitualBoundary, RitualUI, RitualData,
+│                        # SkillTreeInteractable, PlayerSkillTreeInteractable
+├── UI/                  # SkillTreeUI, SkillTreeNodeUI, SkillTreeBezierLine
+│                        # PlayerSkillTreeUI, PlayerSkillTreeNodeUI
+│                        # LevelRewardUI, LevelRewardCardUI
+│                        # DamageNumberManager, DamageNumber, RuntimePanelActivator
+├── Editor/              # SkillTreeEditorWindow, PlayerSkillTreeEditorWindow
+└── Utils/               # SpatialGrid, SimpleObjectPool, SaveManager, PerformanceStats,
+                         # AdvancedBillboard, AutoSceneSetup (editor)
+# Scripts/ kök dosyaları:
+GameStateManager.cs          # Execution order: -200
 IsometricCharacterController.cs
+IsometricCameraFollow.cs
+BillboardSprite.cs
+CharacterPush.cs
 ```
 
 ---
@@ -114,6 +140,13 @@ EnemyProxy nearest = EnemyGPUManager.Instance.GetNearestEnemy(towerPos, range);
 
 **CPU-side attack dispatch**: Compute shader `state=2` (attacking) yazar. `AsyncGPUReadback` tamamlandığında `EnemyGPUManager` her proxy'nin `state==2` ve `attackType`'ına bakarak hasar uygular ya da mermi fırlatır. Yeni saldırı tipi eklerken bu readback callback'ine ekle.
 
+**Ranged → Melee mode switch** (EnemyData fields):
+- `meleeSwitchHPPercent` (0–1): Can bu yüzdenin altına düşünce `attackType` → `Melee` ve GPU `attackRange` → `meleeAttackRange`. `0` = geçiş yok.
+- `meleeAttackRange`: Geçiş sonrası menzil.
+- `rangedProjectilePrefab` + `rangedProjectileSpeed`: SimpleObjectPool'da kayıtlı mermi. `EnemyProjectile` komponentine sahip olmalı; `PlayerStats`'a çarptığında hasar uygular ve havuza döner.
+- `flipXInvert`: Sprite varsayılan olarak sola bakıyorsa true yap — flipX mantığı tersine çevrilir.
+- `visualScale`: Instance başına görsel ölçek (prefab child scale yerine).
+
 **Obstacle buffer** is rebuilt by `EnemyObstacleProvider` — add new obstacle sources there, not in `EnemyGPUManager` directly.
 
 ---
@@ -138,7 +171,7 @@ For MonoBehaviour entities (player, NPC), use `SpriteAnimationEntity.PlayAnimati
 | -100 | `PlayerStats`, `CombatManager`, `GridSystem`, `SpatialGrid`, `SimpleObjectPool`, `PlayerInventory` |
 | -80  | `EnemyGPUManager`, `EnemyManager` |
 | -50  | `BuildingManager`, `PlayerInteractor` |
-| 0    | `EnemySpawner`, `TowerDamageCoordinator`, `TowerUpgradeManager`, `PlayerAttackUpgradeManager`, `RitualManager`, `TowerTypeUpgradeManager`, `FusionUnlockManager`, `DamageNumberManager` |
+| 0    | `EnemySpawner`, `TowerDamageCoordinator`, `TowerUpgradeManager`, `PlayerAttackUpgradeManager`, `RitualManager`, `TowerTypeUpgradeManager`, `FusionUnlockManager`, `DamageNumberManager`, `LevelRewardManager`, `PlayerSkillTreeManager` |
 | DDOL | `SaveManager` |
 
 ---
@@ -146,16 +179,22 @@ For MonoBehaviour entities (player, NPC), use `SpriteAnimationEntity.PlayAnimati
 ## Key Events
 
 ```csharp
-PlayerStats:                OnHealthChanged, OnManaChanged, OnGoldChanged, OnSoulChanged, OnLevelUp, OnPlayerDeath
-Tower:                      OnTowerDestroyed, OnTowerPassive
-Enemy (CPU):                OnEnemyDeath
-EnemyGPUManager (GPU):      OnEnemyGPUDeath(EnemyProxy)
-GameStateManager:           OnGameStateChanged(oldState, newState)
-RitualNPC:                  OnNPCDeath (static)
-PlayerAttackUpgradeManager: OnAttackUpgraded(attackName, newTier)
-TowerTypeUpgradeManager:    OnTypeUpgradeUnlocked(TowerData, TowerUpgradeData)
-SafeZone:                   OnPlayerInSafeZone(bool) (static)
-PlayerInventory:            OnItemChanged(ItemData, int)
+PlayerStats:                OnHealthChanged, OnManaChanged, OnGoldChanged, OnSoulChanged,
+                            OnLevelUp, OnXPChanged, OnPlayerDeath          // instance events
+Tower:                      OnTowerDestroyed, OnTowerPassive               // static
+Enemy (CPU):                OnEnemyDeath                                    // static
+EnemyGPUManager (GPU):      OnEnemyGPUDeath(EnemyProxy)                    // static
+GameStateManager:           OnGameStateChanged(oldState, newState)         // static
+RitualNPC:                  OnNPCDeath(RitualNPC)                          // static
+PlayerAttackUpgradeManager: OnAttackUpgraded(attackName, newTier)          // static
+TowerUpgradeManager:        OnTowerUpgraded(Tower, TowerUpgradeData),
+                            OnTowerSelected(Tower)                          // static
+TowerTypeUpgradeManager:    OnTypeUpgradeUnlocked(TowerData, TowerUpgradeData) // static
+FusionUnlockManager:        OnFusionUnlocked(TowerFusionData)              // static
+SafeZone:                   OnPlayerInSafeZone(bool)                        // static
+PlayerInventory:            OnItemChanged(ItemData, int)                    // static
+PlayerSkillTreeManager:     OnPlayerNodeUnlocked(PlayerSkillNode)           // static
+LevelRewardManager:         (none — fires via callback to LevelRewardUI)
 ```
 
 ---
@@ -186,17 +225,20 @@ PlayerInventory:            OnItemChanged(ItemData, int)
 | Tower Upgrades | `TowerUpgradeManager.cs`, `TowerUpgradeData.cs`, `TowerUpgradeButton.cs` |
 | Tower Type Upgrades | `TowerTypeUpgradeManager.cs`, `TowerSkillTreeData.cs`, `FusionUnlockManager.cs` |
 | Tower Targeting | `TowerDamageCoordinator.cs` |
-| GPU Enemies | `EnemyGPUManager.cs`, `EnemyGPURenderer.cs`, `EnemyProxy.cs`, `EnemyObstacleProvider.cs` |
+| GPU Enemies | `EnemyGPUManager.cs`, `EnemyGPURenderer.cs`, `EnemyProxy.cs`, `EnemyObstacleProvider.cs`, `EnemyProjectile.cs` |
 | CPU Enemies | `Enemy.cs`, `EnemyData.cs`, `EnemySpawner.cs`, `EnemyManager.cs` |
-| Animation | `SpriteAnimationData.cs`, `SpriteAnimationEntity.cs`, `SpriteAnimationManager.cs` |
+| Animation | `SpriteAnimationData.cs`, `SpriteAnimationDataConfig.cs`, `SpriteAnimationEntity.cs`, `SpriteAnimationManager.cs` |
 | Items | `ItemData.cs`, `LootTableData.cs`, `PlayerInventory.cs`, `WorldPickup.cs`, `EnemyLootDropper.cs` |
 | Safe Zone | `SafeZone.cs`, `SafeZoneEnemyRepeller.cs` |
-| Skill Tree UI | `SkillTreeUI.cs`, `SkillTreeNodeUI.cs`, `SkillTreeBezierLine.cs`, `SkillTreeInteractable.cs` |
+| Tower Skill Tree UI | `SkillTreeUI.cs`, `SkillTreeNodeUI.cs`, `SkillTreeBezierLine.cs`, `SkillTreeInteractable.cs` |
+| Player Skill Tree | `PlayerSkillTreeManager.cs`, `PlayerSkillTreeData.cs`, `PlayerPerkData.cs`, `PlayerSkillTreeUI.cs`, `PlayerSkillTreeNodeUI.cs`, `PlayerSkillTreeInteractable.cs` |
+| Level-Up Rewards | `LevelRewardManager.cs`, `LevelRewardData.cs`, `LevelRewardPoolData.cs`, `StatBuffRewardData.cs`, `LevelRewardUI.cs`, `LevelRewardCardUI.cs` |
 | World Events | `RitualManager.cs`, `RitualData.cs`, `RitualNPC.cs`, `RitualBoundary.cs`, `RitualUI.cs` |
 | Input | `ShamanInput.inputactions`, `IsometricCharacterController.cs` |
 | Save/Load | `SaveManager.cs`, `PlayerSaveData.cs`, `TowerSaveData.cs` |
 | UI | `DamageNumberManager.cs`, `DamageNumber.cs` |
-| Utilities | `SpatialGrid.cs`, `SimpleObjectPool.cs` |
+| Utilities | `SpatialGrid.cs`, `SimpleObjectPool.cs`, `AdvancedBillboard.cs`, `PerformanceStats.cs` |
+| Billboard/Camera | `BillboardSprite.cs`, `AdvancedBillboard.cs`, `IsometricCameraFollow.cs` |
 
 ---
 
@@ -223,6 +265,14 @@ PlayerInventory:            OnItemChanged(ItemData, int)
 19. **EnemyObstacleProvider**: Obstacle list rebuilt every 0.5s by polling — no event-driven update. Add new obstacle categories in `RebuildObstacleList()`, not in `EnemyGPUManager`
 20. **behaviorType vs attackType**: `behaviorType` (GPU struct field) controls *movement targeting* in the compute shader. `attackType` (EnemyData field, CPU-only) controls *what kind of attack* the enemy performs — it is NOT sent to GPU. New enemy behavior variants that only differ in attack style (e.g. Melee vs Ranged) still share the same GPU movement kernels.
 21. **New enemy type registration**: Add the `EnemyData` SO to `EnemyGPUManager._enemyTypes[]` inspector array — this triggers `BuildTextureArray()` to include its sprites in the `Texture2DArray`.
+22. **EnemyProjectile pooling**: Ranged düşman mermileri `SimpleObjectPool` üzerinden spawn edilir — prefab pool listesine eklenmeli ve `IPoolable` implement etmeli. Havuz anahtarı `prefab.name`.
+23. **SpriteAnimationDataConfig**: `SpriteAnimationData` SO'larını el ile düzenlemek yerine Config SO'sunu doldurup "SO Oluştur" ile üret (menuName: `Animation/Sprite Anim Config`).
+24. **AutoSceneSetup**: Editor'de sahne açıldığında `ObjectPool` GO'sunu otomatik oluşturur (`#if UNITY_EDITOR`). Runtime'da çalışmaz — playmode öncesi sahnede manuel kontrol gerekebilir.
+25. **SaveManager kayıt kapsamı**: `GameSaveData` şu alt blokları kapsar — `PlayerSaveData`, `BuildingSaveData` (`List<TowerSaveData>`), `PlayerAttackUpgradeSaveData`, `InventorySaveData`, `TowerTypeUpgradeSaveData`, `FusionUnlockSaveData`, `PlayerSkillTreeSaveData`. Yeni kalıcı sistem eklerken buraya yeni alan + serialize/deserialize eklenmeli.
+26. **StatPerk load path**: `PlayerSkillTreeManager.UnlockNodeWithoutCost` kasıtlı olarak `StatPerk` tipini `ApplyNode`'dan atlar — `PlayerStats.LoadSaveData` perm bonus toplamlarını zaten geri yükler, tekrar uygulamak double-count yaratır. `AttackUnlock` ve `AttackTierUpgrade` hâlâ uygulanır (tier guard varsa).
+27. **PlayerSkillTreeNodeUI prefab**: Tower'ın `SkillTreeNodeUI` prefabını KULLANMA — component tipi farklı (`PlayerSkillTreeNodeUI` gerekiyor). Ayrı prefab oluştur.
+28. **Panel-on-same-GO Awake tuzağı**: `PlayerSkillTreeUI` (ve benzer "panel hem GO hem referans" kalıpları) `Awake`'de `_skillTreePanel.SetActive(false)` ÇAĞIRMAMALI — GO inactive başlarsa `OpenSkillTree` içindeki `SetActive(true)` Awake'i tetikler, Awake de tekrar `SetActive(false)` yapar → panel açılmaz. Paneli inspector'da kapalı bırak, Awake'de sadece event/listener kurulumu yap.
+29. **PlayerAttackUpgradeData save/load**: Yeni upgrade SO'ları `PlayerAttackUpgradeManager._availableUpgrades` inspector listesine MUTLAKA eklenmeli. `LoadSaveData` kayıttan gelen tier'ları `GetUpgradeData(attackName, tier)` ile çözümler — listede yoksa upgrade yüklenmez. Skill tree'deki `AttackTierUpgrade` node'un referans verdiği SO da bu listede olmak zorunda.
 
 ---
 
@@ -256,10 +306,16 @@ PlayerInventory:            OnItemChanged(ItemData, int)
 
 ```
 Assets/Resources/
-├── Items/         ← ItemData SO'ları (asset adı = save key)
-├── TowerData/     ← TowerData SO'ları
-├── TowerUpgrades/ ← TowerUpgradeData SO'ları
-├── FusionData/    ← TowerFusionData SO'ları
-├── Player/        ← PlayerData SO'ları
+├── AnimationData/    ← SpriteAnimationData SO'ları
+├── FusionData/       ← TowerFusionData SO'ları
+├── Items/            ← ItemData + LootTableData SO'ları (asset adı = save key)
+├── Player/           ← PlayerData SO'ları
+├── PlayerAttacks/    ← Player AttackData SO'ları
+├── PlayerUpgrades/   ← PlayerAttackUpgradeData SO'ları
+├── PlayerSkillTree/  ← PlayerSkillTreeData SO + PlayerPerkData SO'ları
+├── LevelRewards/     ← LevelRewardPoolData SO + StatBuffRewardData SO'ları
+├── TowerData/        ← TowerData SO'ları
+├── TowerUpgrades/    ← TowerUpgradeData SO'ları
+├── DOTweenSettings.asset
 └── MainSkillTree.asset
 ```

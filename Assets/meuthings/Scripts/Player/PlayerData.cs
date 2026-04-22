@@ -23,7 +23,18 @@ public class PlayerData : ScriptableObject
     public int startingLevel = 1;
     public float baseXPToNextLevel = 100f;
     public float xpMultiplierPerLevel = 1.2f; // Her level %20 daha fazla XP gerektirir
-    
+    public int maxLevel = 50;
+
+    [Header("Per-Level Growth")]
+    [Tooltip("Her level'de maxHealth'e eklenen değer")]
+    public float healthPerLevel = 10f;
+    [Tooltip("Her level'de maxMana'ya eklenen değer")]
+    public float manaPerLevel = 10f;
+    [Tooltip("Her level'de damage multiplier'a eklenen değer (0.05 = +%5)")]
+    public float damagePerLevel = 0.05f;
+    [Tooltip("Her level'de attack speed multiplier'a eklenen değer (0.03 = +%3)")]
+    public float attackSpeedPerLevel = 0.03f;
+
     [Header("Combat")]
     public float baseDamageMultiplier = 1f;
     public float baseAttackSpeedMultiplier = 1f;
