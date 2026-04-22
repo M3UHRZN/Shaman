@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e8e1312848b590b41b67c477197bd2ed, type: 3}
   m_Name: New Tower Projectile Data
   m_EditorClassIdentifier: Assembly-CSharp::TowerProjectileData
-  attackName: 
+  attackName: magmaball
   icon: {fileID: 0}
   visualPrefab: {fileID: 0}
   baseDamage: 10

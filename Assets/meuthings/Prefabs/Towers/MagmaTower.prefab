@@ -69,7 +69,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 148b7eddd64298142912589e089ee21a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TowerInteractable
-  _manaPerSecond: 20
+  _manaPerTick: 4
+  _tickInterval: 0.2
 --- !u!1 &8723200454758516744
 GameObject:
   m_ObjectHideFlags: 0

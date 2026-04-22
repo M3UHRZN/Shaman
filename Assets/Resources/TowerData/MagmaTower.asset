@@ -16,8 +16,8 @@ MonoBehaviour:
   prefab: {fileID: 7403990332538031082, guid: ad4f21dd204f7fa4086c6183cfac36fb, type: 3}
   icon: {fileID: 0}
   attacks:
-  - {fileID: 11400000, guid: 912856420300a654b86c8594bf581efd, type: 2}
-  - {fileID: 11400000, guid: 912856420300a654b86c8594bf581efd, type: 2}
+  - {fileID: 11400000, guid: be4f94033b99b0f40ae4aa82ddc08966, type: 2}
+  - {fileID: 11400000, guid: be4f94033b99b0f40ae4aa82ddc08966, type: 2}
   baseHP: 150
   maxMana: 2000
   placementManaCost: 0
