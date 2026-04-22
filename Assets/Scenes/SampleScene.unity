@@ -6016,8 +6016,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAttackManager
   initialAttacks:
   - {fileID: 11400000, guid: b0b4766b4a55ba2439a64b6de6a77ab7, type: 2}
-  - {fileID: 11400000, guid: acbc6cda149530d4194b2e12ae3e2a60, type: 2}
-  - {fileID: 11400000, guid: 691889756269e4b408537d8ca8a40987, type: 2}
   activeAttacks: []
 --- !u!114 &1371272577
 MonoBehaviour:
@@ -8820,9 +8818,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f24fe185de8746c4eabaa2908bf4d768, type: 2}
   mapCenter: {x: 0, y: 0}
   mapSize: {x: 140, y: 140}
-  spawnInterval: 0.1
+  spawnInterval: 0
   maxEnemiesAtOnce: 10000
-  useWaves: 1
+  useWaves: 0
   waveInterval: 3
   scalingType: 2
   baseEnemies: 10
