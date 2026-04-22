@@ -70,9 +70,9 @@ public class ArcProjectileController : MonoBehaviour, IProjectileTick
         // Geçersiz giriş (NaN/Inf) varsa mermiyi havuza geri ver — transform.position = NaN yazmayız
         if (!IsFinite(start) || !IsFinite(end))
         {
-            Debug.LogWarning($"[ArcProjectileController] Geçersiz Fire(start={start}, end={end}) — mermi iptal.");
+            Debug.LogWarning($"[ArcProjectileController] Geçersiz Fire(start={start}, end={end}) — mermi iptal, callback çağrılmıyor.");
             isInitialized = false;
-            onComplete?.Invoke();
+            // onComplete ÇAĞIRILMAZ — bozuk hedefe hasar/VFX taşımak NaN DamageNumber üretiyor.
             if (SimpleObjectPool.Instance != null) SimpleObjectPool.Instance.ReturnToPool(gameObject);
             return;
         }

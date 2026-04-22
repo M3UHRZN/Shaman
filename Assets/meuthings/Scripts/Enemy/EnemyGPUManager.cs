@@ -718,6 +718,9 @@ public class EnemyGPUManager : MonoBehaviour
     {
         if (index < 0 || index >= _maxEnemies) return;
         if (_proxies[index] == null || _proxies[index].isDead) return;
+        // Defansif NaN/Inf guard — GPU pozisyon kalici bozulmasin.
+        if (float.IsNaN(knockback.x) || float.IsNaN(knockback.y) || float.IsNaN(knockback.z) ||
+            float.IsInfinity(knockback.x) || float.IsInfinity(knockback.y) || float.IsInfinity(knockback.z)) return;
         // Additive: ayni frame'de birden fazla kaynak birikebilir
         _commandsCPU[index].knockbackAdd += knockback;
         _commandDirtyIndices.Add(index);

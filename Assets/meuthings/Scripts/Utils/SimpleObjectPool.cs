@@ -126,6 +126,14 @@ public class SimpleObjectPool : MonoBehaviour
         ObjectPool<GameObject> pool = GetOrCreatePool(prefab, key, defaultMaxSize);
 
         GameObject obj = pool.Get();  // actionOnGet: SetActive(true)
+        // Destroyed obje gelmesi durumu (sahne gecisi, external Destroy): yeniden yarat.
+        int retry = 0;
+        while (obj == null && retry++ < 3)
+        {
+            obj = CreatePooledObject(key);
+            if (obj != null) obj.SetActive(true);
+        }
+        if (obj == null) return null;
         obj.transform.SetPositionAndRotation(position, rotation);
         NotifySpawn(obj);
         return obj;
@@ -137,7 +145,8 @@ public class SimpleObjectPool : MonoBehaviour
     /// </summary>
     public void ReturnToPool(GameObject obj)
     {
-        if (obj == null) return;
+        // Unity-null check (destroyed obje): sessizce skip.
+        if (obj == null || !obj) return;
 
         string key = NormalizeKey(obj.name);
 
@@ -166,10 +175,11 @@ public class SimpleObjectPool : MonoBehaviour
 
         var newPool = new ObjectPool<GameObject>(
             createFunc:      () => CreatePooledObject(key),
-            actionOnGet:     static obj => obj.SetActive(true),
-            actionOnRelease: static obj => obj.SetActive(false),
+            actionOnGet:     static obj => { if (obj != null) obj.SetActive(true); },
+            actionOnRelease: static obj => { if (obj != null) obj.SetActive(false); },
             actionOnDestroy: obj =>
             {
+                if (obj == null) return;
                 _poolableCache.Remove(obj);
                 Destroy(obj);
             },

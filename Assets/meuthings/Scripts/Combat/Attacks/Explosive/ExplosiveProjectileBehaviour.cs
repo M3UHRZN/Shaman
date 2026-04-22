@@ -134,6 +134,14 @@ public class ExplosiveProjectileBehaviour : AttackBehaviour
 
     private void SpawnExplosionVFX(Vector3 position)
     {
+        // Defansif NaN/Inf guard — rendering katmanina NaN sizmasin.
+        if (float.IsNaN(position.x) || float.IsNaN(position.y) || float.IsNaN(position.z) ||
+            float.IsInfinity(position.x) || float.IsInfinity(position.y) || float.IsInfinity(position.z))
+        {
+            Debug.LogWarning($"[ExplosiveProjectile] NaN/Inf explosion position — VFX skip.");
+            return;
+        }
+
         if (_data.explosionVFXPrefab != null && SimpleObjectPool.Instance != null)
         {
             GameObject vfx = SimpleObjectPool.Instance.SpawnFromPool(
@@ -203,8 +211,13 @@ public class ExplosiveProjectileBehaviour : AttackBehaviour
         // Knockback uygula
         if (_data.knockbackForce > 0)
         {
-            Vector3 knockbackDir = (enemyPos - center).normalized;
+            Vector3 delta = enemyPos - center;
+            // Enemy tam center'da: (0,0,0).normalized = NaN → GPU command buffer zehirlenir. Skip.
+            if (delta.sqrMagnitude < 1e-6f) return;
+            Vector3 knockbackDir = delta.normalized;
             knockbackDir.y = 0;
+            // y=0 sonrasi sifir vektor olabilir (enemy tam ustte/altta):
+            if (knockbackDir.sqrMagnitude < 1e-6f) return;
             float knockbackMultiplier = 1f - (normalizedDistance * 0.5f);
 
             if (enemy != null) enemy.ApplyKnockback(knockbackDir, _data.knockbackForce * knockbackMultiplier);

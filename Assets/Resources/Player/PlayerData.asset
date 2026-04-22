@@ -19,7 +19,7 @@ MonoBehaviour:
   startingGold: 0
   startingSoul: 0
   startingLevel: 1
-  baseXPToNextLevel: 5
+  baseXPToNextLevel: 200
   xpMultiplierPerLevel: 1.2
   maxLevel: 50
   healthPerLevel: 5

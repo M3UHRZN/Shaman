@@ -706,6 +706,9 @@ public class Enemy : MonoBehaviour
     {
         if (_isDead) return;
 
+        // Zero/NaN direction guard — (0,0,0).normalized = NaN, transform'u zehirler.
+        if (direction.sqrMagnitude < 1e-6f || float.IsNaN(direction.x) || float.IsNaN(direction.y) || float.IsNaN(direction.z)) return;
+
         // Knockback velocity ekle (mevcut knockback'e eklenir)
         _knockbackVelocity += direction.normalized * force;
     }

@@ -159,6 +159,10 @@ public class EnemyProxy
     public void ApplyKnockback(Vector3 direction, float force)
     {
         if (isDead) return;
+        // NaN/zero guard — GPU command buffer'a NaN yazilirsa pozisyon kalici bozulur.
+        if (direction.sqrMagnitude < 1e-6f ||
+            float.IsNaN(direction.x) || float.IsNaN(direction.y) || float.IsNaN(direction.z) ||
+            float.IsInfinity(direction.x) || float.IsInfinity(direction.y) || float.IsInfinity(direction.z)) return;
         if (EnemyGPUManager.Instance != null)
         {
             EnemyGPUManager.Instance.ApplyKnockback(gpuIndex, direction * force);
