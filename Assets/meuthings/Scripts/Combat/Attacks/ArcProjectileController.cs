@@ -67,23 +67,41 @@ public class ArcProjectileController : MonoBehaviour, IProjectileTick
     /// </summary>
     public void Fire(Vector3 start, Vector3 end, ArcConfig config, System.Action onComplete, Transform target = null)
     {
+        // Geçersiz giriş (NaN/Inf) varsa mermiyi havuza geri ver — transform.position = NaN yazmayız
+        if (!IsFinite(start) || !IsFinite(end))
+        {
+            Debug.LogWarning($"[ArcProjectileController] Geçersiz Fire(start={start}, end={end}) — mermi iptal.");
+            isInitialized = false;
+            onComplete?.Invoke();
+            if (SimpleObjectPool.Instance != null) SimpleObjectPool.Instance.ReturnToPool(gameObject);
+            return;
+        }
+
         this.startPosition = start;
         this.targetPosition = end;
         this.originalTargetPosition = end; // Arc hesabı için orijinal hedef
         this.targetTransform = target; // Homing referansı
         this._config = config;
         this.onCompleteCallback = onComplete;
-        
+
         // Hız ve Süre Hesabı
         float distance = Vector3.Distance(start, end);
-        float speed = Mathf.Max(_config.baseSpeed, 0.1f); 
-        
-        this.totalDuration = distance / speed;
+        float speed = Mathf.Max(_config.baseSpeed, 0.1f);
+
+        // totalDuration = 0 olursa linearT = dt/0 = Inf ve speedCurve.Evaluate(Inf) NaN dönebilir.
+        // Minimum bir-iki frame garantile ki bölme patolojisi olmasın.
+        this.totalDuration = Mathf.Max(distance / speed, 0.033f);
 
         this.timeElapsed = 0f;
         this.isInitialized = true;
-        
+
         UpdatePosition(0f);
+    }
+
+    private static bool IsFinite(Vector3 v)
+    {
+        return !(float.IsNaN(v.x) || float.IsNaN(v.y) || float.IsNaN(v.z)
+              || float.IsInfinity(v.x) || float.IsInfinity(v.y) || float.IsInfinity(v.z));
     }
 
     /// <summary>
@@ -97,7 +115,11 @@ public class ArcProjectileController : MonoBehaviour, IProjectileTick
         if (targetTransform != null && _config.homingStrength > 0f)
         {
             Vector3 newTargetPos = targetTransform.position + Vector3.up * 0.5f;
-            targetPosition = Vector3.Lerp(targetPosition, newTargetPos, _config.homingStrength * deltaTime * 10f);
+            // Bozuk target pozisyonu → targetPosition'ı koru (NaN bulaşmasın)
+            if (IsFinite(newTargetPos))
+            {
+                targetPosition = Vector3.Lerp(targetPosition, newTargetPos, _config.homingStrength * deltaTime * 10f);
+            }
         }
 
         timeElapsed += deltaTime;
@@ -144,6 +166,15 @@ public class ArcProjectileController : MonoBehaviour, IProjectileTick
         // 3. Final Pozisyon
         Vector3 finalPos = basePos;
         finalPos.y += heightOffset;
+
+        // Son savunma: upstream'de kaçan NaN varsa transform'u yakma, mermiyi düşür
+        if (!IsFinite(finalPos))
+        {
+            Debug.LogWarning($"[ArcProjectileController] NaN/Inf pozisyon yakalandi — mermi iptal. t={t}");
+            HandleImpact();
+            return;
+        }
+
         transform.position = finalPos;
 
         // 4. Rotasyon (Dinamik - Kavis Yönüne Bak)

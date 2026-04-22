@@ -66,10 +66,14 @@ public class EnemyGPUManager : MonoBehaviour
     // CellOffset buffer sifirlama dizisi (BUG FIX: uint2Zero bos metot)
     private uint[] _zeroCellOffsets;
 
-    // Dirty tracking — sadece degisen slot'lari GPU'ya yaz (P1 fix)
-    private HashSet<int> _dirtyIndices = new HashSet<int>();
+    // Command buffer — CPU mutasyonlari _EnemyBuffer'a full-struct SetData yerine
+    // kucuk parcali SetData ile gider; stale-position teleport bug'ini engeller.
+    private ComputeBuffer _commandBuffer;
+    private EnemyCommand[] _commandsCPU;
+    private HashSet<int> _commandDirtyIndices = new HashSet<int>();
 
     // Kernel ID'leri
+    private int _kernelApplyCommands;
     private int _kernelGridHash;
     private int _kernelBitonicSort;
     private int _kernelBuildCellOffsets;
@@ -124,6 +128,31 @@ public class EnemyGPUManager : MonoBehaviour
         public uint behaviorType;       // 0=PlayerOnly, 1=Smart
         public float groundYOffset;     // Buyuk dusmanlar icin zemin Y ofseti
     }
+
+    // CPU → GPU command struct — compute shader'daki EnemyCommand ile bire bir.
+    // Knockback/hp/state/speedMult/attackRange mutasyonlari tam-struct SetData
+    // yerine bu kucuk buffer ile gider → stale-position teleport bug'i biter.
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    public struct EnemyCommand
+    {
+        public Vector3 knockbackAdd;
+        public float hpSet;
+        public float speedMultSet;
+        public float attackRangeSet;
+        public uint stateSet;
+        public uint _pad;
+    }
+
+    // Sentinel "no-op" komutu — tum override alanlari pasif.
+    private static readonly EnemyCommand EmptyCommand = new EnemyCommand
+    {
+        knockbackAdd = Vector3.zero,
+        hpSet = -1f,
+        speedMultSet = -1f,
+        attackRangeSet = -1f,
+        stateSet = 0xFFFFFFFFu,
+        _pad = 0
+    };
 
     // CPU obstacle struct — Sphere ve Box (AABB) destegi
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
@@ -186,6 +215,14 @@ public class EnemyGPUManager : MonoBehaviour
         _obstacleBuffer = new ComputeBuffer(Mathf.Max(1, 64), System.Runtime.InteropServices.Marshal.SizeOf(typeof(ObstacleData)));
         _targetBuffer = new ComputeBuffer(Mathf.Max(1, 64), System.Runtime.InteropServices.Marshal.SizeOf(typeof(TargetData)));
 
+        // Command buffer — CPU mutasyonlari (knockback/hp/state/speedMult/attackRange)
+        // burada birikir, ApplyCommands kernel'i her frame basinda isler + sifirlar.
+        int commandStride = System.Runtime.InteropServices.Marshal.SizeOf(typeof(EnemyCommand));
+        _commandBuffer = new ComputeBuffer(_maxEnemies, commandStride);
+        _commandsCPU = new EnemyCommand[_maxEnemies];
+        for (int i = 0; i < _maxEnemies; i++) _commandsCPU[i] = EmptyCommand;
+        _commandBuffer.SetData(_commandsCPU);
+
         // CPU dizileri
         _enemyDataCPU = new EnemyGPUData[_maxEnemies];
         // CellOffset sifirlama dizisi (uint2 = 2 * uint)
@@ -213,6 +250,7 @@ public class EnemyGPUManager : MonoBehaviour
     {
         if (_computeShader == null) return;
 
+        _kernelApplyCommands = _computeShader.FindKernel("ApplyCommands");
         _kernelGridHash = _computeShader.FindKernel("GridHashKernel");
         _kernelBitonicSort = _computeShader.FindKernel("BitonicSort");
         _kernelBuildCellOffsets = _computeShader.FindKernel("BuildCellOffsets");
@@ -221,7 +259,7 @@ public class EnemyGPUManager : MonoBehaviour
         _kernelTargetAndMove = _computeShader.FindKernel("TargetAndMove");
 
         // Buffer'lari tum kernel'lara bagla
-        int[] allKernels = { _kernelGridHash, _kernelBitonicSort, _kernelBuildCellOffsets,
+        int[] allKernels = { _kernelApplyCommands, _kernelGridHash, _kernelBitonicSort, _kernelBuildCellOffsets,
                              _kernelSeparation, _kernelObstacleAvoidance, _kernelTargetAndMove };
 
         foreach (int k in allKernels)
@@ -230,6 +268,9 @@ public class EnemyGPUManager : MonoBehaviour
             _computeShader.SetBuffer(k, "_GridCellBuffer", _gridCellBuffer);
             _computeShader.SetBuffer(k, "_CellOffsetBuffer", _cellOffsetBuffer);
         }
+
+        // Command buffer sadece ApplyCommands kernel'inde kullaniliyor
+        _computeShader.SetBuffer(_kernelApplyCommands, "_CommandBuffer", _commandBuffer);
 
         _computeShader.SetBuffer(_kernelObstacleAvoidance, "_ObstacleBuffer", _obstacleBuffer);
         _computeShader.SetBuffer(_kernelTargetAndMove, "_TargetBuffer", _targetBuffer);
@@ -567,9 +608,9 @@ public class EnemyGPUManager : MonoBehaviour
             if (gpuData.currentHP > 0f && gpuData.currentHP <= switchThreshold)
             {
                 proxy.SwitchToMeleeMode();
-                // GPU buffer'daki attackRange'i melee degerine guncelle
-                _enemyDataCPU[index].attackRange = proxy.data.meleeAttackRange;
-                _dirtyIndices.Add(index);
+                // GPU buffer'daki attackRange'i melee degerine guncelle (command buffer)
+                _commandsCPU[index].attackRangeSet = proxy.data.meleeAttackRange;
+                _commandDirtyIndices.Add(index);
             }
         }
 
@@ -651,6 +692,8 @@ public class EnemyGPUManager : MonoBehaviour
     /// <summary>
     /// GPU buffer'daki HP'yi proxy'nin guncel degerine senkronize et.
     /// EnemyProxy.TakeDamage() zaten HP'yi azaltir — burada sadece GPU'ya yansit.
+    /// Not: tam-struct SetData yerine command buffer ile gider → stale-position
+    /// teleport bug'i ortadan kalkar.
     /// </summary>
     public void ApplyDamage(int index, float damage)
     {
@@ -658,7 +701,7 @@ public class EnemyGPUManager : MonoBehaviour
         var proxy = _proxies[index];
         if (proxy == null) return;
 
-        // Proxy'nin guncel HP'sini GPU buffer'a yaz (cift azaltma onlendi)
+        // CPU mirror'i da senkron tut (query'ler icin, readback'e kadar stale kalmasin)
         _enemyDataCPU[index].currentHP = proxy.currentHP;
         if (proxy.isDead)
         {
@@ -666,29 +709,37 @@ public class EnemyGPUManager : MonoBehaviour
             _enemyDataCPU[index].state = 0;
         }
 
-        // Dirty slot — sonraki frame'de GPU'ya yazilacak
-        _dirtyIndices.Add(index);
+        // GPU'ya sadece HP degisikligini gonder (pozisyon dokunulmaz)
+        _commandsCPU[index].hpSet = proxy.isDead ? 0f : proxy.currentHP;
+        _commandDirtyIndices.Add(index);
     }
 
     public void ApplyKnockback(int index, Vector3 knockback)
     {
         if (index < 0 || index >= _maxEnemies) return;
-        _enemyDataCPU[index].knockbackVelocity += knockback;
-        _dirtyIndices.Add(index);
+        if (_proxies[index] == null || _proxies[index].isDead) return;
+        // Additive: ayni frame'de birden fazla kaynak birikebilir
+        _commandsCPU[index].knockbackAdd += knockback;
+        _commandDirtyIndices.Add(index);
     }
 
     public void SetSpeedMultiplier(int index, float multiplier)
     {
         if (index < 0 || index >= _maxEnemies) return;
+        // 0 = freeze gecerli; sentinel -1 oldugu icin 0 guvenli
+        _commandsCPU[index].speedMultSet = Mathf.Max(0f, multiplier);
+        // CPU mirror
         _enemyDataCPU[index].speedMultiplier = multiplier;
-        _dirtyIndices.Add(index);
+        _commandDirtyIndices.Add(index);
     }
 
     public void SetState(int index, uint state)
     {
         if (index < 0 || index >= _maxEnemies) return;
+        _commandsCPU[index].stateSet = state;
+        // CPU mirror
         _enemyDataCPU[index].state = state;
-        _dirtyIndices.Add(index);
+        _commandDirtyIndices.Add(index);
     }
 
     // ===================================================================
@@ -791,14 +842,15 @@ public class EnemyGPUManager : MonoBehaviour
         // Compute shader yoksa sadece render yap, hareket/AI yok
         if (_computeShader == null) return;
 
-        // CPU → GPU: Sadece degisen slot'lari yaz (P1 fix: full buffer upload kaldirildi)
-        if (_dirtyIndices.Count > 0)
+        // CPU → GPU: degisen komut slot'larini yaz.
+        // Not: ApplyCommands kernel'i dispatch sirasinda bu slot'lari _EnemyBuffer'a
+        // isleyecek; pozisyon vs. tam-struct SetData yapilmaz → stale teleport yok.
+        if (_commandDirtyIndices.Count > 0)
         {
-            foreach (int idx in _dirtyIndices)
+            foreach (int idx in _commandDirtyIndices)
             {
-                _enemyBuffer.SetData(_enemyDataCPU, idx, idx, 1);
+                _commandBuffer.SetData(_commandsCPU, idx, idx, 1);
             }
-            _dirtyIndices.Clear();
         }
 
         // Hedefleri guncelle
@@ -853,6 +905,21 @@ public class EnemyGPUManager : MonoBehaviour
         uint2Zero(_cellOffsetBuffer);
 
         // --- COMPUTE DISPATCH ---
+
+        // Kernel: ApplyCommands — CPU'dan gelen komutlari _EnemyBuffer'a isle
+        // ve komut slot'larini sifirla. GridHash'ten ONCE calismali ki hareket
+        // kernel'leri guncel knockback/HP/state ile hesaplasin.
+        _computeShader.Dispatch(_kernelApplyCommands, threadGroups, 1, 1);
+
+        // Dispatch sonrasi CPU mirror'i bos komuta resetle (GPU tarafi sifirlandi)
+        if (_commandDirtyIndices.Count > 0)
+        {
+            foreach (int idx in _commandDirtyIndices)
+            {
+                _commandsCPU[idx] = EmptyCommand;
+            }
+            _commandDirtyIndices.Clear();
+        }
 
         // Kernel 0: GridHash
         _computeShader.Dispatch(_kernelGridHash, threadGroups, 1, 1);
@@ -1236,8 +1303,11 @@ public class EnemyGPUManager : MonoBehaviour
         _obstacleBuffer = null;
         _targetBuffer?.Release();
         _targetBuffer = null;
+        _commandBuffer?.Release();
+        _commandBuffer = null;
 
         _enemyDataCPU = null;
+        _commandsCPU = null;
 
         if (Instance == this) Instance = null;
     }

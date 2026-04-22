@@ -1,9 +1,10 @@
 // ===================================================================
 // CS_EnemyMovement.compute
 // GPU-driven dusman hareketi, AI ve spatial hashing.
-// 6 kernel: GridHashKernel, BitonicSort, BuildCellOffsets, Separation,
-//           ObstacleAvoidance, TargetAndMove
+// 7 kernel: ApplyCommands, GridHashKernel, BitonicSort, BuildCellOffsets,
+//           Separation, ObstacleAvoidance, TargetAndMove
 // ===================================================================
+#pragma kernel ApplyCommands
 #pragma kernel GridHashKernel
 #pragma kernel BitonicSort
 #pragma kernel BuildCellOffsets
@@ -60,6 +61,20 @@ struct TargetInfo
     uint targetType;            // 1=player, 2=tower, 3=npc
 };
 
+// CPU → GPU komut kuyrugu. Stale-position race'i onlemek icin
+// knockback/hp/state/speedMult/attackRange mutasyonlari tam-struct SetData
+// yerine bu ayri buffer'a yazilir; ApplyCommands kernel'i her frame
+// basinda bunlari _EnemyBuffer'a isler ve slot'u sifirlar.
+struct EnemyCommand
+{
+    float3 knockbackAdd;        // += knockbackVelocity (additive)
+    float hpSet;                // < 0 ise yoksay, >= 0 ise SET currentHP
+    float speedMultSet;         // < 0 ise yoksay, >= 0 ise SET speedMultiplier
+    float attackRangeSet;       // < 0 ise yoksay, >= 0 ise SET attackRange
+    uint stateSet;              // 0xFFFFFFFF = yoksay, diger = SET state
+    uint _pad;                  // 16-byte alignment
+};
+
 // ===================================================================
 // BUFFERS
 // ===================================================================
@@ -67,6 +82,7 @@ struct TargetInfo
 RWStructuredBuffer<EnemyGPUData> _EnemyBuffer;
 RWStructuredBuffer<GridCell> _GridCellBuffer;
 RWStructuredBuffer<uint2> _CellOffsetBuffer; // x=start, y=count
+RWStructuredBuffer<EnemyCommand> _CommandBuffer;
 
 StructuredBuffer<Obstacle> _ObstacleBuffer;
 StructuredBuffer<TargetInfo> _TargetBuffer;
@@ -104,6 +120,47 @@ uint ComputeGridHash(float3 pos)
     cx = clamp(cx, 0, (int)_GridDimension - 1);
     cz = clamp(cz, 0, (int)_GridDimension - 1);
     return (uint)(cz * _GridDimension + cx);
+}
+
+// ===================================================================
+// KERNEL: ApplyCommands — CPU'dan gelen komutlari _EnemyBuffer'a isle.
+// Knockback additive, hp/speedMult/attackRange/state sentinel'li SET.
+// HP <= 0 ise state=0 (dead) — death detection burada da tetiklenir.
+// Slot her frame sifirlanir, CPU yalnizca degisen alani SetData'lar.
+// ===================================================================
+[numthreads(256, 1, 1)]
+void ApplyCommands(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _EnemyCount) return;
+
+    EnemyCommand cmd = _CommandBuffer[id.x];
+    EnemyGPUData enemy = _EnemyBuffer[id.x];
+
+    // Olu slot'lara komut uygulama (knockback zombisi vb. engellenir)
+    if (enemy.state != 0)
+    {
+        enemy.knockbackVelocity += cmd.knockbackAdd;
+
+        if (cmd.hpSet >= 0.0f)         enemy.currentHP     = cmd.hpSet;
+        if (cmd.speedMultSet >= 0.0f)  enemy.speedMultiplier = cmd.speedMultSet;
+        if (cmd.attackRangeSet >= 0.0f) enemy.attackRange  = cmd.attackRangeSet;
+        if (cmd.stateSet != 0xFFFFFFFFu) enemy.state       = cmd.stateSet;
+
+        // HP <= 0 ise state'i dead yap (ApplyDamage oldugu adi icin)
+        if (enemy.currentHP <= 0.0f) enemy.state = 0;
+
+        _EnemyBuffer[id.x] = enemy;
+    }
+
+    // Komut slot'unu sifirla (CPU re-send gerekmeden default'a doner)
+    EnemyCommand zero;
+    zero.knockbackAdd   = float3(0, 0, 0);
+    zero.hpSet          = -1.0f;
+    zero.speedMultSet   = -1.0f;
+    zero.attackRangeSet = -1.0f;
+    zero.stateSet       = 0xFFFFFFFFu;
+    zero._pad           = 0;
+    _CommandBuffer[id.x] = zero;
 }
 
 // ===================================================================

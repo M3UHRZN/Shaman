@@ -68,8 +68,8 @@ MonoBehaviour:
   impactVFXScale: {x: 1, y: 1, z: 1}
   impactVFXDuration: 1.5
   explosionRadius: 5
-  explosionDamage: 0
-  knockbackForce: 0
+  explosionDamage: 60
+  knockbackForce: 10
   explosionVFXPrefab: {fileID: 725748389856807714, guid: 4bda94453d2ca7444a0fff05b2d425f5, type: 3}
   explosionDelay: 0.05
   useDamageFalloff: 0
