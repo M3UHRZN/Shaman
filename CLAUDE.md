@@ -57,6 +57,8 @@ Main enemy system is GPU-driven. CPU `Enemy` MonoBehaviour still exists for lega
 
 **Architecture:** `EnemyGPUManager` (Singleton, -80) runs compute dispatch / AsyncGPUReadback, manages up to 8192 enemies. `EnemyGPURenderer` does DrawMeshInstancedIndirect with a `Texture2DArray` (one slice per anim frame). `EnemyProxy` is a plain C# handle per GPU enemy (position, HP, anim state). `EnemyObstacleProvider` rebuilds obstacle buffer every 0.5s.
 
+**CPU → GPU mutasyonlari** (`ApplyKnockback`, `ApplyDamage`, `SetSpeedMultiplier`, `SetState`, melee-switch `attackRange`) tam-struct `SetData` yerine ayri `_CommandBuffer`'a yazilir; `ApplyCommands` kernel'i her frame pipeline basinda bu komutlari `_EnemyBuffer`'a isler ve slot'u sifirlar. Pozisyon GPU-authoritative — CPU'dan pozisyon yazilmaz (stale-readback teleport bug'i onlenir).
+
 **Usage:**
 ```csharp
 EnemyProxy proxy = EnemyGPUManager.Instance.SpawnEnemy(data, position);
@@ -142,6 +144,7 @@ PlayerSkillTreeManager:     OnPlayerNodeUnlocked(PlayerSkillNode)           // s
 3. **ItemData save key**: `Resources.Load<ItemData>("Items/{assetName}")` — asset name = save key.
 4. **GPU enemy readback**: `EnemyProxy.position` updates async from `AsyncGPUReadback` — do NOT read it the same frame as spawn (race guarded by `proxy.spawnFrame`).
 5. **GPU enemy HP**: never touch `proxy.currentHP` — always `proxy.TakeDamage()` (syncs to GPU via `EnemyGPUManager.ApplyDamage()`).
+5a. **GPU mutation yazimi**: yeni bir CPU→GPU alani eklerken `_enemyDataCPU[idx]` + full-struct `SetData` KULLANMA (pozisyon stale → teleport). `EnemyCommand` struct'ina alan ekle, `ApplyCommands` kernel'inde sentinel-gated SET/ADD yap.
 6. **behaviorType vs attackType**: `behaviorType` (GPU struct) controls movement targeting. `attackType` (EnemyData, CPU-only) controls attack style — NOT sent to GPU.
 7. **New enemy type**: add `EnemyData` SO to `EnemyGPUManager._enemyTypes[]` inspector array → triggers `BuildTextureArray()`.
 8. **EnemyProjectile pooling**: pool key = prefab.name, prefab must implement `IPoolable` and have `EnemyProjectile` component.
