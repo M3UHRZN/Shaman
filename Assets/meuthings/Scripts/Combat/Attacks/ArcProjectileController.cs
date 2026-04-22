@@ -198,7 +198,7 @@ public class ArcProjectileController : MonoBehaviour, IProjectileTick
 
         Vector3 moveDirection = (futurePos - finalPos).normalized;
 
-        if (moveDirection != Vector3.zero)
+        if (moveDirection != Vector3.zero && IsFinite(moveDirection))
         {
             if (visualTransform != null)
                 visualTransform.rotation = Quaternion.LookRotation(moveDirection);
