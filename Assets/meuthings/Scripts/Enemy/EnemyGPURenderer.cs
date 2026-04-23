@@ -114,9 +114,16 @@ public class EnemyGPURenderer : MonoBehaviour
 #if UNITY_EDITOR
     private void OnValidate()
     {
+        // Material null check - edit ve play mode'da calisir
+        if (_instancedMaterial == null)
+        {
+            Debug.LogError("EnemyGPURenderer requires an instanced material!", this);
+            return;
+        }
+
         // OnValidate serialization thread'inden cagrilabilir,
         // ComputeBuffer olusturma sadece main thread'de guvenli
-        if (!UnityEditor.EditorApplication.isPlaying && _instancedMaterial != null)
+        if (!UnityEditor.EditorApplication.isPlaying)
         {
             // Delayedcall ile main thread'e tasima
             UnityEditor.EditorApplication.delayCall += () =>
@@ -223,6 +230,12 @@ public class EnemyGPURenderer : MonoBehaviour
     /// </summary>
     private void InitializeBuffers()
     {
+        // Prevent double-initialization
+        if (_renderBuffer != null && _argsBuffer != null && _renderDataCPU != null)
+        {
+            return;
+        }
+
         _renderBuffer?.Release();
         _renderBuffer = null;
         _argsBuffer?.Release();
