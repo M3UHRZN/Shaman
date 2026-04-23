@@ -6656,8 +6656,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1f0f247cc2f11b4eae8a1faea21117f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SimpleObjectPool
-  prewarmItems: []
-  defaultMaxSize: 100
+  prewarmItems:
+  - prefab: {fileID: 8400424712307853490, guid: 4b409230f137cc44da2fde0a9a7dd83e, type: 3}
+    prewarmAmount: 100
+    maxSize: 0
+  - prefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
+    prewarmAmount: 100
+    maxSize: 0
+  - prefab: {fileID: 1906560575672793730, guid: 38a12d4828a8cc049bd96619aaed8a73, type: 3}
+    prewarmAmount: 100
+    maxSize: 0
+  - prefab: {fileID: 1906560575672793730, guid: 7dc7d4da1f4c02549b0b9074ed613fd4, type: 3}
+    prewarmAmount: 100
+    maxSize: 0
+  defaultMaxSize: 250
 --- !u!4 &1522213014
 Transform:
   m_ObjectHideFlags: 0
