@@ -1008,7 +1008,7 @@ public class EnemyGPUManager : MonoBehaviour
             // RACE CONDITION FIX: Readback istendikten SONRA spawn edilen dusmanlari atla.
             // Bu readback eski frame'in verisini icerir — yeni dusmanin slot'unda stale/sifir veri olur.
             // Stale state=0 → yanlis olum tetikler, position=0,0,0 → loot 0,0'a duser.
-            if (proxy.spawnFrame > _readbackRequestFrame) continue;
+            if (proxy.spawnFrame >= _readbackRequestFrame) continue;
 
             var gpuData = data[i];
 

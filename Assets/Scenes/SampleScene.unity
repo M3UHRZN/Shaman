@@ -5680,7 +5680,6 @@ Transform:
   - {fileID: 1445263498}
   - {fileID: 301342422}
   - {fileID: 53207409}
-  - {fileID: 2620889156128553792}
   - {fileID: 1775275436}
   - {fileID: 1817709313}
   - {fileID: 867227140}
@@ -6014,8 +6013,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d2699a717841a7a41b480abd413b09af, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAttackManager
-  initialAttacks:
-  - {fileID: 11400000, guid: b0b4766b4a55ba2439a64b6de6a77ab7, type: 2}
+  initialAttacks: []
   activeAttacks: []
 --- !u!114 &1371272577
 MonoBehaviour:
@@ -8629,11 +8627,11 @@ Transform:
   m_GameObject: {fileID: 6539216745607324737}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -5.86542, y: 0, z: -4.48604}
+  m_LocalPosition: {x: 0, y: 0, z: -0.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1350699321}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6539216745607324737
 GameObject:
@@ -8825,7 +8823,7 @@ MonoBehaviour:
   mapCenter: {x: 0, y: 0}
   mapSize: {x: 140, y: 140}
   spawnInterval: 0
-  maxEnemiesAtOnce: 50000
+  maxEnemiesAtOnce: 8192
   useWaves: 0
   waveInterval: 3
   scalingType: 2
@@ -8859,6 +8857,7 @@ SceneRoots:
   - {fileID: 1671695831}
   - {fileID: 1655033215}
   - {fileID: 1751427488}
+  - {fileID: 2620889156128553792}
   - {fileID: 819538963}
   - {fileID: 1448722121}
   - {fileID: 1954379985}
