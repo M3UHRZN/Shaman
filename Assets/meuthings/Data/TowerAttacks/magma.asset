@@ -15,7 +15,7 @@ MonoBehaviour:
   attackName: magmaball
   icon: {fileID: 0}
   visualPrefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
-  baseDamage: 40
+  baseDamage: 100
   baseCooldown: 0.1
   baseRange: 35
   targetLayer:

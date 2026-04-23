@@ -6013,7 +6013,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d2699a717841a7a41b480abd413b09af, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAttackManager
-  initialAttacks: []
+  initialAttacks:
+  - {fileID: 11400000, guid: b0b4766b4a55ba2439a64b6de6a77ab7, type: 2}
   activeAttacks: []
 --- !u!114 &1371272577
 MonoBehaviour:
@@ -6655,22 +6656,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b1f0f247cc2f11b4eae8a1faea21117f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SimpleObjectPool
-  prewarmItems:
-  - prefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
-    prewarmAmount: 1000
-    maxSize: 2000
-  - prefab: {fileID: 1906560575672793730, guid: 7dc7d4da1f4c02549b0b9074ed613fd4, type: 3}
-    prewarmAmount: 1000
-    maxSize: 2000
-  - prefab: {fileID: 1906560575672793730, guid: 709e5f6ca0edcb94d9d7bb45f424f7e5, type: 3}
-    prewarmAmount: 0
-    maxSize: 2000
-  - prefab: {fileID: 2142037243632381849, guid: 126a59b3f436e3f4e9b1d17b217d8ab7, type: 3}
-    prewarmAmount: 1000
-    maxSize: 2000
-  - prefab: {fileID: 1906560575672793730, guid: 38a12d4828a8cc049bd96619aaed8a73, type: 3}
-    prewarmAmount: 1000
-    maxSize: 2000
+  prewarmItems: []
   defaultMaxSize: 100
 --- !u!4 &1522213014
 Transform:
@@ -8824,10 +8810,10 @@ MonoBehaviour:
   mapSize: {x: 140, y: 140}
   spawnInterval: 0
   maxEnemiesAtOnce: 8192
-  useWaves: 0
+  useWaves: 1
   waveInterval: 3
   scalingType: 2
-  baseEnemies: 10
+  baseEnemies: 200
   linearIncrease: 2
   polynomialPower: 1.1
   exponentialFactor: 1.1
