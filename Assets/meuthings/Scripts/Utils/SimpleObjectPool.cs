@@ -62,6 +62,14 @@ public class SimpleObjectPool : MonoBehaviour
     private readonly Dictionary<GameObject, IPoolable[]> _poolableCache
         = new Dictionary<GameObject, IPoolable[]>();
 
+    /// <summary>GameObject → TrailRenderer[] (spawn'da trail temizliği için cache)</summary>
+    private readonly Dictionary<GameObject, TrailRenderer[]> _trailCache
+        = new Dictionary<GameObject, TrailRenderer[]>();
+
+    /// <summary>GameObject → ParticleSystem[] (spawn'da particle temizliği için cache)</summary>
+    private readonly Dictionary<GameObject, ParticleSystem[]> _particleCache
+        = new Dictionary<GameObject, ParticleSystem[]>();
+
     // ── Lifecycle ────────────────────────────────────────────────────────────
 
     private void Awake()
@@ -88,6 +96,8 @@ public class SimpleObjectPool : MonoBehaviour
         _pools.Clear();
         _prefabRegistry.Clear();
         _poolableCache.Clear();
+        _trailCache.Clear();
+        _particleCache.Clear();
         Instance = null;
     }
 
@@ -125,16 +135,18 @@ public class SimpleObjectPool : MonoBehaviour
         string key = NormalizeKey(prefab.name);
         ObjectPool<GameObject> pool = GetOrCreatePool(prefab, key, defaultMaxSize);
 
-        GameObject obj = pool.Get();  // actionOnGet: SetActive(true)
-        // Destroyed obje gelmesi durumu (sahne gecisi, external Destroy): yeniden yarat.
+        GameObject obj = pool.Get();
         int retry = 0;
         while (obj == null && retry++ < 3)
-        {
             obj = CreatePooledObject(key);
-            if (obj != null) obj.SetActive(true);
-        }
         if (obj == null) return null;
+
+        // Pozisyon ÖNCE — trail/particle eski konumdan iz bırakmasın
         obj.transform.SetPositionAndRotation(position, rotation);
+        obj.SetActive(true);
+
+        ClearTrails(obj);
+        ClearParticles(obj);
         NotifySpawn(obj);
         return obj;
     }
@@ -175,12 +187,14 @@ public class SimpleObjectPool : MonoBehaviour
 
         var newPool = new ObjectPool<GameObject>(
             createFunc:      () => CreatePooledObject(key),
-            actionOnGet:     static obj => { if (obj != null) obj.SetActive(true); },
+            actionOnGet:     null,  // Aktivasyon SpawnFromPool'da pozisyon ayarından SONRA yapılır
             actionOnRelease: static obj => { if (obj != null) obj.SetActive(false); },
             actionOnDestroy: obj =>
             {
                 if (obj == null) return;
                 _poolableCache.Remove(obj);
+                _trailCache.Remove(obj);
+                _particleCache.Remove(obj);
                 Destroy(obj);
             },
             collectionCheck: Application.isEditor, // Editor'da double-release hatalarını yakala
@@ -241,6 +255,52 @@ public class SimpleObjectPool : MonoBehaviour
         while (name.EndsWith(suffix))
             name = name.Substring(0, name.Length - suffix.Length).TrimEnd();
         return name;
+    }
+
+    // ── Visual Effect Clearing ─────────────────────────────────────────────
+
+    private void ClearTrails(GameObject obj)
+    {
+        TrailRenderer[] trails = GetCachedTrails(obj);
+        for (int i = 0; i < trails.Length; i++)
+        {
+            if (trails[i] != null)
+                trails[i].Clear();
+        }
+    }
+
+    private void ClearParticles(GameObject obj)
+    {
+        ParticleSystem[] particles = GetCachedParticles(obj);
+        for (int i = 0; i < particles.Length; i++)
+        {
+            if (particles[i] != null)
+            {
+                particles[i].Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                particles[i].Clear(true);
+                particles[i].Play();
+            }
+        }
+    }
+
+    private TrailRenderer[] GetCachedTrails(GameObject obj)
+    {
+        if (!_trailCache.TryGetValue(obj, out TrailRenderer[] trails))
+        {
+            trails = obj.GetComponentsInChildren<TrailRenderer>(true);
+            _trailCache[obj] = trails;
+        }
+        return trails;
+    }
+
+    private ParticleSystem[] GetCachedParticles(GameObject obj)
+    {
+        if (!_particleCache.TryGetValue(obj, out ParticleSystem[] particles))
+        {
+            particles = obj.GetComponentsInChildren<ParticleSystem>(true);
+            _particleCache[obj] = particles;
+        }
+        return particles;
     }
 
     // ── Debug / Editor Helpers ───────────────────────────────────────────────

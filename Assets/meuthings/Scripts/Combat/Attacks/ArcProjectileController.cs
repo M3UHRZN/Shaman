@@ -4,7 +4,7 @@ using UnityEngine;
 /// Deterministik eğri tabanlı mermi kontrolcüsü.
 /// Verilerini direkt ProjectileAttackData'dan alır.
 /// </summary>
-public class ArcProjectileController : MonoBehaviour, IProjectileTick
+public class ArcProjectileController : MonoBehaviour, IProjectileTick, IPoolable
 {
     // IProjectileTick
     public bool IsActive => isInitialized;
@@ -43,6 +43,24 @@ public class ArcProjectileController : MonoBehaviour, IProjectileTick
         isInitialized = false;
         if (ProjectileManager.Instance != null)
             ProjectileManager.Instance.Unregister(this);
+    }
+
+    public void OnSpawnFromPool()
+    {
+        isInitialized = false;
+        timeElapsed = 0f;
+        startPosition = Vector3.zero;
+        targetPosition = Vector3.zero;
+        originalTargetPosition = Vector3.zero;
+        targetTransform = null;
+        onCompleteCallback = null;
+    }
+
+    public void OnReturnToPool()
+    {
+        isInitialized = false;
+        onCompleteCallback = null;
+        targetTransform = null;
     }
 
     /// <summary>

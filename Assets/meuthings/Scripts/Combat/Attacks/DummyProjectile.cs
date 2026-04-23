@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class DummyProjectile : MonoBehaviour, IProjectileTick
+public class DummyProjectile : MonoBehaviour, IProjectileTick, IPoolable
 {
     private Vector3 _targetPos;
     private float _speed;
@@ -32,6 +32,20 @@ public class DummyProjectile : MonoBehaviour, IProjectileTick
     {
         if (ProjectileManager.Instance != null)
             ProjectileManager.Instance.Unregister(this);
+    }
+
+    public void OnSpawnFromPool()
+    {
+        _active = false;
+        _targetPos = Vector3.zero;
+        _speed = 0f;
+        CancelInvoke();
+    }
+
+    public void OnReturnToPool()
+    {
+        _active = false;
+        CancelInvoke();
     }
 
     /// <summary>

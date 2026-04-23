@@ -5680,7 +5680,6 @@ Transform:
   - {fileID: 1445263498}
   - {fileID: 301342422}
   - {fileID: 53207409}
-  - {fileID: 2620889156128553792}
   - {fileID: 1775275436}
   - {fileID: 1817709313}
   - {fileID: 867227140}
@@ -6658,22 +6657,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SimpleObjectPool
   prewarmItems:
+  - prefab: {fileID: 8400424712307853490, guid: 4b409230f137cc44da2fde0a9a7dd83e, type: 3}
+    prewarmAmount: 100
+    maxSize: 0
   - prefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
-    prewarmAmount: 1000
-    maxSize: 2000
-  - prefab: {fileID: 1906560575672793730, guid: 7dc7d4da1f4c02549b0b9074ed613fd4, type: 3}
-    prewarmAmount: 1000
-    maxSize: 2000
-  - prefab: {fileID: 1906560575672793730, guid: 709e5f6ca0edcb94d9d7bb45f424f7e5, type: 3}
-    prewarmAmount: 0
-    maxSize: 2000
-  - prefab: {fileID: 2142037243632381849, guid: 126a59b3f436e3f4e9b1d17b217d8ab7, type: 3}
-    prewarmAmount: 1000
-    maxSize: 2000
+    prewarmAmount: 100
+    maxSize: 0
   - prefab: {fileID: 1906560575672793730, guid: 38a12d4828a8cc049bd96619aaed8a73, type: 3}
-    prewarmAmount: 1000
-    maxSize: 2000
-  defaultMaxSize: 100
+    prewarmAmount: 100
+    maxSize: 0
+  - prefab: {fileID: 1906560575672793730, guid: 7dc7d4da1f4c02549b0b9074ed613fd4, type: 3}
+    prewarmAmount: 100
+    maxSize: 0
+  defaultMaxSize: 250
 --- !u!4 &1522213014
 Transform:
   m_ObjectHideFlags: 0
@@ -8629,11 +8625,11 @@ Transform:
   m_GameObject: {fileID: 6539216745607324737}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -5.86542, y: 0, z: -4.48604}
+  m_LocalPosition: {x: 0, y: 0, z: -0.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1350699321}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6539216745607324737
 GameObject:
@@ -8825,11 +8821,11 @@ MonoBehaviour:
   mapCenter: {x: 0, y: 0}
   mapSize: {x: 140, y: 140}
   spawnInterval: 0
-  maxEnemiesAtOnce: 50000
-  useWaves: 0
+  maxEnemiesAtOnce: 8192
+  useWaves: 1
   waveInterval: 3
   scalingType: 2
-  baseEnemies: 10
+  baseEnemies: 200
   linearIncrease: 2
   polynomialPower: 1.1
   exponentialFactor: 1.1
@@ -8859,6 +8855,7 @@ SceneRoots:
   - {fileID: 1671695831}
   - {fileID: 1655033215}
   - {fileID: 1751427488}
+  - {fileID: 2620889156128553792}
   - {fileID: 819538963}
   - {fileID: 1448722121}
   - {fileID: 1954379985}
