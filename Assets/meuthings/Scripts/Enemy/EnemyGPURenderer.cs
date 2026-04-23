@@ -17,6 +17,10 @@ public class EnemyGPURenderer : MonoBehaviour
     [SerializeField] private ShadowCastingMode _shadowCasting = ShadowCastingMode.Off;
     [SerializeField] private bool _receiveShadows = false;
 
+    private Material _runtimeMaterial;
+    private MaterialPropertyBlock _drawProperties;
+    private int _runtimeMaterialSourceId;
+
     [Header("Kapasite")]
     [Tooltip("EnemyGPUManager ile ayni deger olmali")]
     [SerializeField] private int _maxEnemies = 8192;
@@ -24,6 +28,7 @@ public class EnemyGPURenderer : MonoBehaviour
     // GPU Buffers
     private ComputeBuffer _renderBuffer;
     private ComputeBuffer _argsBuffer;
+    private ComputeBuffer _fallbackRenderBuffer;
     private uint[] _args = new uint[5];
 
     // Quad mesh (billboard)
@@ -37,6 +42,7 @@ public class EnemyGPURenderer : MonoBehaviour
     // Texture2DArray (her slice = bir dusman tipinin sprite sheet'i)
     private Texture2DArray _spriteArray;
     private bool _useTextureArray;
+    private bool _loggedMissingRenderBuffer;
 
     // Shader property ID'leri
     private static readonly int RenderBufferID = Shader.PropertyToID("_RenderBuffer");
@@ -67,13 +73,19 @@ public class EnemyGPURenderer : MonoBehaviour
     public int MaxEnemies => _maxEnemies;
     public int ActiveCount => _activeCount;
 
+    private Material ActiveMaterial => _runtimeMaterial != null ? _runtimeMaterial : _instancedMaterial;
+
     private void OnEnable()
     {
+        EnsureMaterialInstance();
+        EnsureDrawProperties();
+
         if (_quadMesh == null) CreateQuadMesh();
 
-        if (_renderBuffer == null)
+        if (_renderBuffer == null || _argsBuffer == null || _renderDataCPU == null)
         {
             InitializeBuffers();
+            BindBuffersToMaterial();
         }
         else
         {
@@ -90,27 +102,40 @@ public class EnemyGPURenderer : MonoBehaviour
             _renderBuffer = null;
             _argsBuffer?.Release();
             _argsBuffer = null;
+            BindBuffersToMaterial();
             if (_quadMesh != null) DestroyImmediate(_quadMesh);
             _quadMesh = null;
         }
+
+        CleanupMaterialInstance();
     }
 
     // S5 fix: OnValidate'te ComputeBuffer olusturma — sadece Edit modunda ve guvenli sekilde
 #if UNITY_EDITOR
     private void OnValidate()
     {
+        // Material null check - edit ve play mode'da calisir
+        if (_instancedMaterial == null)
+        {
+            Debug.LogError("EnemyGPURenderer requires an instanced material!", this);
+            return;
+        }
+
         // OnValidate serialization thread'inden cagrilabilir,
         // ComputeBuffer olusturma sadece main thread'de guvenli
-        if (!UnityEditor.EditorApplication.isPlaying && _instancedMaterial != null)
+        if (!UnityEditor.EditorApplication.isPlaying)
         {
             // Delayedcall ile main thread'e tasima
             UnityEditor.EditorApplication.delayCall += () =>
             {
                 if (this == null) return;
-                if (_renderBuffer == null)
+                EnsureMaterialInstance();
+                EnsureDrawProperties();
+                if (_renderBuffer == null || _argsBuffer == null || _renderDataCPU == null)
                 {
                     if (_quadMesh == null) CreateQuadMesh();
                     InitializeBuffers();
+                    BindBuffersToMaterial();
                 }
                 else
                 {
@@ -120,6 +145,57 @@ public class EnemyGPURenderer : MonoBehaviour
         }
     }
 #endif
+
+    /// <summary>
+    /// Unity'nin internal material cloning davranisina karsi runtime material instance'i zorla.
+    /// </summary>
+    private void EnsureMaterialInstance()
+    {
+        if (_instancedMaterial == null)
+        {
+            CleanupMaterialInstance();
+            return;
+        }
+
+        int sourceId = _instancedMaterial.GetInstanceID();
+        if (_runtimeMaterial != null && _runtimeMaterialSourceId == sourceId) return;
+
+        CleanupMaterialInstance();
+
+        _runtimeMaterial = new Material(_instancedMaterial);
+        _runtimeMaterial.name = $"{_instancedMaterial.name} (Instance)";
+        _runtimeMaterial.hideFlags = HideFlags.HideAndDontSave;
+        _runtimeMaterialSourceId = sourceId;
+
+        BindBuffersToMaterial();
+    }
+
+    /// <summary>
+    /// Draw call property block'unu hazir tut.
+    /// </summary>
+    private void EnsureDrawProperties()
+    {
+        if (_drawProperties == null)
+        {
+            _drawProperties = new MaterialPropertyBlock();
+        }
+    }
+
+    /// <summary>
+    /// Runtime'da olusturulan material instance'ini temizle ve source material'e don.
+    /// </summary>
+    private void CleanupMaterialInstance()
+    {
+        if (_runtimeMaterial == null) return;
+
+        if (Application.isPlaying)
+            Destroy(_runtimeMaterial);
+        else
+            DestroyImmediate(_runtimeMaterial);
+
+        _runtimeMaterial = null;
+        _runtimeMaterialSourceId = 0;
+    }
 
     /// <summary>
     /// Billboard quad mesh olustur (4 vertex, 2 triangle).
@@ -154,6 +230,17 @@ public class EnemyGPURenderer : MonoBehaviour
     /// </summary>
     private void InitializeBuffers()
     {
+        // Prevent double-initialization
+        if (_renderBuffer != null && _argsBuffer != null && _renderDataCPU != null)
+        {
+            return;
+        }
+
+        _renderBuffer?.Release();
+        _renderBuffer = null;
+        _argsBuffer?.Release();
+        _argsBuffer = null;
+
         // RenderData buffer
         int stride = System.Runtime.InteropServices.Marshal.SizeOf(typeof(RenderData));
         _renderBuffer = new ComputeBuffer(_maxEnemies, stride);
@@ -174,23 +261,79 @@ public class EnemyGPURenderer : MonoBehaviour
     }
 
     /// <summary>
+    /// Shader'in SRV'siz kalmamasi icin fallback buffer olustur.
+    /// </summary>
+    private ComputeBuffer GetBufferForBinding()
+    {
+        if (_renderBuffer != null)
+        {
+            return _renderBuffer;
+        }
+
+        if (_fallbackRenderBuffer == null)
+        {
+            int stride = System.Runtime.InteropServices.Marshal.SizeOf(typeof(RenderData));
+            _fallbackRenderBuffer = new ComputeBuffer(1, stride);
+            _fallbackRenderBuffer.SetData(new RenderData[1]);
+        }
+
+        return _fallbackRenderBuffer;
+    }
+
+    /// <summary>
+    /// Tek bir material instance'ina gerekli texture/buffer baglarini uygula.
+    /// </summary>
+    private void ApplyMaterialBindings(Material material, ComputeBuffer bufferToBind)
+    {
+        if (material == null) return;
+
+        if (bufferToBind != null)
+        {
+            material.SetBuffer(RenderBufferID, bufferToBind);
+        }
+
+        if (_spriteArray != null)
+        {
+            material.SetTexture(SpriteArrayID, _spriteArray);
+            material.SetFloat(UseTextureArrayID, 1f);
+        }
+        else
+        {
+            material.SetFloat(UseTextureArrayID, 0f);
+        }
+    }
+
+    /// <summary>
     /// Buffer'lari material'e bagla.
     /// </summary>
     private void BindBuffersToMaterial()
     {
-        if (_instancedMaterial == null || _renderBuffer == null) return;
+        ComputeBuffer bufferToBind = GetBufferForBinding();
+        if (_instancedMaterial == null && _runtimeMaterial == null) return;
 
-        _instancedMaterial.SetBuffer(RenderBufferID, _renderBuffer);
+        EnsureDrawProperties();
+        _drawProperties.Clear();
 
-        // Texture2DArray bagli mi?
+        ApplyMaterialBindings(_instancedMaterial, bufferToBind);
+
+        if (_runtimeMaterial != null && _runtimeMaterial != _instancedMaterial)
+        {
+            ApplyMaterialBindings(_runtimeMaterial, bufferToBind);
+        }
+
+        if (bufferToBind != null)
+        {
+            _drawProperties.SetBuffer(RenderBufferID, bufferToBind);
+        }
+
         if (_spriteArray != null)
         {
-            _instancedMaterial.SetTexture(SpriteArrayID, _spriteArray);
-            _instancedMaterial.SetFloat(UseTextureArrayID, 1f);
+            _drawProperties.SetTexture(SpriteArrayID, _spriteArray);
+            _drawProperties.SetFloat(UseTextureArrayID, 1f);
         }
         else
         {
-            _instancedMaterial.SetFloat(UseTextureArrayID, 0f);
+            _drawProperties.SetFloat(UseTextureArrayID, 0f);
         }
     }
 
@@ -201,18 +344,7 @@ public class EnemyGPURenderer : MonoBehaviour
     {
         _spriteArray = array;
         _useTextureArray = array != null;
-        if (_instancedMaterial != null)
-        {
-            if (_useTextureArray)
-            {
-                _instancedMaterial.SetTexture(SpriteArrayID, _spriteArray);
-                _instancedMaterial.SetFloat(UseTextureArrayID, 1f);
-            }
-            else
-            {
-                _instancedMaterial.SetFloat(UseTextureArrayID, 0f);
-            }
-        }
+        BindBuffersToMaterial();
     }
 
     /// <summary>
@@ -268,23 +400,81 @@ public class EnemyGPURenderer : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (_instancedMaterial == null || _activeCount <= 0) return;
+        EnsureMaterialInstance();
+        EnsureDrawProperties();
 
-        // Buffer'i GPU'ya yukle
-        if (_bufferDirty)
+        Material drawMaterial = ActiveMaterial;
+        if (drawMaterial == null) return;
+
+        if (_quadMesh == null) CreateQuadMesh();
+
+        if (_renderBuffer == null || _argsBuffer == null || _renderDataCPU == null)
         {
-            _renderBuffer.SetData(_renderDataCPU, 0, 0, _activeCount);
-            _args[1] = (uint)_activeCount;
+            InitializeBuffers();
+            BindBuffersToMaterial();
+        }
+
+        if (_renderBuffer == null)
+        {
+            if (!_loggedMissingRenderBuffer)
+            {
+                Debug.LogError("RenderBuffer is NULL at draw time!", this);
+                _loggedMissingRenderBuffer = true;
+            }
+        }
+        else
+        {
+            _loggedMissingRenderBuffer = false;
+        }
+
+        ComputeBuffer bufferToBind = GetBufferForBinding();
+
+        // ALWAYS bind buffer first
+        if (bufferToBind != null)
+        {
+            ApplyMaterialBindings(_instancedMaterial, bufferToBind);
+            if (_runtimeMaterial != null && _runtimeMaterial != _instancedMaterial)
+            {
+                ApplyMaterialBindings(_runtimeMaterial, bufferToBind);
+            }
+            _drawProperties.SetBuffer(RenderBufferID, bufferToBind);
+        }
+
+        if (_bufferDirty && _argsBuffer != null)
+        {
+            if (_activeCount > 0 && _renderBuffer != null)
+            {
+                _renderBuffer.SetData(_renderDataCPU, 0, 0, _activeCount);
+            }
+
+            _args[1] = (uint)Mathf.Max(_activeCount, 0);
             _argsBuffer.SetData(_args);
             _bufferDirty = false;
         }
 
+        if (_activeCount <= 0) return;
+        if (_renderBuffer == null || _argsBuffer == null) return;
+
+        // Buffer'i GPU'ya yukle
         // Camera vektorlerini shader'a gonder (billboard icin)
         Camera cam = Camera.main;
+#if UNITY_EDITOR
+        if (cam == null && !Application.isPlaying && UnityEditor.SceneView.lastActiveSceneView != null)
+        {
+            cam = UnityEditor.SceneView.lastActiveSceneView.camera;
+        }
+#endif
+        if (cam == null)
+        {
+            cam = Camera.current;
+        }
+
         if (cam != null)
         {
-            _instancedMaterial.SetVector(CameraRightID, cam.transform.right);
-            _instancedMaterial.SetVector(CameraUpID, cam.transform.up);
+            drawMaterial.SetVector(CameraRightID, cam.transform.right);
+            drawMaterial.SetVector(CameraUpID, cam.transform.up);
+            _drawProperties.SetVector(CameraRightID, cam.transform.right);
+            _drawProperties.SetVector(CameraUpID, cam.transform.up);
         }
 
         // Bounds'u kameranin etrafinda tut (frustum culling bypass)
@@ -297,11 +487,11 @@ public class EnemyGPURenderer : MonoBehaviour
         Graphics.DrawMeshInstancedIndirect(
             _quadMesh,
             0,
-            _instancedMaterial,
+            drawMaterial,
             _renderBounds,
             _argsBuffer,
             0,
-            null,
+            _drawProperties,
             _shadowCasting,
             _receiveShadows
         );
@@ -311,6 +501,8 @@ public class EnemyGPURenderer : MonoBehaviour
     {
         _renderBuffer?.Release();
         _argsBuffer?.Release();
+        _fallbackRenderBuffer?.Release();
+        CleanupMaterialInstance();
 
         if (_quadMesh != null)
         {

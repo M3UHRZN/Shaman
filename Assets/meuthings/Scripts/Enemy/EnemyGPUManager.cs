@@ -434,10 +434,9 @@ public class EnemyGPUManager : MonoBehaviour
         if (source == null) return null;
         if (source.isReadable) return source;
 
+        RenderTexture prev = RenderTexture.active;
         RenderTexture rt = RenderTexture.GetTemporary(source.width, source.height, 0, RenderTextureFormat.ARGB32);
         Graphics.Blit(source, rt);
-
-        RenderTexture prev = RenderTexture.active;
         RenderTexture.active = rt;
 
         Texture2D readable = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false);
