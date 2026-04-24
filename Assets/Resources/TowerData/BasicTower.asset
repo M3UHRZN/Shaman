@@ -15,12 +15,11 @@ MonoBehaviour:
   towerName: Basic Tower
   prefab: {fileID: 1247171004862700375, guid: c32f7339505589f44b9a1ad36469810d, type: 3}
   icon: {fileID: 3211865404380153573, guid: 1ddc9afd21fec77489b1248d18f31b68, type: 3}
+  attacks:
+  - {fileID: 11400000, guid: 4f74fa0a85bf05e47a66093224edb216, type: 2}
   baseHP: 100
   maxMana: 100
-  manaCostPerShot: 5
-  damage: 10
-  range: 5
-  attackSpeed: 1
+  placementManaCost: 10
   isFusionResult: 0
   stackLevel: 1
   validPlacementColor: {r: 0, g: 1, b: 0, a: 0.5}
