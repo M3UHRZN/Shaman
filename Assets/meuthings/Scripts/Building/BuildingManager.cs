@@ -60,6 +60,22 @@ public class BuildingManager : MonoBehaviour
     /// Build modu kilitli mi? (UI feedback için)
     /// </summary>
     public bool IsBuildingLocked => _isBuildingLocked;
+
+    /// <summary>
+    /// Hotbar/UI'nin okuyacağı kule listesi (read-only).
+    /// </summary>
+    public System.Collections.Generic.IReadOnlyList<TowerData> AvailableTowers => availableTowers;
+
+    /// <summary>
+    /// Hotbar'da o an seçili olan kule index'i.
+    /// </summary>
+    public int CurrentTowerIndex => _currentTowerIndex;
+
+    /// <summary>
+    /// Seçili kule index'i değiştiğinde tetiklenir.
+    /// UYARI: Static event - memory leak önlemek için OnDisable'da unsubscribe yapın!
+    /// </summary>
+    public static event System.Action<int> OnTowerIndexChanged;
     
     private void Awake()
     {
@@ -165,6 +181,7 @@ public class BuildingManager : MonoBehaviour
         else if (availableTowers.Count > 0)
         {
             StartBuilding(availableTowers[_currentTowerIndex]);
+            OnTowerIndexChanged?.Invoke(_currentTowerIndex);
         }
 
         #if UNITY_EDITOR
@@ -209,13 +226,14 @@ public class BuildingManager : MonoBehaviour
             {
                 StartBuilding(availableTowers[index]);
             }
+            OnTowerIndexChanged?.Invoke(_currentTowerIndex);
 
             #if UNITY_EDITOR
             Debug.Log($"Kule {towerNumber} seçildi: {availableTowers[index].towerName}");
             #endif
         }
     }
-    
+
     public void StartBuilding(TowerData tower)
     {
         if (_isBuildingLocked) return;
@@ -253,6 +271,7 @@ public class BuildingManager : MonoBehaviour
         {
             _currentTowerIndex = index;
             StartBuilding(availableTowers[index]);
+            OnTowerIndexChanged?.Invoke(_currentTowerIndex);
         }
     }
 
