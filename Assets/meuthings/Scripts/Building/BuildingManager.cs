@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using System;
 using System.Collections.Generic;
 
 /// <summary>
@@ -57,9 +58,20 @@ public class BuildingManager : MonoBehaviour
     public TowerData SelectedTower => _selectedTower;
 
     /// <summary>
+    /// Mevcut hotbar listesi (UI bunu okur).
+    /// </summary>
+    public IReadOnlyList<TowerData> AvailableTowers => availableTowers;
+
+    /// <summary>
     /// Build modu kilitli mi? (UI feedback için)
     /// </summary>
     public bool IsBuildingLocked => _isBuildingLocked;
+
+    // UI binding için event'ler
+    /// <summary>Seçili kule değiştiğinde tetiklenir (null da olabilir).</summary>
+    public event Action<TowerData> OnSelectedTowerChanged;
+    /// <summary>Build modu açılıp kapandığında tetiklenir.</summary>
+    public event Action<bool> OnBuildingStateChanged;
     
     private void Awake()
     {
@@ -225,18 +237,24 @@ public class BuildingManager : MonoBehaviour
             Debug.LogWarning("Tower veya prefab null!");
             return;
         }
-        
+
+        bool wasBuilding = _isBuilding;
         _selectedTower = tower;
         _isBuilding = true;
         CreateGhost();
+
+        OnSelectedTowerChanged?.Invoke(_selectedTower);
+        if (!wasBuilding)
+            OnBuildingStateChanged?.Invoke(true);
 
         #if UNITY_EDITOR
         Debug.Log($"Build mode başladı: {tower.towerName}");
         #endif
     }
-    
+
     public void CancelBuilding()
     {
+        bool wasBuilding = _isBuilding;
         _isBuilding = false;
         _selectedTower = null;
 
@@ -245,8 +263,12 @@ public class BuildingManager : MonoBehaviour
             Destroy(_ghostObject);
             _ghostObject = null;
         }
+
+        OnSelectedTowerChanged?.Invoke(null);
+        if (wasBuilding)
+            OnBuildingStateChanged?.Invoke(false);
     }
-    
+
     public void SelectTower(int index)
     {
         if (index >= 0 && index < availableTowers.Count)
