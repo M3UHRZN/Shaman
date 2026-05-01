@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using System.Collections.Generic;
 
 /// <summary>
@@ -25,6 +26,7 @@ public class PlayerSkillTreeUI : MonoBehaviour
     [Header("Veri")]
     [SerializeField] private PlayerSkillTreeData _skillTreeData;
 
+    private InputAction _cancelAction;
     private bool _playerInSafeZone;
     private readonly List<PlayerSkillTreeNodeUI> _spawnedNodes = new List<PlayerSkillTreeNodeUI>();
     private readonly List<SkillTreeBezierLine> _spawnedLines = new List<SkillTreeBezierLine>();
@@ -37,18 +39,23 @@ public class PlayerSkillTreeUI : MonoBehaviour
         Instance = this;
 
         if (_closeButton != null) _closeButton.onClick.AddListener(CloseSkillTree);
+
+        _cancelAction = new InputAction("CloseSkillTree", binding: "<Keyboard>/escape");
+        _cancelAction.performed += _ => { if (_skillTreePanel != null && _skillTreePanel.activeSelf) CloseSkillTree(); };
     }
 
     private void OnEnable()
     {
         SafeZone.OnPlayerInSafeZone += OnSafeZoneChanged;
         PlayerSkillTreeManager.OnPlayerNodeUnlocked += OnNodeUnlocked;
+        _cancelAction.Enable();
     }
 
     private void OnDisable()
     {
         SafeZone.OnPlayerInSafeZone -= OnSafeZoneChanged;
         PlayerSkillTreeManager.OnPlayerNodeUnlocked -= OnNodeUnlocked;
+        _cancelAction.Disable();
     }
 
     private void OnSafeZoneChanged(bool isInside)
