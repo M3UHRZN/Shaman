@@ -19,7 +19,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 8fa8175b1361ddf4b8ae09873010e507, type: 2}
   baseHP: 120
   maxMana: 50000
-  placementManaCost: 50
+  placementManaCost: 20
   isFusionResult: 0
   stackLevel: 1
   validPlacementColor: {r: 0, g: 1, b: 0, a: 0.5}

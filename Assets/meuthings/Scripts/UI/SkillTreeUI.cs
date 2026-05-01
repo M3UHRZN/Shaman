@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using System.Collections.Generic;
 
 /// <summary>
@@ -21,6 +22,7 @@ public class SkillTreeUI : MonoBehaviour
     [Header("Veri")]
     [SerializeField] private TowerSkillTreeData _skillTreeData;
 
+    private InputAction _cancelAction;
     private bool _playerInSafeZone;
     private readonly List<SkillTreeNodeUI> _spawnedNodes = new List<SkillTreeNodeUI>();
     private readonly List<SkillTreeBezierLine> _spawnedLines = new List<SkillTreeBezierLine>();
@@ -34,16 +36,21 @@ public class SkillTreeUI : MonoBehaviour
     {
         SafeZone.OnPlayerInSafeZone += OnSafeZoneChanged;
         TowerTypeUpgradeManager.OnTypeUpgradeUnlocked += OnUpgradeUnlocked;
+        _cancelAction.Enable();
     }
 
     private void OnDisable()
     {
         SafeZone.OnPlayerInSafeZone -= OnSafeZoneChanged;
         TowerTypeUpgradeManager.OnTypeUpgradeUnlocked -= OnUpgradeUnlocked;
+        _cancelAction.Disable();
     }
 
     private void Awake()
     {
+        _cancelAction = new InputAction("CloseSkillTree", binding: "<Keyboard>/escape");
+        _cancelAction.performed += _ => { if (_skillTreePanel != null && _skillTreePanel.activeSelf) CloseSkillTree(); };
+
         if (_skillTreePanel != null)
             _skillTreePanel.SetActive(false);
     }

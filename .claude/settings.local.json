@@ -40,7 +40,15 @@
       "mcp__plugin_context-mode_context-mode__ctx_batch_execute",
       "mcp__plugin_context-mode_context-mode__ctx_search",
       "mcp__plugin_context-mode_context-mode__ctx_stats",
-      "mcp__plugin_context-mode_context-mode__ctx_execute"
+      "mcp__plugin_context-mode_context-mode__ctx_execute",
+      "mcp__plugin_context-mode_context-mode__ctx_execute_file",
+      "mcp__UnityMCP__manage_script",
+      "Bash(claude *)",
+      "Bash(npm list *)",
+      "PowerShell($env:Path -split ';' | Where-Object { $_ -match 'claude|\\\\.local' })",
+      "PowerShell([Environment]::SetEnvironmentVariable\\(\"Path\", [Environment]::GetEnvironmentVariable\\(\"Path\", \"User\"\\) + \";C:\\\\Users\\\\metin\\\\.local\\\\bin\", \"User\"\\))",
+      "PowerShell($env:Path -split ';' | Where-Object { $_ -match '[Pp]ython' })",
+      "PowerShell(python --version 2>&1; Write-Host \"---\"; C:\\\\Python314\\\\python.exe --version 2>&1; Write-Host \"---\"; & \"$env:LOCALAPPDATA\\\\Microsoft\\\\WindowsApps\\\\python3.12.exe\" --version 2>&1)"
     ]
   }
 }
