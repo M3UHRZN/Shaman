@@ -40,3 +40,8 @@ MonoBehaviour:
   meleeAttackRange: 1.5
   rangedProjectilePrefab: {fileID: 0}
   rangedProjectileSpeed: 8
+  aggroRange: 20
+  aggroContagionRadius: 5
+  wanderRadius: 4
+  wanderInterval: 3
+  wanderSpeedMultiplier: 0.4
