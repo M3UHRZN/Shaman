@@ -127,6 +127,10 @@ public class EnemyGPUManager : MonoBehaviour
         public float speedMultiplier;
         public uint behaviorType;       // 0=PlayerOnly, 1=Smart
         public float groundYOffset;     // Buyuk dusmanlar icin zemin Y ofseti
+        public float aggroRange;        // 0 = her zaman aggrolu
+        public uint isAggroed;          // GPU-authoritative aggro bayragi
+        public Vector3 wanderTarget;    // Hedefsizken yuruyecegi nokta
+        public float wanderTimer;       // Yeni hedef secme sayaci
     }
 
     // CPU → GPU command struct — compute shader'daki EnemyCommand ile bire bir.
@@ -140,7 +144,7 @@ public class EnemyGPUManager : MonoBehaviour
         public float speedMultSet;
         public float attackRangeSet;
         public uint stateSet;
-        public uint _pad;
+        public uint forceAggroSet;   // 0xFFFFFFFF = yoksay, 1 = force aggro
     }
 
     // Sentinel "no-op" komutu — tum override alanlari pasif.
@@ -151,7 +155,7 @@ public class EnemyGPUManager : MonoBehaviour
         speedMultSet = -1f,
         attackRangeSet = -1f,
         stateSet = 0xFFFFFFFFu,
-        _pad = 0
+        forceAggroSet = 0xFFFFFFFFu
     };
 
     // CPU obstacle struct — Sphere ve Box (AABB) destegi
@@ -502,7 +506,11 @@ public class EnemyGPUManager : MonoBehaviour
             towerDetectionRange = data.towerDetectionRange,
             speedMultiplier = 1f,
             behaviorType = (uint)data.behaviorType,
-            groundYOffset = data.groundYOffset
+            groundYOffset = data.groundYOffset,
+            aggroRange = data.aggroRange,
+            isAggroed = data.aggroRange <= 0f ? 1u : 0u,
+            wanderTarget = position,
+            wanderTimer = UnityEngine.Random.Range(0f, Mathf.Max(data.wanderInterval, 0.1f))
         };
 
         // Proxy olustur
@@ -741,6 +749,14 @@ public class EnemyGPUManager : MonoBehaviour
         _commandsCPU[index].stateSet = state;
         // CPU mirror
         _enemyDataCPU[index].state = state;
+        _commandDirtyIndices.Add(index);
+    }
+
+    public void ForceAggro(int index)
+    {
+        if (index < 0 || index >= _maxEnemies) return;
+        if (_proxies[index] == null || _proxies[index].isDead) return;
+        _commandsCPU[index].forceAggroSet = 1u;
         _commandDirtyIndices.Add(index);
     }
 
@@ -988,6 +1004,11 @@ public class EnemyGPUManager : MonoBehaviour
     // Olum islemini readback iterasyonu disinda yapmak icin gecici liste
     private List<EnemyProxy> _pendingDeaths = new List<EnemyProxy>(32);
 
+    // Contagion aggro — GC baskisi olmadan 2 dalga yayilim
+    private List<EnemyProxy> _newlyAggroed = new List<EnemyProxy>(32);
+    private List<EnemyProxy> _contagionWave1 = new List<EnemyProxy>(64);
+    private List<EnemyProxy> _contagionQueryBuf = new List<EnemyProxy>(64);
+
     private void OnReadbackComplete(AsyncGPUReadbackRequest request)
     {
         _readbackPending = false;
@@ -1023,6 +1044,12 @@ public class EnemyGPUManager : MonoBehaviour
             _enemyDataCPU[i].state = gpuData.state;
             _enemyDataCPU[i].velocity = gpuData.velocity;
 
+            // isAggroed sync + yeni aggro tespiti (contagion icin)
+            bool wasAggroed = proxy.isAggroed;
+            proxy.isAggroed = gpuData.isAggroed == 1u;
+            if (!wasAggroed && proxy.isAggroed)
+                _newlyAggroed.Add(proxy);
+
             // Saldiri dispatch ve ranged→melee gecis
             if (gpuData.state != 0)
                 ProcessEnemyCombat(proxy, gpuData, i);
@@ -1040,6 +1067,46 @@ public class EnemyGPUManager : MonoBehaviour
         for (int d = 0; d < _pendingDeaths.Count; d++)
         {
             _pendingDeaths[d].onDeath?.Invoke(_pendingDeaths[d]);
+        }
+
+        // Contagion aggro — 2 dalga yayilim
+        if (_newlyAggroed.Count > 0)
+        {
+            // Dalga 1: yeni aggrolan dusmanlarin cevresini uyar
+            for (int n = 0; n < _newlyAggroed.Count; n++)
+            {
+                var src = _newlyAggroed[n];
+                GetEnemiesInRadius(src.position, src.data.aggroContagionRadius, _contagionQueryBuf);
+                for (int q = 0; q < _contagionQueryBuf.Count; q++)
+                {
+                    var nb = _contagionQueryBuf[q];
+                    if (!nb.isAggroed && !nb.isDead)
+                    {
+                        ForceAggro(nb.gpuIndex);
+                        nb.isAggroed = true;
+                        _contagionWave1.Add(nb);
+                    }
+                }
+            }
+
+            // Dalga 2: dalga 1'in cevresini uyar
+            for (int n = 0; n < _contagionWave1.Count; n++)
+            {
+                var src = _contagionWave1[n];
+                GetEnemiesInRadius(src.position, src.data.aggroContagionRadius, _contagionQueryBuf);
+                for (int q = 0; q < _contagionQueryBuf.Count; q++)
+                {
+                    var nb = _contagionQueryBuf[q];
+                    if (!nb.isAggroed && !nb.isDead)
+                    {
+                        ForceAggro(nb.gpuIndex);
+                        nb.isAggroed = true;
+                    }
+                }
+            }
+
+            _newlyAggroed.Clear();
+            _contagionWave1.Clear();
         }
     }
 

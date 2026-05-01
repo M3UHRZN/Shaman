@@ -38,6 +38,10 @@ struct EnemyGPUData
     float speedMultiplier;      // Slow/haste modifier (1.0 = normal)
     uint behaviorType;          // 0=PlayerOnly, 1=Smart
     float groundYOffset;        // Buyuk dusmanlar icin zemin Y ofseti
+    float aggroRange;           // 0 = her zaman aggrolu
+    uint isAggroed;             // 0=hayir, 1=aggrolu
+    float3 wanderTarget;        // Hedefsizken yuruyecegi nokta
+    float wanderTimer;          // Yeni hedef secme sayaci
 };
 
 struct GridCell
@@ -72,7 +76,7 @@ struct EnemyCommand
     float speedMultSet;         // < 0 ise yoksay, >= 0 ise SET speedMultiplier
     float attackRangeSet;       // < 0 ise yoksay, >= 0 ise SET attackRange
     uint stateSet;              // 0xFFFFFFFF = yoksay, diger = SET state
-    uint _pad;                  // 16-byte alignment
+    uint forceAggroSet;         // 0xFFFFFFFF = yoksay, 1 = force aggro
 };
 
 // ===================================================================
@@ -145,6 +149,7 @@ void ApplyCommands(uint3 id : SV_DispatchThreadID)
         if (cmd.speedMultSet >= 0.0f)  enemy.speedMultiplier = cmd.speedMultSet;
         if (cmd.attackRangeSet >= 0.0f) enemy.attackRange  = cmd.attackRangeSet;
         if (cmd.stateSet != 0xFFFFFFFFu) enemy.state       = cmd.stateSet;
+        if (cmd.forceAggroSet != 0xFFFFFFFFu) enemy.isAggroed = cmd.forceAggroSet;
 
         // HP <= 0 ise state'i dead yap (ApplyDamage oldugu adi icin)
         if (enemy.currentHP <= 0.0f) enemy.state = 0;
@@ -159,7 +164,7 @@ void ApplyCommands(uint3 id : SV_DispatchThreadID)
     zero.speedMultSet   = -1.0f;
     zero.attackRangeSet = -1.0f;
     zero.stateSet       = 0xFFFFFFFFu;
-    zero._pad           = 0;
+    zero.forceAggroSet  = 0xFFFFFFFFu;
     _CommandBuffer[id.x] = zero;
 }
 
@@ -425,6 +430,14 @@ void TargetAndMove(uint3 id : SV_DispatchThreadID)
         diff.y = 0;
         float distSqr = dot(diff, diff);
 
+        // Oyuncu icin aggro range kontrolu (sadece henuz aggrolu degilse)
+        if (target.targetType == 1 && enemy.isAggroed == 0)
+        {
+            if (enemy.aggroRange > 0.0f && distSqr > enemy.aggroRange * enemy.aggroRange)
+                continue; // Menzil disinda, gormez
+            enemy.isAggroed = 1; // Menzile girdi → aggrola
+        }
+
         // Kule icin detection range kontrolu
         if (target.targetType == 2) // Tower
         {
@@ -456,11 +469,54 @@ void TargetAndMove(uint3 id : SV_DispatchThreadID)
         bestDistSqr = towerDistSqr;
     }
 
-    // Hedef yoksa state'i moving yap ama yerinde kal
+    // Hedef yoksa: aggrosuz ise wander, aggrolu ise dur
     if (bestType == 0)
     {
-        enemy.state = 1; // Moving ama hedef yok → dur
+        enemy.state = 1;
         enemy.targetType = 0;
+
+        if (enemy.isAggroed == 0)
+        {
+            // Wander: sayaci azalt, bitti mi yeni hedef sec
+            enemy.wanderTimer -= _DeltaTime;
+            if (enemy.wanderTimer <= 0.0f)
+            {
+                // Pseudo-random yon (pozisyon + zaman + index seed)
+                float2 seed = float2(enemy.position.x + _Time * 13.7f,
+                                     enemy.position.z + (float)enemyIdx * 7.3f);
+                float2 rnd = frac(sin(float2(
+                    dot(seed, float2(127.1f, 311.7f)),
+                    dot(seed, float2(269.5f, 183.3f)))) * 43758.5453f) * 2.0f - 1.0f;
+                float rndLen = length(rnd);
+                if (rndLen < 0.001f) rnd = float2(1, 0);
+                else rnd /= rndLen;
+                float wRadius = max(enemy.aggroRange * 0.5f, 2.0f);
+                enemy.wanderTarget = enemy.position + float3(rnd.x, 0, rnd.y) * wRadius;
+                enemy.wanderTimer = 3.0f;
+            }
+
+            // Wander hedefine git (dusuk hiz)
+            float3 toWander = enemy.wanderTarget - enemy.position;
+            toWander.y = 0;
+            float wDist = length(toWander);
+            if (wDist > 0.2f)
+            {
+                float3 wDir = toWander / wDist;
+                float3 totalForce = wDir * enemy.speed * 0.4f;
+                totalForce += enemy.separationForce;
+                totalForce += enemy.avoidanceForce;
+                enemy.velocity = totalForce;
+                enemy.position += enemy.velocity * _DeltaTime;
+            }
+            else
+            {
+                enemy.velocity = float3(0, 0, 0);
+            }
+        }
+        else
+        {
+            enemy.velocity = float3(0, 0, 0);
+        }
     }
 
     // --- SALDIRI KONTROLU ---

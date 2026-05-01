@@ -118,4 +118,22 @@ public class EnemyData : ScriptableObject
 
     [Tooltip("Mermi uçuş hızı (birim/saniye)")]
     public float rangedProjectileSpeed = 8f;
+
+    [Header("Aggro")]
+    [Tooltip("Oyuncuyu bu mesafede görünce saldırıya geçer. 0 = her zaman aggrolu (aggro range yok)")]
+    public float aggroRange = 8f;
+
+    [Tooltip("Aggro bulaşma yarıçapı — bir düşman aggroya girince bu menzildeki komşular da uyarılır (2 dalga)")]
+    public float aggroContagionRadius = 5f;
+
+    [Header("Boş Gezinme")]
+    [Tooltip("Hedefsizken (aggro yok) her adımda seçilen rastgele hedefin maksimum mesafesi")]
+    public float wanderRadius = 4f;
+
+    [Tooltip("Yeni wander hedefi seçme aralığı (saniye)")]
+    public float wanderInterval = 3f;
+
+    [Tooltip("Wander sırasındaki hız çarpanı")]
+    [Range(0f, 1f)]
+    public float wanderSpeedMultiplier = 0.4f;
 }
