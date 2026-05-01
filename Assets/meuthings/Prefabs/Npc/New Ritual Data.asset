@@ -21,6 +21,7 @@ MonoBehaviour:
   enemyTypes:
   - {fileID: 11400000, guid: ef47986adbe09674a9c8be63efbb8eb1, type: 2}
   - {fileID: 11400000, guid: f24fe185de8746c4eabaa2908bf4d768, type: 2}
+  - {fileID: 11400000, guid: 9f34c72230231af4ea5fd6782e3dbc56, type: 2}
   firstPreparationTime: 10
   preparationTime: 10
   npcMaxHP: 200

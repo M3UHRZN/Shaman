@@ -77,6 +77,8 @@ public class IsometricCharacterController : MonoBehaviour
 
     private void HandleMovement()
     {
+        if (!_controller.enabled) return;
+
         // 1. Manuel Giriş Kontrolü (WASD / Stick) - sadece hareket açıkken
         Vector3 input = Vector3.zero;
         if (_movementEnabled)
@@ -181,6 +183,7 @@ public class IsometricCharacterController : MonoBehaviour
 
     private void ApplyGravity()
     {
+        if (!_controller.enabled) return;
         _velocity.y = _controller.isGrounded ? -2f : _velocity.y + gravity * Time.deltaTime;
         _controller.Move(_velocity * Time.deltaTime);
     }

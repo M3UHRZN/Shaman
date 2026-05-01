@@ -76,7 +76,7 @@ public class RitualManager : MonoBehaviour
     private IsometricCharacterController _playerController;
 
     // Düşman takibi
-    private readonly List<Enemy> _ritualEnemies = new List<Enemy>();
+    private readonly List<EnemyProxy> _ritualEnemies = new List<EnemyProxy>();
     private bool _isSpawningWave;
     private Coroutine _waveCoroutine;
 
@@ -111,7 +111,7 @@ public class RitualManager : MonoBehaviour
         if (PlayerStats.Instance != null)
             PlayerStats.Instance.OnPlayerDeath += OnPlayerDeath;
 
-        Enemy.OnEnemyDeath += OnEnemyDeath;
+        EnemyGPUManager.OnEnemyGPUDeath += OnEnemyGPUDeath;
         RitualNPC.OnNPCDeath += OnNPCDeath;
     }
 
@@ -120,7 +120,7 @@ public class RitualManager : MonoBehaviour
         if (PlayerStats.Instance != null)
             PlayerStats.Instance.OnPlayerDeath -= OnPlayerDeath;
 
-        Enemy.OnEnemyDeath -= OnEnemyDeath;
+        EnemyGPUManager.OnEnemyGPUDeath -= OnEnemyGPUDeath;
         RitualNPC.OnNPCDeath -= OnNPCDeath;
     }
 
@@ -463,8 +463,8 @@ public class RitualManager : MonoBehaviour
 
     private void SpawnRitualEnemy(EnemyData[] enemyTypes)
     {
+        if (EnemyGPUManager.Instance == null) return;
         EnemyData enemyData = enemyTypes[Random.Range(0, enemyTypes.Length)];
-        if (enemyData.prefab == null || SimpleObjectPool.Instance == null) return;
 
         // Sınır kenarında rastgele konum
         float angle = Random.Range(0f, 360f) * Mathf.Deg2Rad;
@@ -476,22 +476,15 @@ public class RitualManager : MonoBehaviour
             _ritualCenter.z + Mathf.Sin(angle) * spawnRadius
         );
 
-        GameObject enemyObj = SimpleObjectPool.Instance.SpawnFromPool(
-            enemyData.prefab, spawnPos, Quaternion.identity
-        );
-
-        Enemy enemy = enemyObj.GetComponent<Enemy>();
-        if (enemy == null)
-            enemy = enemyObj.AddComponent<Enemy>();
-
-        enemy.Initialize(enemyData);
-        _ritualEnemies.Add(enemy);
+        EnemyProxy proxy = EnemyGPUManager.Instance.SpawnEnemy(enemyData, spawnPos);
+        if (proxy != null)
+            _ritualEnemies.Add(proxy);
     }
 
     private void UpdateWaveActive()
     {
         // Ölü/null düşmanları temizle
-        _ritualEnemies.RemoveAll(e => e == null || e.IsDead);
+        _ritualEnemies.RemoveAll(e => e == null || e.isDead);
 
         // UI güncelle
         if (_ritualUI != null)
@@ -756,9 +749,9 @@ private void OnPlayerDeath()
     // EVENT HANDLERS
     // ============================================================
 
-    private void OnEnemyDeath(Enemy enemy)
+    private void OnEnemyGPUDeath(EnemyProxy proxy)
     {
-        _ritualEnemies.Remove(enemy);
+        _ritualEnemies.Remove(proxy);
     }
 
 private void OnNPCDeath(RitualNPC npc)

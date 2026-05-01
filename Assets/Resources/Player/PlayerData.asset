@@ -15,7 +15,7 @@ MonoBehaviour:
   maxHealth: 200
   healthRegen: 0.01
   maxMana: 200
-  manaRegen: 0
+  manaRegen: 5
   startingGold: 0
   startingSoul: 0
   startingLevel: 1

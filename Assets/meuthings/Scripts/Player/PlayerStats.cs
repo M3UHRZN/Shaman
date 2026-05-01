@@ -340,10 +340,19 @@ public class PlayerStats : MonoBehaviour
     {
         level++;
 
+        float oldMaxHealth = _runtimeMaxHealth;
+        float oldMaxMana = _runtimeMaxMana;
+
         RecalculateDerivedStats();
-        // Level atlayınca full HP/Mana refill
-        currentHealth = _runtimeMaxHealth;
-        currentMana = _runtimeMaxMana;
+
+        float healthDelta = _runtimeMaxHealth - oldMaxHealth;
+        if (healthDelta > 0f)
+            currentHealth = Mathf.Min(currentHealth + healthDelta, _runtimeMaxHealth);
+
+        float manaDelta = _runtimeMaxMana - oldMaxMana;
+        if (manaDelta > 0f)
+            currentMana = Mathf.Min(currentMana + manaDelta, _runtimeMaxMana);
+
         OnHealthChanged?.Invoke(currentHealth, MaxHealth);
         OnManaChanged?.Invoke(currentMana, MaxMana);
 
