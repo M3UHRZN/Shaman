@@ -57,6 +57,9 @@ public class EnemyProxy
     /// <summary>Son melee saldırı zamanı — CPU tarafı cooldown için.</summary>
     public float lastMeleeAttackTime;
 
+    // GPU'dan readback'te güncellenir — contagion tespiti için önceki değerle karşılaştırılır
+    public bool isAggroed;
+
     public EnemyProxy(int index, EnemyData enemyData)
     {
         gpuIndex = index;
