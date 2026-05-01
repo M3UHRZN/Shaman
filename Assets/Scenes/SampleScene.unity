@@ -11020,7 +11020,7 @@ MonoBehaviour:
   useWaves: 1
   waveInterval: 3
   scalingType: 2
-  baseEnemies: 200
+  baseEnemies: 15
   linearIncrease: 2
   polynomialPower: 1.1
   exponentialFactor: 1.1
