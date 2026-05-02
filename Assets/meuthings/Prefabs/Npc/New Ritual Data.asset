@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: New Ritual Data
   m_EditorClassIdentifier: Assembly-CSharp::RitualData
   totalWaves: 1
-  baseEnemiesPerWave: 10
+  baseEnemiesPerWave: 0
   scalingType: 0
-  linearIncrease: 5
+  linearIncrease: 0
   polynomialPower: 1.5
   exponentialFactor: 1.3
   enemyTypes:
@@ -24,6 +24,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9f34c72230231af4ea5fd6782e3dbc56, type: 2}
   firstPreparationTime: 10
   preparationTime: 10
+  waveDuration: 20
   npcMaxHP: 200
   boundaryRadius: 15
   timeScalingFactor: 300

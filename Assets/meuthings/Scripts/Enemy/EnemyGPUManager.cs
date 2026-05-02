@@ -760,6 +760,21 @@ public class EnemyGPUManager : MonoBehaviour
         _commandDirtyIndices.Add(index);
     }
 
+    /// <summary>
+    /// Sahnedeki tüm yaşayan düşmanları aggro'ya alır.
+    /// </summary>
+    public void ForceAggroAll()
+    {
+        for (int a = 0; a < _activeIndices.Count; a++)
+        {
+            int idx = _activeIndices[a];
+            var proxy = _proxies[idx];
+            if (proxy == null || proxy.isDead) continue;
+            _commandsCPU[idx].forceAggroSet = 1u;
+            _commandDirtyIndices.Add(idx);
+        }
+    }
+
     // ===================================================================
     // OBSTACLE & TARGET YONETIMI
     // ===================================================================

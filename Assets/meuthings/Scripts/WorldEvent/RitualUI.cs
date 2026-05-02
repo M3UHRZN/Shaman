@@ -118,7 +118,7 @@ public class RitualUI : MonoBehaviour
     public void UpdateWaveInfo(int currentWave, int totalWaves, int enemiesRemaining)
     {
         if (_waveInfoText != null)
-            _waveInfoText.text = $"Dalga {currentWave}/{totalWaves} - Düşman: {enemiesRemaining}";
+            _waveInfoText.text = $"Dalga {currentWave}/{totalWaves} - Kalan Süre: {enemiesRemaining}";
     }
 
     /// <summary>

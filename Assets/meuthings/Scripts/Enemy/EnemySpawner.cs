@@ -87,14 +87,14 @@ public class EnemySpawner : MonoBehaviour
 
     private void Update()
     {
-        if (_isPaused) return;
-
-        // Debug sayacı güncelle
+        // Debug sayacı güncelle (paused olsa bile güncellenmeli)
         if (Time.time >= _nextCleanupTime)
         {
             _nextCleanupTime = Time.time + CLEANUP_INTERVAL;
             _activeEnemyCountDebug = ActiveEnemyCount;
         }
+
+        if (_isPaused) return;
 
         if (useWaves)
         {

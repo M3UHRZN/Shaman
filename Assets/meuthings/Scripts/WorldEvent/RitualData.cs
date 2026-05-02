@@ -36,6 +36,9 @@ public class RitualData : ScriptableObject
     [Tooltip("Dalgalar arası hazırlık süresi (saniye)")]
     public float preparationTime = 20f;
 
+    [Tooltip("Her dalganın aktif süresi (saniye) — süre dolunca dalga biter")]
+    public float waveDuration = 60f;
+
     [Header("NPC Ayarları")]
     [Tooltip("NPC'nin maksimum canı")]
     public float npcMaxHP = 200f;

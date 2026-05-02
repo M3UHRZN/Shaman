@@ -3033,9 +3033,7 @@ MonoBehaviour:
   _npcPrefab: {fileID: 1520748622467703260, guid: 03dd7c05578b9bb4aaec7431a3da7d33, type: 3}
   _mapCenter: {x: 0, y: 0}
   _mapSize: {x: 140, y: 140}
-  _wallPrefab: {fileID: 171116750416315439, guid: e25c45da832c5774ea79a26fbbcc94da, type: 3}
   _ritualUI: {fileID: 7893283349096004739}
-  _enemySpawnInterval: 0.3
   _hoverHeight: 2.5
   _hoverAmplitude: 0.3
   _hoverFrequency: 0.5
@@ -6010,7 +6008,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 654, y: 393}
+  m_AnchoredPosition: {x: 0, y: 435}
   m_SizeDelta: {x: 500, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1076384234
@@ -8480,6 +8478,9 @@ MonoBehaviour:
   - prefab: {fileID: 1906560575672793730, guid: 5840340281d27c84f9762acd50ea321e, type: 3}
     prewarmAmount: 10
     maxSize: 300
+  - prefab: {fileID: 1697703675278837443, guid: 00a88348a23396a4f973418086ff935c, type: 3}
+    prewarmAmount: 10
+    maxSize: 300
   defaultMaxSize: 250
 --- !u!4 &1522213014
 Transform:
@@ -10857,7 +10858,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 33015912411665295, guid: f490eaec58ee1d04a92bb93522fe96e5, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 37557564750458681, guid: f490eaec58ee1d04a92bb93522fe96e5, type: 3}
       propertyPath: m_Enabled
@@ -11018,9 +11019,9 @@ MonoBehaviour:
   spawnInterval: 0
   maxEnemiesAtOnce: 8192
   useWaves: 1
-  waveInterval: 3
+  waveInterval: 5
   scalingType: 2
-  baseEnemies: 15
+  baseEnemies: 25
   linearIncrease: 2
   polynomialPower: 1.1
   exponentialFactor: 1.1
