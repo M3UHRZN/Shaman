@@ -67,6 +67,8 @@ proxy.TakeDamage(amount);
 proxy.ApplyKnockback(dir, force);
 proxy.SetSpeedMultiplier(0.5f);
 proxy.Stun();                                   // state = 3
+EnemyGPUManager.Instance.ForceAggro(proxy.gpuIndex);   // aggro tek düşman
+EnemyGPUManager.Instance.ForceAggroAll();               // tüm düşmanları aggrola
 EnemyGPUManager.Instance.GetEnemiesInRadius(center, radius, listBuffer);
 EnemyProxy nearest = EnemyGPUManager.Instance.GetNearestEnemy(pos, range);
 ```
@@ -76,6 +78,8 @@ Full `EnemyGPUData` struct / enum details live in `EnemyGPUManager.cs` and `Enem
 **CPU-side attack dispatch:** Compute shader sets `state=2` (attacking). After `AsyncGPUReadback`, `EnemyGPUManager` dispatches melee damage or ranged projectile based on `proxy.data.attackType` (CPU-only field). New attack types → hook readback callback.
 
 **Ranged→Melee switch** (EnemyData): `meleeSwitchHPPercent` (0 disables), `meleeAttackRange`, `rangedProjectilePrefab` (pooled, needs `EnemyProjectile`), `rangedProjectileSpeed`, `flipXInvert`, `visualScale`.
+
+**Aggro sistemi (EnemyData)**: `aggroRange` (0 = her zaman aggrolu), `aggroContagionRadius` (bulaşma yarıçapı, 2 dalga otomatik), `wanderRadius/wanderInterval/wanderSpeedMultiplier` (boş gezinme). `proxy.isAggroed` CPU mirror — readback'ten sonra güncellenir. Contagion `OnReadbackComplete`'te otomatik çalışır, elle tetiklemeye gerek yok.
 
 ---
 
@@ -144,7 +148,7 @@ PlayerSkillTreeManager:     OnPlayerNodeUnlocked(PlayerSkillNode)           // s
 3. **ItemData save key**: `Resources.Load<ItemData>("Items/{assetName}")` — asset name = save key.
 4. **GPU enemy readback**: `EnemyProxy.position` updates async from `AsyncGPUReadback` — do NOT read it the same frame as spawn (race guarded by `proxy.spawnFrame`).
 5. **GPU enemy HP**: never touch `proxy.currentHP` — always `proxy.TakeDamage()` (syncs to GPU via `EnemyGPUManager.ApplyDamage()`).
-5a. **GPU mutation yazimi**: yeni bir CPU→GPU alani eklerken `_enemyDataCPU[idx]` + full-struct `SetData` KULLANMA (pozisyon stale → teleport). `EnemyCommand` struct'ina alan ekle, `ApplyCommands` kernel'inde sentinel-gated SET/ADD yap.
+5a. **GPU mutation yazimi**: yeni bir CPU→GPU alani eklerken `_enemyDataCPU[idx]` + full-struct `SetData` KULLANMA (pozisyon stale → teleport). `EnemyCommand` struct'ina alan ekle, `ApplyCommands` kernel'inde sentinel-gated SET/ADD yap. NOT: `EnemyCommand._pad` → artık `forceAggroSet` (sentinel `0xFFFFFFFF`). Compute shader struct alignment korunmali.
 6. **behaviorType vs attackType**: `behaviorType` (GPU struct) controls movement targeting. `attackType` (EnemyData, CPU-only) controls attack style — NOT sent to GPU.
 7. **New enemy type**: add `EnemyData` SO to `EnemyGPUManager._enemyTypes[]` inspector array → triggers `BuildTextureArray()`.
 8. **EnemyProjectile pooling**: pool key = prefab.name, prefab must implement `IPoolable` and have `EnemyProjectile` component.
@@ -158,6 +162,7 @@ PlayerSkillTreeManager:     OnPlayerNodeUnlocked(PlayerSkillNode)           // s
 16. **DontDestroyOnLoad**: önce `transform.SetParent(null)`, sonra `DontDestroyOnLoad(gameObject)`.
 17. **PlayerInteractor actions**: `Awake`'de `FindAction()` çağır — `OnEnable` Start'tan önce gelir.
 18. **PlayerSkillTreeNodeUI prefab**: Tower'ın `SkillTreeNodeUI` prefabını KULLANMA — component tipi farklı. Ayrı prefab.
+19. **Ritual dalgaları zaman tabanlı**: Dalgalar kill sayısıyla değil `waveDuration` (RitualData SO) ile biter. `RitualManager` artık `OnEnemyGPUDeath`'a subscribe olmaz — wave bitişinde `ForceAggroAll()` çağırılır. `RitualBoundary`/`_wallPrefab` sistemden kaldırıldı.
 
 ---
 
