@@ -18,7 +18,6 @@ Isometric action game — tower defense mechanics, mana economy, Ritual world ev
 
 ### Before writing code:
 - Read the target file first
-- Check `ARCHITECTURE_ISSUES.md` for known problems
 - Naming: `_camelCase` private, `PascalCase` public, `UPPER_SNAKE_CASE` constants
 - Turkish comments — maintain style
 
@@ -200,9 +199,8 @@ Assets/Resources/
 
 ## Related Docs
 
-- `ARCHITECTURE_ISSUES.md` — known issues
 - `CLAUDE_ATTACK_TYPES.md` — attack type reference
 - `SCENE_SETUP_GUIDE.md` — scene setup (TR)
-- `DEVELOPER_GUIDE.md` — full dev guide
+- `DEVELOPER_GUIDE.md` — full dev guide (§20 covers systems added after the original guide)
 - `Claudework.md` — upgrade system design plan
 - `animationplan.md` — animation system notes

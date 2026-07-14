@@ -25,6 +25,19 @@
 17. [Yeni İçerik Ekleme Rehberi](#17-yeni-i̇çerik-ekleme-rehberi)
 18. [Performans Kuralları](#18-performans-kuralları)
 19. [Sık Yapılan Hatalar](#19-sık-yapılan-hatalar)
+20. [Sonradan Eklenen Sistemler](#20-sonradan-eklenen-sistemler)
+    - 20.1 GPU Düşman Sistemi
+    - 20.2 GameStateManager (Oyun Durumu)
+    - 20.3 Interaction Sistemi
+    - 20.4 Ritual / WorldEvent (Ayin)
+    - 20.5 Skill Tree (Player + Tower)
+    - 20.6 Tower Type Upgrade & Fusion Unlock
+    - 20.7 Items / Inventory
+    - 20.8 Level Reward Sistemi
+    - 20.9 SafeZone
+    - 20.10 Animasyon Sistemi (Sprite Sheet)
+    - 20.11 HUD / UI
+    - 20.12 Diğer Yardımcılar (DamageNumber, ProjectileManager)
 
 ---
 
@@ -41,8 +54,13 @@
 - **Mana Ekonomisi**: Oyuncunun manası var. Kuleler mana ile çalışır. Mana bitince kuleler pasif moda geçer.
 - **Kule Yerleştirme**: Grid tabanlı yerleştirme sistemi. Oyuncu build mode'a girip kule koyar.
 - **Kule Fusion**: İki kule birleştirilip yeni bir kule oluşturulabilir. Upgrade'ler korunur.
-- **Dalga Saldırıları**: EnemySpawner dalga bazlı veya sürekli düşman spawn eder.
-- **Çoklu Saldırı Tipleri**: Oyuncu ve kuleler farklı saldırı davranışlarına sahiptir (mermi, orbit, nova, chain, vb.).
+- **GPU Düşman Sistemi**: Ana düşman sistemi GPU-driven'dır (`EnemyGPUManager`, compute shader + `DrawMeshInstancedIndirect`). 8192'ye kadar düşman. CPU `Enemy` MonoBehaviour legacy olarak durur.
+- **Dalga Saldırıları**: `EnemySpawner` sürekli düşman spawn eder; **Ritual** (Ayin) dünya olayı ise ayrı dalga tabanlı bir savaş moduna sokar.
+- **Oyun Durumu (State)**: `GameStateManager` merkezi profil sistemiyle hareket/build/saldırı/spawner'ı state'e göre açar-kapar (FreeRoam, Ritual_*, Paused).
+- **Çoklu Saldırı Tipleri**: Oyuncu ve kuleler farklı saldırı davranışlarına sahiptir (mermi, orbit, nova, chain, spread, bounce, patlayıcı, area denial, passive aura).
+- **İlerleme Sistemleri**: Oyuncu skill tree'si, kule tipi upgrade'leri, fusion unlock, level ödülleri, item/envanter, safe zone.
+
+> **NOT**: Bu rehberin ilk 19 bölümü çekirdek combat/building mimarisini anlatır. GPU düşman sistemi (bölüm 11), state, ritual, skill tree, items, animasyon, HUD ve diğer sonradan eklenen sistemler **bölüm 20**'de toplanmıştır. Üst seviye özet + zorunlu pattern'ler için `CLAUDE.md`/`AGENTS.md` ana kaynaktır.
 
 ---
 
@@ -50,73 +68,99 @@
 
 ```
 Assets/meuthings/Scripts/
+├── GameStateManager.cs             # Merkezi oyun durumu (Singleton, -200)  [bkz. 20.2]
+├── IsometricCharacterController.cs # Karakter hareket kontrolü
+├── IsometricCameraFollow.cs        # Kamera takip
+├── BillboardSprite.cs              # Basit billboard
+├── CharacterPush.cs                # Fizik itme
+│
+├── Animation/                      # [bkz. 20.10] Sprite sheet animasyon sistemi
+│   ├── SpriteAnimationData.cs       # Klip tanımları (SO)
+│   ├── SpriteAnimationDataConfig.cs # SO üretici config (SO)
+│   ├── SpriteAnimationEntity.cs     # Per-entity bileşen (player/NPC)
+│   └── SpriteAnimationManager.cs    # Merkezi tick/LOD/billboard (Singleton)
+│
 ├── Player/
 │   ├── PlayerStats.cs              # Oyuncu runtime durumu (Singleton)
-│   └── PlayerData.cs               # Oyuncu temel değerleri (ScriptableObject)
+│   ├── PlayerData.cs               # Oyuncu temel değerleri (SO)
+│   ├── PlayerInteractor.cs         # IInteractable dispatch (Singleton)  [bkz. 20.3]
+│   ├── IInteractable.cs            # Etkileşim interface'i
+│   ├── PlayerSkillTreeManager.cs   # Oyuncu skill tree (Singleton)  [bkz. 20.5]
+│   ├── PlayerSkillTreeData.cs      # Skill tree grafiği (SO)
+│   ├── PlayerPerkData.cs           # Perk verisi (SO)
+│   ├── LevelRewardManager.cs       # Level ödül sistemi (Singleton)  [bkz. 20.8]
+│   ├── LevelRewardData.cs / LevelRewardPoolData.cs / StatBuffRewardData.cs
 │
 ├── Combat/
 │   ├── CombatManager.cs            # Global savaş ayarları (Singleton)
 │   ├── PlayerAttackManager.cs      # Oyuncu saldırı yöneticisi (Singleton)
-│   ├── PlayerAttackUpgradeManager.cs # Saldırı tier upgrade yönetimi
-│   ├── PlayerAttackUpgradeTester.cs  # Test aracı (editor)
+│   ├── PlayerAttackUpgradeManager.cs # Saldırı tier upgrade yönetimi (Singleton)
+│   ├── PlayerAttackUpgradeTester.cs  # Test aracı
+│   ├── ProjectileManager.cs        # Merkezi projectile tick  [bkz. 20.12]
+│   ├── IProjectileTick.cs          # Projectile tick interface'i
 │   └── Attacks/
-│       ├── AttackData.cs           # Saldırı verisi (abstract ScriptableObject)
-│       ├── AttackBehaviour.cs      # Saldırı davranışı (abstract MonoBehaviour)
-│       ├── AttackFactory.cs        # IAttackFactory interface + tüm factory'ler
-│       ├── AttackFactoryRegistry.cs # Factory registry (static)
-│       ├── ProjectileAttackData.cs  # Mermi saldırı verisi
-│       ├── ProjectileAttackBehaviour.cs # Mermi saldırı davranışı
-│       ├── ArcProjectileController.cs   # Eğri mermi hareket kontrolü
-│       ├── OrbDamageDealer.cs       # Orbit hasar verici
-│       ├── DummyProjectile.cs       # Basit mermi (MoveTowards)
-│       ├── PlayerAttackUpgradeData.cs # Saldırı upgrade verisi (SO)
-│       ├── OrbitingAttackBehaviour.cs + Data # Yörünge saldırısı
-│       ├── AreaDenialAttackBehaviour.cs + Data # Alan kontrol saldırısı
-│       ├── Explosive/               # Patlayıcı mermi
-│       ├── Nova/                    # Nova dalgası saldırısı
-│       ├── Chain/                   # Zincir saldırı
-│       ├── PassiveAoE/              # Pasif AoE aura
-│       ├── Spread/                  # Shotgun/Fan saldırı
-│       └── BounceProjectile/        # Seken mermi
+│       ├── AttackData.cs / AttackBehaviour.cs        # Abstract base'ler
+│       ├── AttackFactory.cs / AttackFactoryRegistry.cs
+│       ├── ProjectileAttackData/Behaviour.cs, ArcProjectileController.cs
+│       ├── OrbitingAttack*, OrbDamageDealer.cs, AreaDenialAttack*
+│       ├── DummyProjectile.cs, PlayerAttackUpgradeData.cs
+│       ├── Explosive/  Nova/  Chain/  PassiveAoE/  Spread/  BounceProjectile/
 │
 ├── Building/
-│   ├── BuildingManager.cs          # Kule yerleştirme yönetimi (Singleton)
+│   ├── BuildingManager.cs          # Kule yerleştirme (Singleton)
 │   ├── Tower.cs                    # Kule runtime davranışı
-│   ├── GridSystem.cs               # Grid sistemi (Singleton)
-│   ├── GridCell.cs                 # Grid hücresi verisi
-│   ├── TowerData.cs                # Kule verisi (ScriptableObject)
-│   ├── TowerFusionData.cs          # Kule birleştirme kuralları (SO)
-│   ├── TowerUpgradeData.cs         # Kule upgrade verisi (SO)
-│   ├── TowerUpgradeManager.cs      # Upgrade UI yönetimi (Singleton)
-│   ├── TowerUpgradeButton.cs       # Upgrade buton UI bileşeni
-│   ├── TowerSaveData.cs            # Kule kayıt verisi (Serializable)
-│   ├── TowerDamageCoordinator.cs   # Hasar koordinatörü (Singleton)
-│   ├── ShamanManaTransfer.cs       # Shaman→Kule mana transfer
-│   ├── ProjectileVisual.cs         # Basit lerp mermi görseli
-│   ├── BuildingTestInput.cs        # Test input scripti
-│   └── Attacks/
-│       ├── TowerAttackBehaviour.cs  # Kule saldırı base class
-│       ├── TowerAttackData.cs       # Kule saldırı verisi (abstract SO)
-│       ├── TowerProjectileData.cs   # Kule mermi verisi (SO)
-│       └── TowerProjectileAttack.cs # Kule mermi saldırı davranışı
+│   ├── TowerInteractable.cs        # Kule etkileşimi (mana transfer/aktifleştir)
+│   ├── GridSystem.cs / GridCell.cs
+│   ├── TowerData.cs / TowerFusionData.cs / TowerUpgradeData.cs / TowerSaveData.cs
+│   ├── TowerUpgradeManager.cs / TowerUpgradeButton.cs   # Per-instance upgrade UI
+│   ├── TowerTypeUpgradeManager.cs / TowerTypeUpgradeSaveData.cs  # [bkz. 20.6]
+│   ├── FusionUnlockManager.cs / FusionUnlockSaveData.cs         # [bkz. 20.6]
+│   ├── TowerSkillTreeData.cs       # Kule tip-upgrade grafiği (SO)
+│   ├── TowerDamageCoordinator.cs   # Overkill önleme (Singleton)
+│   ├── ShamanManaTransfer.cs / ProjectileVisual.cs / BuildingTestInput.cs
+│   └── Attacks/  (TowerAttackBehaviour/Data, TowerProjectile*)
 │
-├── Enemy/
-│   ├── Enemy.cs                    # Düşman runtime davranışı
-│   ├── EnemySpawner.cs             # Dalga/sürekli spawn sistemi (Singleton)
-│   └── EnemyData.cs                # Düşman verisi (ScriptableObject)
+├── Enemy/                          # [bkz. 20.1] GPU-driven ana sistem
+│   ├── EnemyGPUManager.cs          # Compute dispatch + readback (Singleton, -80)
+│   ├── EnemyGPURenderer.cs         # DrawMeshInstancedIndirect
+│   ├── EnemyProxy.cs               # GPU düşmanının CPU handle'ı (plain C#)
+│   ├── EnemyObstacleProvider.cs    # Engel buffer'ı 0.5s'de bir yeniler
+│   ├── EnemyProjectile.cs          # Ranged düşman mermisi (pooled)
+│   ├── EnemyManager.cs             # CPU Enemy merkezi tick (Singleton, -80)
+│   ├── Enemy.cs                    # LEGACY CPU düşman
+│   ├── EnemySpawner.cs             # Spawn sistemi (Singleton)
+│   └── EnemyData.cs                # Düşman verisi (SO)
 │
-├── Utils/
-│   ├── SpatialGrid.cs              # Uzamsal bölümleme grid (Singleton)
-│   ├── SimpleObjectPool.cs         # Obje havuzu (Singleton)
-│   ├── SaveManager.cs              # Kayıt/yükleme yöneticisi (Singleton)
-│   ├── AdvancedBillboard.cs        # Gelişmiş billboard
-│   ├── AutoSceneSetup.cs           # Editor otomatik sahne kurulumu
-│   └── PerformanceStats.cs         # FPS/hardware bilgi gösterici
+├── Items/                         # [bkz. 20.7]
+│   ├── PlayerInventory.cs (Singleton) / InventorySaveData.cs
+│   ├── ItemData.cs / LootTableData.cs
+│   ├── EnemyLootDropper.cs / WorldPickup.cs
 │
-├── IsometricCharacterController.cs # Karakter hareket kontrolü
-├── IsometricCameraFollow.cs        # Kamera takip
-├── BillboardSprite.cs              # Basit billboard
-└── CharacterPush.cs                # Fizik itme
+├── SafeZone/                      # [bkz. 20.9]
+│   ├── SafeZone.cs / SafeZoneEnemyRepeller.cs
+│
+├── WorldEvent/                    # [bkz. 20.4 / 20.5]
+│   ├── RitualManager.cs (Singleton) / RitualData.cs / RitualNPC.cs
+│   ├── RitualBoundary.cs / RitualUI.cs
+│   ├── SkillTreeInteractable.cs / PlayerSkillTreeInteractable.cs
+│
+├── UI/                            # [bkz. 20.11] Runtime HUD + paneller
+│   ├── PlayerStatsHUD.cs / ManaFlaskUI.cs
+│   ├── InventoryUI.cs / InventorySlotUI.cs
+│   ├── TowerHotbarUI.cs / TowerHotbarSlotUI.cs
+│   ├── DamageNumber.cs / DamageNumberManager.cs
+│   ├── LevelRewardUI.cs / LevelRewardCardUI.cs
+│   ├── SkillTreeUI.cs / SkillTreeNodeUI.cs (kule tipi)
+│   ├── PlayerSkillTreeUI.cs / PlayerSkillTreeNodeUI.cs (oyuncu)
+│   ├── SkillTreeBezierLine.cs / RuntimePanelActivator.cs / UISpriteAnimator.cs
+│
+├── Editor/
+│   ├── SkillTreeEditorWindow.cs / PlayerSkillTreeEditorWindow.cs
+│
+└── Utils/
+    ├── SpatialGrid.cs (Singleton) / SimpleObjectPool.cs (Singleton)
+    ├── SaveManager.cs (Singleton, DDOL)
+    ├── AdvancedBillboard.cs / AutoSceneSetup.cs / PerformanceStats.cs
 ```
 
 ---
@@ -143,23 +187,20 @@ public class ManagerX : MonoBehaviour
 }
 ```
 
-**Singleton kullanan sınıflar:**
-| Singleton | Dosya | Amaç |
-|-----------|-------|-------|
-| `PlayerStats.Instance` | Player/PlayerStats.cs | Oyuncu runtime durumu |
-| `CombatManager.Instance` | Combat/CombatManager.cs | Global hedefleme ayarları |
-| `PlayerAttackManager.Instance` | Combat/PlayerAttackManager.cs | Oyuncu saldırıları |
-| `PlayerAttackUpgradeManager.Instance` | Combat/PlayerAttackUpgradeManager.cs | Saldırı upgrade'leri |
-| `BuildingManager.Instance` | Building/BuildingManager.cs | Kule yerleştirme |
-| `GridSystem.Instance` | Building/GridSystem.cs | Grid yönetimi |
-| `TowerUpgradeManager.Instance` | Building/TowerUpgradeManager.cs | Kule upgrade UI |
-| `TowerDamageCoordinator.Instance` | Building/TowerDamageCoordinator.cs | Hasar koordinasyonu |
-| `SpatialGrid.Instance` | Utils/SpatialGrid.cs | Uzamsal sorgular |
-| `SimpleObjectPool.Instance` | Utils/SimpleObjectPool.cs | Obje havuzu |
-| `EnemySpawner.Instance` | Enemy/EnemySpawner.cs | Düşman spawn |
-| `SaveManager.Instance` | Utils/SaveManager.cs | Kayıt sistemi |
+**Singleton'lar ve Execution Order** (`[DefaultExecutionOrder]`):
 
-> **DİKKAT**: CombatManager lazy init kullanır - Instance null ise sahnede arar, yoksa yeni GameObject oluşturur.
+| Order | Singleton'lar |
+|-------|---------------|
+| -200 | `GameStateManager` |
+| -100 | `PlayerStats`, `CombatManager`, `GridSystem`, `SpatialGrid`, `SimpleObjectPool`, `PlayerInventory` |
+| -80  | `EnemyGPUManager`, `EnemyManager` |
+| -50  | `BuildingManager`, `PlayerInteractor` |
+| 0    | `EnemySpawner`, `TowerDamageCoordinator`, `TowerUpgradeManager`, `PlayerAttackUpgradeManager`, `RitualManager`, `TowerTypeUpgradeManager`, `FusionUnlockManager`, `DamageNumberManager`, `LevelRewardManager`, `PlayerSkillTreeManager` |
+| DDOL | `SaveManager` (DontDestroyOnLoad) |
+
+> Bu tablo `CLAUDE.md`/`AGENTS.md` ile senkron tutulmalı — yeni singleton eklerken exec-order çakışması kontrol et.
+
+> **DİKKAT**: `CombatManager` lazy init kullanır - Instance null ise sahnede arar, yoksa yeni GameObject oluşturur.
 
 ### 3.2 ScriptableObject Veri Kalıbı
 Oyun verileri davranıştan ayrılmıştır. Veriler ScriptableObject'lerde, davranışlar MonoBehaviour'larda tanımlıdır.
@@ -220,16 +261,39 @@ public event Action<float, float> OnXPChanged;        // (current, required)
 public event Action OnPlayerDeath;
 
 // Enemy event'leri
-public static event Action<Enemy> OnEnemyDeath;       // Static!
+public static event Action<Enemy> OnEnemyDeath;                    // CPU (legacy), static
+public static event Action<EnemyProxy> OnEnemyGPUDeath;            // GPU (birincil), static
 
 // Tower event'leri
-public event Action<Tower> OnTowerDestroyed;
-public event Action<Tower> OnTowerPassive;
+public static event Action<Tower> OnTowerDestroyed;               // static
+public static event Action<Tower> OnTowerPassive;                 // static
 
 // TowerUpgradeManager event'leri
 public static event Action<Tower, TowerUpgradeData> OnTowerUpgraded;
 public static event Action<Tower> OnTowerSelected;
 ```
+
+**Tüm önemli event'ler** (tek liste — `CLAUDE.md` ile senkron):
+
+```csharp
+PlayerStats:                OnHealthChanged, OnManaChanged, OnGoldChanged, OnSoulChanged,
+                            OnLevelUp, OnXPChanged, OnPlayerDeath          // instance
+Tower:                      OnTowerDestroyed, OnTowerPassive               // static
+Enemy (CPU legacy):         OnEnemyDeath                                    // static
+EnemyGPUManager (GPU):      OnEnemyGPUDeath(EnemyProxy)                     // static
+GameStateManager:           OnGameStateChanged(oldState, newState)         // static
+RitualNPC:                  OnNPCDeath(RitualNPC)                           // static
+PlayerAttackUpgradeManager: OnAttackUpgraded(attackName, newTier)          // static
+TowerUpgradeManager:        OnTowerUpgraded(Tower, TowerUpgradeData),
+                            OnTowerSelected(Tower)                          // static
+TowerTypeUpgradeManager:    OnTypeUpgradeUnlocked(TowerData, TowerUpgradeData) // static
+FusionUnlockManager:        OnFusionUnlocked(TowerFusionData)              // static
+SafeZone:                   OnPlayerInSafeZone(bool)                        // static
+PlayerInventory:            OnItemChanged(ItemData, int)                   // static
+PlayerSkillTreeManager:     OnPlayerNodeUnlocked(PlayerSkillNode)          // static
+```
+
+> Static event'lere abone olan her subscriber, `OnDisable`/`OnDestroy`'da **mutlaka unsubscribe** etmeli (memory leak).
 
 ### 3.5 Throttled Update Kalıbı
 Pahalı işlemler her frame yerine belirli aralıklarla çalıştırılır:
@@ -1349,34 +1413,43 @@ Dictionary<Enemy, float> _reservationTimestamps;  // Son rezervasyon zamanı
 
 ## 11. Enemy Sistemi
 
+> ⚠️ **BİRİNCİL SİSTEM GPU-DRIVEN'DIR.** Bu bölümdeki `Enemy.cs` MonoBehaviour **legacy**'dir. Runtime'da düşmanlar `EnemyGPUManager` + `EnemyProxy` üzerinden yönetilir (compute shader, `DrawMeshInstancedIndirect`, 8192'ye kadar). Yeni düşman mantığı yazarken **bölüm 20.1**'e bak. `EnemyData` SO her iki sistem tarafından da paylaşılır.
+
 ### 11.1 EnemyData.cs (ScriptableObject)
 **Dosya**: `Assets/meuthings/Scripts/Enemy/EnemyData.cs`
 **Oluşturma**: `Assets > Create > Enemy > Enemy Data`
 
+Hem GPU hem CPU düşman sistemi tarafından kullanılır. Güncel alanlar:
+
 | Alan | Tip | Açıklama |
 |------|-----|----------|
-| `enemyName` | string | Düşman adı |
-| `prefab` | GameObject | Düşman prefab'ı |
-| `maxHP` | float | Maksimum can |
-| `moveSpeed` | float | Hareket hızı |
-| `damage` | float | Hasar miktarı |
+| `enemyName` / `prefab` / `icon` | string / GO / Sprite | Kimlik + görsel |
+| `maxHP` / `moveSpeed` | float | Can, hareket hızı |
+| `behaviorType` | `EnemyBehaviorType` | `PlayerOnly` / `Smart` (GPU struct'ına gider) |
+| `attackType` | `EnemyAttackType` | `Melee` / `Ranged` / `Both` (**CPU-only**, GPU'ya gitmez) |
+| `separationRadius` / `separationForce` | float | Boid ayrılma |
+| `towerDetectionRange` | float | Smart düşman kule algılama menzili |
 | `attackRange` | float | Saldırı menzili |
-| `attackCooldown` | float | Saldırı arası bekleme |
-| `detectionRange` | float | Oyuncu/kule algılama menzili |
-| `behaviorType` | `BehaviorType` | `PlayerOnly` veya `Smart` |
-| `attackType` | `AttackType` | `Melee`, `Ranged`, `Both` |
-| `projectilePrefab` | GameObject | Ranged saldırı mermisi |
-| `projectileSpeed` | float | Mermi hızı |
-| `separationRadius` | float | Diğer düşmanlardan ayrılma mesafesi |
-| `separationForce` | float | Ayrılma kuvveti |
-| `goldReward` | int | Öldürünce verilen altın |
-| `soulReward` | int | Öldürünce verilen ruh |
-| `xpReward` | float | Öldürünce verilen XP |
+| `towerDamage` / `playerDamage` | float | Hedefe göre hasar (ayrı) |
+| `attackSpeed` | float | Saldırı hızı |
+| `goldReward` / `soulReward` / `xpReward` | int/int/float | Ölüm ödülleri |
+| `lootTable` | LootTableData | Item drop tablosu [bkz. 20.7] |
+| `enemyColor` / `visualScale` / `hitRadius` / `groundYOffset` | | Görsel + hasar algılama + zemin ofseti |
+| `animationData` | SpriteAnimationData | Animasyon klipleri [bkz. 20.10] |
+| `flipXInvert` | bool | directionCount==1 sprite'ta flip yönü |
+| `meleeSwitchHPPercent` | float | Ranged→Melee geçiş HP eşiği (0=kapalı) |
+| `meleeAttackRange` | float | Melee moddaki menzil |
+| `rangedProjectilePrefab` / `rangedProjectileSpeed` | GO / float | Ranged mermi (pooled, `EnemyProjectile`) |
+| `aggroRange` | float | Aggro tetik menzili (0=her zaman aggrolu) |
+| `aggroContagionRadius` | float | Bulaşıcı aggro yarıçapı |
+| `wanderRadius` / `wanderInterval` / `wanderSpeedMultiplier` | | Idle wander davranışı |
 
-### 11.2 Enemy.cs (MonoBehaviour)
+> **behaviorType vs attackType**: `behaviorType` GPU struct'ında hareket hedeflemesini kontrol eder. `attackType` sadece CPU-side (readback sonrası melee/ranged dispatch) — GPU'ya **gönderilmez**.
+
+### 11.2 Enemy.cs (MonoBehaviour — LEGACY)
 **Dosya**: `Assets/meuthings/Scripts/Enemy/Enemy.cs`
 
-Düşman runtime davranışı. Hareket, saldırı, durum efektleri ve ölüm mantığı.
+> ⚠️ **LEGACY.** Aşağısı CPU düşman davranışıdır; GPU sistemine geçilmiştir (bölüm 20.1). Yeni işlerde `EnemyProxy` kullan. CPU `Enemy`'ler `EnemyManager` (Singleton, -80) tarafından tek merkezi `Update()` döngüsünde tick edilir.
 
 **Davranış Tipleri:**
 ```csharp
@@ -1789,16 +1862,22 @@ float manaPerTower = manaPerSecond * Time.deltaTime / _towersInRange.Count;
 
 PlayerPrefs kullanarak JSON serileştirme ile kayıt/yükleme.
 
-**Kayıt Yapısı:**
+**Kayıt Yapısı** (güncel — tüm kalıcı sistemler):
 ```csharp
 GameSaveData
-├── PlayerSaveData (health, mana, gold, soul, level, xp)
-├── BuildingSaveData
-│   └── List<TowerSaveData> (her kule: towerDataName, gridPos, HP, mana, upgradeLevel, upgrades, isPassive)
-├── PlayerAttackUpgradeSaveData
-│   └── List<AttackTierEntry> (attackName → tier)
-└── timestamp (kayıt zamanı)
+├── PlayerSaveData              (health, mana, gold, soul, level, xp + permanentBonus* alanları)
+├── BuildingSaveData            (List<TowerSaveData>: towerDataName, gridPos, HP, mana, upgradeLevel, upgrades, isPassive)
+├── PlayerAttackUpgradeSaveData (List<AttackTierEntry>: attackName → tier)
+├── InventorySaveData           (List<ItemEntry>: itemName → count)          [bkz. 20.7]
+├── TowerTypeUpgradeSaveData    (kule tipi başına unlock edilmiş upgrade'ler) [bkz. 20.6]
+├── FusionUnlockSaveData        (unlock edilmiş fusion'lar)                   [bkz. 20.6]
+├── PlayerSkillTreeSaveData     (unlock edilmiş node id'leri)                [bkz. 20.5]
+└── timestamp
 ```
+
+> **Yeni kalıcı sistem eklerken**: `GameSaveData`'ya alan + `SaveManager`'da serialize/deserialize ekle. `PlayerSaveData` artık `permanentBonusMaxHealth/Mana/DamageMultiplier/AttackSpeedMultiplier/MoveSpeed` alanlarını da tutar (skill tree `StatPerk` bonusları buradan geri yüklenir).
+
+> **StatPerk load tuzağı**: `PlayerSkillTreeManager.UnlockNodeWithoutCost` yükleme sırasında `StatPerk` tipini **kasıtlı atlar** — `PlayerStats.LoadSaveData` zaten perm bonus'u geri yükler; tekrar uygulamak double-count yaratır. `AttackUnlock`/`AttackTierUpgrade` node'ları yine uygulanır.
 
 **Public API:**
 | Metod | Açıklama |
@@ -2140,7 +2219,239 @@ SaveManager kule yüklerken `Resources.Load<TowerData>("TowerData/" + name)` kul
 
 ---
 
+## 20. Sonradan Eklenen Sistemler
+
+> Bu bölüm, rehberin ilk 19 bölümü yazıldıktan sonra eklenen sistemleri kapsar. API imzaları koddan doğrulanmıştır; ince ayrıntı için ilgili dosyayı oku. Zorunlu pattern'ler `CLAUDE.md`/`AGENTS.md`'de.
+
+### 20.1 GPU Düşman Sistemi
+
+Ana düşman sistemi GPU-driven'dır. CPU `Enemy` MonoBehaviour legacy olarak durur (bölüm 11).
+
+**Mimari:**
+| Bileşen | Rol |
+|---------|-----|
+| `EnemyGPUManager` (Singleton, -80) | Compute dispatch + `AsyncGPUReadback`. 8192'ye kadar düşman. |
+| `EnemyGPURenderer` | `DrawMeshInstancedIndirect` + `Texture2DArray` (her anim frame'i = 1 slice). |
+| `EnemyProxy` (plain C#) | GPU düşmanının CPU handle'ı — pozisyon, HP, anim state. MonoBehaviour DEĞİL. |
+| `EnemyObstacleProvider` | Engel buffer'ını her 0.5s'de yeniden kurar. |
+
+**Kullanım:**
+```csharp
+EnemyProxy proxy = EnemyGPUManager.Instance.SpawnEnemy(data, position);
+EnemyGPUManager.Instance.DespawnEnemy(proxy.gpuIndex);
+proxy.TakeDamage(amount);                  // GPU buffer'a senkronize eder
+proxy.ApplyKnockback(dir, force);          // NaN-guard'lı
+proxy.SetSpeedMultiplier(0.5f);
+proxy.Stun();                              // state = 3
+EnemyGPUManager.Instance.GetEnemiesInRadius(center, radius, listBuffer); // List<EnemyProxy>
+EnemyProxy nearest = EnemyGPUManager.Instance.GetNearestEnemy(pos, range);
+EnemyGPUManager.Instance.ForceAggro(index);
+```
+
+**Kritik kurallar:**
+- **Pozisyon GPU-authoritative** — CPU'dan pozisyon YAZILMAZ (stale-readback teleport bug'ı). `proxy.position` readback'ten async güncellenir; spawn frame'inde okuma (`proxy.spawnFrame` guard'ı).
+- **HP**: `proxy.currentHP`'ye asla dokunma — `proxy.TakeDamage()` kullan (GPU'ya `ApplyDamage()` ile senkronize olur).
+- **CPU→GPU mutasyonları** (`ApplyKnockback`, `ApplyDamage`, `SetSpeedMultiplier`, `SetState`, melee-switch `attackRange`) full-struct `SetData` yerine ayrı `_CommandBuffer`'a (`EnemyCommand`) yazılır; `ApplyCommands` kernel'i her frame başında işleyip slot'u sıfırlar. Yeni bir CPU→GPU alanı eklerken `_enemyDataCPU[idx]`+`SetData` KULLANMA → `EnemyCommand`'a alan ekle, `ApplyCommands`'te sentinel-gated SET/ADD yap.
+- **Yeni düşman tipi**: `EnemyData` SO'yu `EnemyGPUManager._enemyTypes[]` inspector dizisine ekle → `BuildTextureArray()` tetiklenir.
+
+**CPU-side attack dispatch**: Compute shader `state=2` (attacking) set eder. `AsyncGPUReadback` sonrası `EnemyGPUManager`, `proxy.data.attackType`'a (CPU-only) göre melee hasar veya ranged mermi (`EnemyProjectile`, pooled) dispatch eder. Aggro GPU-authoritative (`isAggroed` bayrağı); bulaşıcı aggro readback'te tespit edilir.
+
+**Ölüm event'i**: `EnemyGPUManager.OnEnemyGPUDeath(EnemyProxy)` — static. `EnemyProxy.onDeath` callback'i de var (ödül dağıtımı için).
+
+---
+
+### 20.2 GameStateManager (Oyun Durumu)
+
+**Dosya**: `GameStateManager.cs` (Singleton, -200). Profil tabanlı merkezi state yönetimi.
+
+```csharp
+public enum GameState { FreeRoam, Ritual_Preparation, Ritual_Wave, Ritual_Complete, Paused }
+GameStateManager.Instance.ChangeState(GameState.Ritual_Wave);
+GameStateManager.Instance.ReturnToPreviousState();  // Pause/Unpause için
+bool active = GameStateManager.Instance.IsRitualActive;
+public static event Action<GameState, GameState> OnGameStateChanged; // (old, new), profil UYGULANDIKTAN sonra
+```
+
+Her state bir `GameStateProfile` tutar (movement/building/attacks/spawnerPaused/timeScale). `ApplyProfile` ilgili sistemlere yansıtır:
+
+| State | Movement | Building | Attacks | Spawner | TimeScale |
+|-------|----------|----------|---------|---------|-----------|
+| FreeRoam | ✅ | ✅ | ✅ | Aktif | 1.0 |
+| Ritual_Preparation | ✅ | ✅ | ❌ | Duraklı | 1.0 |
+| Ritual_Wave | ❌ | ❌ | ❌ | Duraklı | 1.0 |
+| Ritual_Complete | ✅ | ❌ | ❌ | Duraklı | 1.0 |
+| Paused | ❌ | ❌ | ❌ | Duraklı | 0.0 |
+
+> **Ters boolean**: Build sistemi `SetBuildingLocked(!buildingEnabled)` ile kilitlenir. Yeni state = 1) `GameState` enum'una ekle 2) `InitializeProfiles()`'a profil ekle.
+
+---
+
+### 20.3 Interaction Sistemi
+
+Oyuncunun E tuşuyla etkileşebildiği objeler `IInteractable` implemente eder; `PlayerInteractor` (Singleton, -50) tek noktadan dispatch eder.
+
+```csharp
+public interface IInteractable {
+    float InteractRange { get; }
+    string PromptText { get; }
+    bool CanInteract();
+    void Interact();                       // Tap / Press
+    bool SupportsHold => false;            // default
+    void InteractHold() { }                // Hold — her frame
+}
+PlayerInteractor.Register(interactable);   // static
+PlayerInteractor.Unregister(interactable); // static
+```
+
+**Input (Player Map)**: `InteractPress` (Press, E — anlık), `InteractHold` (Hold, E — sürekli), `InteractTap` (Tap, E — rezerve). `PlayerInteractor` action'ları `Awake`'de `FindAction()` ile bağlar (OnEnable Start'tan önce gelir). Hold akışı: `performed` → her frame `InteractHold()` → `canceled` → `StopHold()`.
+
+**Örnek uygulayıcılar**: `TowerInteractable` (Hold = mana transfer 4/tick@0.2s, Press = pasif kuleyi aktifleştir; `Tower.Initialize()`'de otomatik eklenir), `RitualNPC` (Hold = ayini başlat), `SkillTreeInteractable` / `PlayerSkillTreeInteractable` (Press = panel aç).
+
+---
+
+### 20.4 Ritual / WorldEvent (Ayin)
+
+**Dosya**: `WorldEvent/RitualManager.cs` (Singleton). Dünya olayı: NPC spawn → oyuncu ayini başlatır → dalga tabanlı savaş.
+
+```csharp
+public enum RitualState {
+    INACTIVE, NPC_SPAWNED, RITUAL_STARTING, PREPARATION,
+    PLAYER_LOCKED, WAVE_ACTIVE, WAVE_COMPLETE, RITUAL_COMPLETE
+}
+RitualManager.Instance.StartRitual(npcPosition);
+bool active = RitualManager.Instance.IsRitualActive;
+```
+
+- Sistem kontrolü (hareket/build/saldırı/spawner) `GameStateManager` profilleri üzerinden yapılır; `RitualManager` sadece ritual-spesifik mantığı (`ChangeState` state machine, dalga spawn, boundary) yönetir.
+- **`RitualData`** (SO): `totalWaves`, `baseEnemiesPerWave`, ölçekleme (linear/polynomial/exponential), `preparationTime`, `npcMaxHP`, `boundaryRadius`, `CalculateEnemyCount(wave, gameTime)`, ödüller.
+- **`RitualNPC`**: `static ActiveInstance`, `static event OnNPCDeath(RitualNPC)`, `IInteractable` (Hold). Ritual biterken/NPC destroy olurken `SetTargetable(false)` çağır.
+- **`RitualBoundary`**: `Initialize(center, radius)` ile duvar prefab'larından sınır kurar, `Cleanup()`.
+- **`RitualUI`**: announcement, hazırlık timer'ı, dalga bilgisi, tamamlanma paneli.
+
+---
+
+### 20.5 Skill Tree (Player + Tower)
+
+**İki ayrı skill tree var** — component tipleri farklı, prefab'ları karıştırma.
+
+**Oyuncu**: `PlayerSkillTreeManager` (Singleton). `PlayerSkillTreeData` SO (graf) + `PlayerPerkData` SO'ları.
+```csharp
+public static event Action<PlayerSkillNode> OnPlayerNodeUnlocked;
+bool ok = mgr.UnlockNode(node);            // maliyet keser
+mgr.UnlockNodeWithoutCost(node);           // load path (StatPerk atlanır — bkz. 15)
+bool met = mgr.ArePrerequisitesMet(node);
+bool aff = mgr.CanAffordNode(node);
+```
+Node tipleri: `StatPerk` (kalıcı stat bonusu — `PlayerStats.AddPermanentBonus`), `AttackUnlock`, `AttackTierUpgrade`. UI: `PlayerSkillTreeUI` + `PlayerSkillTreeNodeUI` (Tower'ın `SkillTreeNodeUI`'ından FARKLI prefab).
+
+**Kule tipi**: `TowerSkillTreeData` SO + `SkillTreeUI`/`SkillTreeNodeUI` → tip bazlı upgrade unlock (20.6).
+
+> Editör pencereleri: `Editor/PlayerSkillTreeEditorWindow.cs`, `Editor/SkillTreeEditorWindow.cs`.
+
+---
+
+### 20.6 Tower Type Upgrade & Fusion Unlock
+
+Per-instance upgrade (bölüm 9) dışında iki **global unlock** sistemi:
+
+**`TowerTypeUpgradeManager`** (Singleton) — bir kule TİPİ için upgrade'i açar (o tipteki tüm kulelere uygulanır):
+```csharp
+public static event Action<TowerData, TowerUpgradeData> OnTypeUpgradeUnlocked;
+bool ok = mgr.UnlockUpgrade(towerType, upgrade);
+mgr.ApplyTypeUpgradesToTower(tower);       // yeni kule spawn olunca çağrılır
+bool unlocked = mgr.IsUpgradeUnlocked(type, upgrade);
+```
+
+**`FusionUnlockManager`** (Singleton) — fusion tarifini kullanılabilir yapar:
+```csharp
+public static event Action<TowerFusionData> OnFusionUnlocked;
+mgr.UnlockFusion(fusion);
+bool ok = mgr.IsFusionUnlocked(fusion);
+```
+
+Her ikisi de `LoadSaveData()` ile kaydfrom geri yüklenir (bkz. 15).
+
+---
+
+### 20.7 Items / Inventory
+
+**`PlayerInventory`** (Singleton, -100):
+```csharp
+public static event Action<ItemData, int> OnItemChanged;  // (item, yeni count)
+inv.AddItem(item, amount);
+bool ok = inv.RemoveItem(item, amount);
+bool has = inv.HasItem(item, amount);
+int n = inv.GetItemCount(item);
+Dictionary<ItemData,int> all = inv.GetAllItems();
+```
+- **`ItemData`** (SO): `itemName`, `icon`, `description`, `isStackable`, `maxStack`. **Save key = asset adı** (`Resources.Load<ItemData>("Items/{assetName}")`).
+- **`LootTableData`** (SO): `LootEntry[]` (item, dropChance 0-1, min/maxAmount).
+- **`EnemyLootDropper`**: düşman ölünce loot tablosunu roll eder → `WorldPickup` spawn.
+- **`WorldPickup`**: `Setup(item, amount)` — yerdeki toplanabilir item.
+
+---
+
+### 20.8 Level Reward Sistemi
+
+**`LevelRewardManager`** (Singleton). Level atlayınca ödül kartları sunar (roguelike seçim).
+- `LevelRewardPoolData` (SO): ödül havuzu. `LevelRewardData` / `StatBuffRewardData` (SO): tekil ödüller.
+- UI: `LevelRewardUI` (panel) + `LevelRewardCardUI` (kart; `Setup` metodu HUD slot pattern'i için referans örnektir).
+
+---
+
+### 20.9 SafeZone
+
+**`SafeZone`**: trigger bölge; oyuncu içindeyken düşman spawn/aggro davranışını etkiler.
+```csharp
+public static event Action<bool> OnPlayerInSafeZone;
+bool inside = zone.IsPlayerInside;
+bool test = zone.IsInsideZone(worldPos);
+```
+**`SafeZoneEnemyRepeller`**: bölge içine giren düşmanları iter.
+
+---
+
+### 20.10 Animasyon Sistemi (Sprite Sheet)
+
+Unity Animator YOK. 1000+ düşman için merkezi sprite sheet sistemi.
+
+- **`SpriteAnimationData`** (SO, menuName `Animation/Sprite Animation Data`): `SpriteAnimClip[]` — `clipName` (Idle/Walk/Attack/Death/Hit + MeleeWalk/MeleeAttack), `frames`, `frameRate`, `loop`, `directionCount` (1/2/4/8). `SpriteAnimationDataConfig` + "SO Oluştur" tercih et (elle düzenleme yerine).
+- **GPU düşmanları**: animasyon `EnemyProxy` içinde tutulur (MonoBehaviour overhead yok), `EnemyGPUManager.TickProxyAnimation()` tick eder. Frame slice = `proxy.GetCurrentFrameSlice()` (`Texture2DArray` index'i).
+- **MonoBehaviour entity'ler** (player, NPC): `SpriteAnimationEntity.PlayAnimation(clipName)`. `SpriteAnimationManager` (Singleton) `Register`/`Unregister` ile merkezi tick + LOD + frustum cull + billboard yapar.
+
+**LOD tier'ları**: Near <625sqr (1.0x), Mid <2500 (0.5x), Far <5625 (0.25x), Frozen >5625 (0x), Culled (ekran dışı → atla).
+
+---
+
+### 20.11 HUD / UI
+
+Runtime HUD event-driven; çoğu sahnede kurulu. Tüm UI `Assets/meuthings/Scripts/UI/` altında.
+
+| Script | Dinlediği | Görev |
+|--------|-----------|-------|
+| `PlayerStatsHUD` | `OnHealthChanged/OnGoldChanged/OnSoulChanged/OnXPChanged` | Health bar, gold/soul/xp label |
+| `ManaFlaskUI` | `OnManaChanged` | Mana matarası (sıvı `anchoredPosition.y` SmoothDamp) |
+| `InventoryUI` / `InventorySlotUI` | `PlayerInventory.OnItemChanged` | Envanter grid'i |
+| `TowerHotbarUI` / `TowerHotbarSlotUI` | `BuildingManager` index + mana | Kule hotbar'ı, affordability |
+| `DamageNumber` / `DamageNumberManager` | `DamageNumberManager.Spawn(dmg,pos)` | Floating hasar yazıları (Singleton) |
+| `LevelRewardUI` / `LevelRewardCardUI` | `LevelRewardManager` | Level ödül kartları |
+| `SkillTreeUI`/`Node`, `PlayerSkillTreeUI`/`Node` | ilgili manager | İki ayrı skill tree paneli |
+| `SkillTreeBezierLine` / `RuntimePanelActivator` / `UISpriteAnimator` | — | Yardımcı UI |
+
+> **Panel-on-same-GO Awake tuzağı**: `Awake`'de `panel.SetActive(false)` ÇAĞIRMA — GO inactive başlarsa `SetActive(true)` Awake'i tetikler, tekrar false yapar → panel açılmaz. Paneli inspector'da kapalı bırak, Awake'de sadece listener kur.
+
+---
+
+### 20.12 Diğer Yardımcılar
+
+- **`ProjectileManager` / `IProjectileTick`**: Mermileri merkezi tek `Update` döngüsünde tick eder (per-projectile MonoBehaviour.Update yerine — GC/overhead azaltır).
+- **`DamageNumberManager`** (Singleton): `DamageNumberManager.Spawn(damage, worldPos)` — `EnemyProxy.TakeDamage` içinden çağrılır.
+
+---
+
 ## Ek: Tüm Script Dosyaları Listesi
+
+> **NOT**: Aşağıdaki tablo çekirdek combat/building/enemy(legacy) dosyalarını listeler. Sonradan eklenen sistem dosyaları (GPU enemy, state, ritual, skill tree, items, safezone, animasyon, HUD) tablonun **altındaki ek listede** ve **bölüm 20**'de.
 
 | # | Dosya | Satır | Açıklama |
 |---|-------|-------|----------|
@@ -2208,5 +2519,52 @@ SaveManager kule yüklerken `Resources.Load<TowerData>("TowerData/" + name)` kul
 | 62 | IsometricCameraFollow.cs | MB | Kamera takip |
 | 63 | BillboardSprite.cs | MB | Basit billboard |
 | 64 | CharacterPush.cs | MB | Fizik itme |
+
+### Sonradan Eklenen Dosyalar (bölüm 20)
+
+| Dosya | Tip | Açıklama |
+|-------|-----|----------|
+| GameStateManager.cs | Singleton | Merkezi oyun durumu (-200) |
+| Enemy/EnemyGPUManager.cs | Singleton | GPU compute dispatch + readback (-80) |
+| Enemy/EnemyGPURenderer.cs | MB | DrawMeshInstancedIndirect |
+| Enemy/EnemyProxy.cs | Plain C# | GPU düşman CPU handle |
+| Enemy/EnemyObstacleProvider.cs | MB | Engel buffer yenileme |
+| Enemy/EnemyProjectile.cs | MB | Ranged düşman mermisi (pooled) |
+| Enemy/EnemyManager.cs | Singleton | CPU Enemy merkezi tick (-80) |
+| Animation/SpriteAnimationData.cs | SO | Anim klip tanımları |
+| Animation/SpriteAnimationDataConfig.cs | SO | Anim SO üretici config |
+| Animation/SpriteAnimationEntity.cs | MB | Per-entity anim (player/NPC) |
+| Animation/SpriteAnimationManager.cs | Singleton | Merkezi anim tick/LOD/billboard |
+| Player/PlayerInteractor.cs | Singleton | IInteractable dispatch (-50) |
+| Player/IInteractable.cs | Interface | Etkileşim sözleşmesi |
+| Player/PlayerSkillTreeManager.cs | Singleton | Oyuncu skill tree |
+| Player/PlayerSkillTreeData.cs / PlayerPerkData.cs | SO | Skill tree grafiği + perk |
+| Player/LevelRewardManager.cs | Singleton | Level ödül sistemi |
+| Player/LevelRewardData.cs / LevelRewardPoolData.cs / StatBuffRewardData.cs | SO | Ödül verileri |
+| Building/TowerInteractable.cs | MB | Kule etkileşimi |
+| Building/TowerTypeUpgradeManager.cs | Singleton | Kule tipi upgrade unlock |
+| Building/FusionUnlockManager.cs | Singleton | Fusion unlock |
+| Building/TowerSkillTreeData.cs | SO | Kule tip-upgrade grafiği |
+| Building/TowerTypeUpgradeSaveData.cs / FusionUnlockSaveData.cs | Data | Kayıt verileri |
+| Combat/ProjectileManager.cs | Singleton | Merkezi projectile tick |
+| Combat/IProjectileTick.cs | Interface | Projectile tick sözleşmesi |
+| Items/PlayerInventory.cs | Singleton | Envanter (-100) |
+| Items/ItemData.cs / LootTableData.cs | SO | Item + loot tablosu |
+| Items/InventorySaveData.cs | Data | Envanter kaydı |
+| Items/EnemyLootDropper.cs / WorldPickup.cs | MB | Loot drop + yer item'ı |
+| SafeZone/SafeZone.cs / SafeZoneEnemyRepeller.cs | MB | Güvenli bölge |
+| WorldEvent/RitualManager.cs | Singleton | Ayin yöneticisi |
+| WorldEvent/RitualData.cs | SO | Ayin ayarları |
+| WorldEvent/RitualNPC.cs / RitualBoundary.cs / RitualUI.cs | MB | Ayin NPC/sınır/UI |
+| WorldEvent/SkillTreeInteractable.cs / PlayerSkillTreeInteractable.cs | MB | Skill tree etkileşimleri |
+| UI/PlayerStatsHUD.cs / ManaFlaskUI.cs | MB | HUD stats + mana matarası |
+| UI/InventoryUI.cs / InventorySlotUI.cs | MB | Envanter UI |
+| UI/TowerHotbarUI.cs / TowerHotbarSlotUI.cs | MB | Kule hotbar UI |
+| UI/DamageNumber.cs / DamageNumberManager.cs | MB/Singleton | Floating hasar yazıları |
+| UI/LevelRewardUI.cs / LevelRewardCardUI.cs | MB | Level ödül UI |
+| UI/SkillTreeUI.cs / SkillTreeNodeUI.cs | MB | Kule tipi skill tree UI |
+| UI/PlayerSkillTreeUI.cs / PlayerSkillTreeNodeUI.cs | MB | Oyuncu skill tree UI |
+| UI/SkillTreeBezierLine.cs / RuntimePanelActivator.cs / UISpriteAnimator.cs | MB | Yardımcı UI |
+| Editor/SkillTreeEditorWindow.cs / PlayerSkillTreeEditorWindow.cs | Editor | Skill tree editörleri |
 
 **Kısaltmalar**: SO = ScriptableObject, MB = MonoBehaviour
