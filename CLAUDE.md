@@ -199,6 +199,7 @@ Assets/Resources/
 
 ## Related Docs
 
+- `FUSION_DESIGN.md` — totem stack fusion tasarımı (onaylı game design, kaynak gerçek)
 - `CLAUDE_ATTACK_TYPES.md` — attack type reference
 - `SCENE_SETUP_GUIDE.md` — scene setup (TR)
 - `DEVELOPER_GUIDE.md` — full dev guide (§20 covers systems added after the original guide)
