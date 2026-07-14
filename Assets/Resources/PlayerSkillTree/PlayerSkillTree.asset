@@ -25,7 +25,7 @@ MonoBehaviour:
     goldCost: 0
     soulCost: 0
     itemCosts: []
-    uiPosition: {x: -214.60316, y: 57.936527}
+    uiPosition: {x: -206.9365, y: 47.26986}
   - nodeId: root_upgrade
     displayName: "Nova Ustal\u0131\u011F\u0131 I"
     description: "NovaPulse hasar\u0131 +%25"
