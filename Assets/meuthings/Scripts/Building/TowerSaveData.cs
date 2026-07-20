@@ -14,4 +14,5 @@ public class TowerSaveData
     public int upgradeLevel;               // Total upgrades applied
     public List<string> appliedUpgradeNames; // Upgrade asset names
     public bool isPassive;                 // Passive mode state
+    public List<string> layerDataNames;    // Üst katman TowerData asset adları (taban towerDataName'de) — null: tek kat (eski kayıt)
 }

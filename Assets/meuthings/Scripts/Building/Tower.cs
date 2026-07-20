@@ -106,7 +106,75 @@ public class Tower : MonoBehaviour
     private float _manaPerKill = 0f;
 
     #endregion
-    
+
+    #region Totem Stack (FUSION_DESIGN — Faz 2)
+
+    [Header("Totem Stack")]
+    [SerializeField] private List<TowerData> _upperLayers = new List<TowerData>();
+
+    /// <summary>Stack değiştiğinde tetiklenir (görsel/UI yeniden çizer). Instance event.</summary>
+    public event System.Action<Tower> OnStackChanged;
+
+    private Shaman.FusionCore.ResolvedModifiers _stackModifiers;
+
+    public IReadOnlyList<TowerData> UpperLayers => _upperLayers;
+    public int StackHeight => 1 + _upperLayers.Count;
+    public Shaman.FusionCore.ResolvedModifiers StackModifiers => _stackModifiers;
+
+    // Stack çarpanları — upgrade çarpanlarından AYRI (Omurga #5); GetEffective* ikisini de uygular
+    public float StackDamageMultiplier { get; private set; } = 1f;
+    public float StackCooldownMultiplier { get; private set; } = 1f;
+    public float StackRangeMultiplier { get; private set; } = 1f;
+    public float StackManaCostMultiplier { get; private set; } = 1f;
+
+    /// <summary>Yeni kat eklenebilir mi? (Kat izni kontrolü BuildingManager'da — burada yalnız fiziksel sınır.)</summary>
+    public bool CanAddLayer() => !_isDead && StackHeight < 3;
+
+    /// <summary>
+    /// Stack'e kat ekle. Maliyet/izin kontrolü ÇAĞIRANIN sorumluluğu (BuildingManager / SaveManager).
+    /// </summary>
+    public void AddLayer(TowerData cube)
+    {
+        if (cube == null || !CanAddLayer()) return;
+
+        _upperLayers.Add(cube);
+        RecalculateStack();
+        OnStackChanged?.Invoke(this);
+    }
+
+    /// <summary>
+    /// Stack çarpanlarını yeniden hesapla. Faz 2: efektif kimlik HEP taban (türetilmiş);
+    /// Faz 4'te yıldız çözümlemesi bu metodun içine eklenecek.
+    /// </summary>
+    private void RecalculateStack()
+    {
+        var contributions = new List<Shaman.FusionCore.ModifierContribution>(_upperLayers.Count);
+        foreach (var layer in _upperLayers)
+        {
+            if (layer != null) contributions.Add(layer.upperModifier);
+        }
+
+        _stackModifiers = Shaman.FusionCore.ModifierMath.Accumulate(contributions);
+        float heightMult = FusionBalance.DamageHeightMultiplier(StackHeight);
+
+        StackDamageMultiplier = Shaman.FusionCore.ModifierMath.DamageMultiplier(_stackModifiers, heightMult);
+        StackCooldownMultiplier = Shaman.FusionCore.ModifierMath.CooldownMultiplier(_stackModifiers);
+        StackRangeMultiplier = Shaman.FusionCore.ModifierMath.RangeMultiplier(_stackModifiers);
+        StackManaCostMultiplier = Shaman.FusionCore.ModifierMath.ManaCostMultiplier(_stackModifiers);
+    }
+
+    private List<string> GetLayerNames()
+    {
+        var names = new List<string>();
+        foreach (var layer in _upperLayers)
+        {
+            if (layer != null) names.Add(layer.name);
+        }
+        return names;
+    }
+
+    #endregion
+
     // Properties
     public TowerData Data => _data;
     public float CurrentHP => _currentHP;
@@ -186,6 +254,10 @@ public class Tower : MonoBehaviour
         _currentMana = data.maxMana;
         _isPassive = false;
         _isDead = false;
+
+        // Stack state sıfırla (yeniden init durumu)
+        _upperLayers.Clear();
+        RecalculateStack();
 
         // Reset upgrade state
         ResetUpgradeState();
@@ -487,7 +559,8 @@ public class Tower : MonoBehaviour
             currentMana = _currentMana,
             upgradeLevel = _upgradeLevel,
             appliedUpgradeNames = upgradeNames,
-            isPassive = _isPassive
+            isPassive = _isPassive,
+            layerDataNames = GetLayerNames()
         };
     }
 
