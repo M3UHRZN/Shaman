@@ -56,7 +56,8 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
     {
         if (ownerTower != null)
         {
-            ownerTower.TryUseMana(BaseData.manaCost);
+            // Stack indirimi burada uygulanır; TryUseMana içinde upgrade verimliliği + ceil uygulanır
+            ownerTower.TryUseMana(BaseData.manaCost * ownerTower.StackManaCostMultiplier);
         }
     }
 
@@ -71,6 +72,7 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
         if (ownerTower != null)
         {
             baseDmg *= ownerTower.DamageMultiplier;
+            baseDmg *= ownerTower.StackDamageMultiplier;   // Totem stack: kat çarpanı × (1+Σbonus)
 
             // Critical strike kontrolü
             if (ownerTower.HasCritical && Random.value < ownerTower.CriticalChance)
@@ -91,6 +93,7 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
         if (ownerTower != null)
         {
             cd *= ownerTower.CooldownMultiplier;
+            cd *= ownerTower.StackCooldownMultiplier;      // Totem stack: saldırı hızı bonusu (cap'li)
         }
         return cd;
     }
@@ -104,6 +107,7 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
         if (ownerTower != null)
         {
             cost *= ownerTower.ManaEfficiencyMultiplier;
+            cost *= ownerTower.StackManaCostMultiplier;    // Umay küpü: saldırı mana indirimi (cap'li)
         }
         return cost;
     }
@@ -117,6 +121,7 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
         if (ownerTower != null)
         {
             range += ownerTower.RangeBonus;
+            range *= ownerTower.StackRangeMultiplier;      // Kartal küpü: +%25 menzil (yüzde)
         }
         return range;
     }
