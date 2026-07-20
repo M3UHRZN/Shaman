@@ -24,7 +24,7 @@ Branch: tüm fazlar `tower-combination` branch'inde ilerler; faz bitişleri ayr�
 | Faz | Plan dosyası | Durum | Bağımlılık | Bitti |
 |-----|--------------|-------|------------|-------|
 | 1. İçerik göçü (3 totem kadrosu) | `2026-07-20-fusion-01-icerik-gocu.md` | DONE | — | [x] |
-| 2. Stack çekirdeği (kat ekleme + modifier + kayıt) | `2026-07-20-fusion-02-stack-cekirdegi.md` | READY | Faz 1 | [ ] |
+| 2. Stack çekirdeği (kat ekleme + modifier + kayıt) | `2026-07-20-fusion-02-stack-cekirdegi.md` | DONE | Faz 1 | [x] |
 | 3. Totem taban kimlikleri (slow sistemi + Umay aurası) | `2026-07-20-fusion-03-totem-kimlikleri.md` | TASLAK | Faz 2 | [ ] |
 | 4. Kimlik çözümleme + yıldız dönüşümü + retroaktif | `2026-07-20-fusion-04-yildiz-cozumleme.md` | TASLAK | Faz 2 (Faz 3 önerilir) | [ ] |
 | 5. Progression + kilit zinciri (14 düğüm) | `2026-07-20-fusion-05-progression.md` | TASLAK | Faz 4 | [ ] |
@@ -93,6 +93,7 @@ Kod taraması (2026-07-20) sonucunda sabitlenen mimari kararlar. Fazlar bunlara 
 
 - 2026-07-20 — Kod taraması yapıldı, roadmap + 9 faz planı oluşturuldu (Faz 1-2 READY, 3-9 TASLAK). Henüz implementasyon yok.
 - 2026-07-20 — **Faz 1 TAMAMLANDI** (subagent-driven; commits `73fde71..8977543`). TowerData → Kartal/Kurt/Umay (GUID korundu), hotbar 3 totem + fusionRules boş, MainSkillTree tamamen boşaltıldı (kullanıcı onaylı — 4 düğüm de emekli Fire/Magma/Water içeriğine bağlıydı, Faz 5 sıfırdan kurar). 3 task + final whole-phase review temiz; runtime doğrulandı (eski path'ler null, hotbar=[Kartal,Kurt,Umay], tree=0, playmode hatasız). **Açık işler (bloklamaz):** (a) interaktif fare yerleştirme + boş skill-tree paneli görünümü insan spot-check bekliyor; (b) tower prefab'ları hâlâ eski isimli (BasicTower/FireTower/IceTower + stray " 1" kopyaları) — GUID ile çözüldüğü için inert, prefab'a dokunan faz (Faz 2 segment prefab / Faz 9 polish) isim hijyeni yapsın.
+- 2026-07-20 — **Faz 2 TAMAMLANDI** (subagent-driven, 6 task + final whole-phase review; commits `08f9ae2..c04def4`). Kat ekleme akışı canlı: `Shaman.FusionCore` asmdef (ModifierMath, toplamsal+cap, EditMode 8/8) → TowerData upperModifier/stackSegmentPrefab → Tower stack state (AddLayer/StackHeight/4 çarpan, Omurga #5 ayrı) → attack efektif statlar → TowerStackVisual (küp segment, OnStackChanged) → BuildingManager kat-ekleme + GetLayerCost/CanAddLayerTo + FusionUnlockManager kat-izni stub + SaveManager AddLayer-restore. Eski ikili fusion (CanFuse/GetFusionResult/fusionRules) söküldü. Playmode doğrulandı (çarpan 1.20/0.769, maliyet 75/100, height-3 limit, save/load round-trip, segment GameObject oluşuyor). **Açık işler (bloklamaz):** (a) hotbar kat-maliyetini göstermiyor → Faz 9 (planlı); (b) ölü kod `GetAppliedUpgrades`/`TrySwapTower`/`SpawnTower`/`SpawnTowerWithUpgrades` → Faz 4 temizliği; (c) stale `fusionRules:` yalnız `_Recovery/0.unity` snapshot'ında (gerçek sahne temiz). **İnteraktif fare-yerleştirme + segment görsel hizası** hâlâ insan spot-check bekliyor.
 
 ## V2 (kapsam DIŞI — plana alma)
 
