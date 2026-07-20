@@ -24,4 +24,12 @@ MonoBehaviour:
   stackLevel: 1
   validPlacementColor: {r: 0, g: 1, b: 0, a: 0.5}
   invalidPlacementColor: {r: 1, g: 0, b: 0, a: 0.5}
+  upperModifier:
+    damageBonus: 0.15
+    rangeBonus: 0.25
+    attackSpeedBonus: 0
+    slowBonus: 0
+    slowDuration: 0
+    manaCostReduction: 0
+  stackSegmentPrefab: {fileID: 0}
   towerHeight: 1

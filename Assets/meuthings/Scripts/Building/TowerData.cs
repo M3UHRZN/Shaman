@@ -37,6 +37,13 @@ public class TowerData : ScriptableObject
     public Color validPlacementColor = new Color(0f, 1f, 0f, 0.5f);
     public Color invalidPlacementColor = new Color(1f, 0f, 0f, 0.5f);
     
+    [Header("Totem Stack — Üst Küp Modifier'ı (FUSION_DESIGN §6)")]
+    [Tooltip("Bu küp 2./3. kat olarak eklendiğinde stack'e kattığı modifier")]
+    public Shaman.FusionCore.ModifierContribution upperModifier;
+
+    [Tooltip("Kat görseli — collider'sız küp prefabı; stack'te üst katlar bununla çizilir")]
+    public GameObject stackSegmentPrefab;
+
     [Header("Kule Boyutu")]
     public float towerHeight = 2f;
 }
