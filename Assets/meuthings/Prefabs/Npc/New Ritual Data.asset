@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: New Ritual Data
   m_EditorClassIdentifier: Assembly-CSharp::RitualData
   totalWaves: 1
-  baseEnemiesPerWave: 10
-  scalingType: 0
-  linearIncrease: 5
+  baseEnemiesPerWave: 3
+  scalingType: 1
+  linearIncrease: 2
   polynomialPower: 1.5
   exponentialFactor: 1.3
   enemyTypes:

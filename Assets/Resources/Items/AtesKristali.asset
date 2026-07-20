@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: AtesKristali
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemName: "Ate\u015F Kristali"
-  icon: {fileID: 3138868963988263443, guid: 131e485692e27e84c86170dad18cda85, type: 3}
+  icon: {fileID: 21300000, guid: bff8db0c0a401bc4692c6f0be2635699, type: 3}
   description: 
   rarity: 2
   isStackable: 1

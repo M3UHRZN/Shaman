@@ -40,7 +40,7 @@ MonoBehaviour:
   meleeAttackRange: 3
   rangedProjectilePrefab: {fileID: 1906560575672793730, guid: 38a12d4828a8cc049bd96619aaed8a73, type: 3}
   rangedProjectileSpeed: 8
-  aggroRange: 40
+  aggroRange: 100
   aggroContagionRadius: 15
   wanderRadius: 4
   wanderInterval: 3
