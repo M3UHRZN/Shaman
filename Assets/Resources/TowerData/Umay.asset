@@ -31,5 +31,5 @@ MonoBehaviour:
     slowBonus: 0.25
     slowDuration: 1.5
     manaCostReduction: 0.15
-  stackSegmentPrefab: {fileID: 0}
+  stackSegmentPrefab: {fileID: 5132623908443929149, guid: c5f361843bb9785468629e57075952f2, type: 3}
   towerHeight: 1

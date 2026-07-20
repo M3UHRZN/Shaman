@@ -272,6 +272,10 @@ public class Tower : MonoBehaviour
         // Etkileşim desteği — yoksa ekle
         if (GetComponent<TowerInteractable>() == null)
             gameObject.AddComponent<TowerInteractable>();
+
+        // Stack görseli — yoksa ekle
+        if (GetComponent<TowerStackVisual>() == null)
+            gameObject.AddComponent<TowerStackVisual>();
     }
 
     private void ResetUpgradeState()
