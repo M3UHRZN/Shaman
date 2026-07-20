@@ -200,6 +200,7 @@ Assets/Resources/
 ## Related Docs
 
 - `FUSION_DESIGN.md` — totem stack fusion tasarımı (onaylı game design, kaynak gerçek)
+- `docs/superpowers/plans/2026-07-20-fusion-roadmap.md` — **fusion implementasyon zinciri (9 faz)**: oturum protokolü, faz durumları, omurga kararları. Fusion işi yapılacaksa ÖNCE burayı oku.
 - `CLAUDE_ATTACK_TYPES.md` — attack type reference
 - `SCENE_SETUP_GUIDE.md` — scene setup (TR)
 - `DEVELOPER_GUIDE.md` — full dev guide (§20 covers systems added after the original guide)

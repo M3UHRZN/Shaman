@@ -1,0 +1,98 @@
+# Totem Stack Fusion — Master Roadmap (Çalışma Zinciri)
+
+> **Kaynak gerçek**: `FUSION_DESIGN.md` (onaylı tasarım, 2026-07-14). Bu roadmap tasarımı **fazlara böler** ve oturumlar arası çalışma zincirini tanımlar.
+> **Bu dosya canlıdır**: her faz bitiminde durum çizelgesi ve günlük güncellenir.
+
+---
+
+## Oturum Protokolü (her çalışma oturumunda izle)
+
+1. Bu dosyayı oku → Durum Çizelgesi'nden sıradaki `[ ]` fazı bul.
+2. Fazın plan dosyasının başındaki **Durum** etiketine bak:
+   - `READY` → doğrudan uygula: `superpowers:subagent-driven-development` (önerilen) veya `superpowers:executing-plans`.
+   - `TASLAK` → önce `superpowers:writing-plans` ile **güncel koda karşı** detaylandır (taslaktaki kapsam/interface sözleşmeleri bağlayıcıdır), `READY` işaretle, sonra uygula.
+3. Doğrulama olmadan faz kapanmaz: derleme temiz (`read_console`), EditMode testleri geçiyor (`run_tests`), plandaki playmode senaryoları elle/UnityMCP ile doğrulandı (`superpowers:verification-before-completion`).
+4. Bu dosyada fazı `[x]` işaretle, Durum Günlüğü'ne bir satır ekle, commit at.
+5. Faz sırasında alınan **yeni mimari karar** varsa aşağıdaki "Omurga Kararları"na ekle — sonraki fazlar oradan okur.
+
+Branch: tüm fazlar `tower-combination` branch'inde ilerler; faz bitişleri ayrı commit'ler.
+
+---
+
+## Durum Çizelgesi (progress)
+
+| Faz | Plan dosyası | Durum | Bağımlılık | Bitti |
+|-----|--------------|-------|------------|-------|
+| 1. İçerik göçü (3 totem kadrosu) | `2026-07-20-fusion-01-icerik-gocu.md` | READY | — | [ ] |
+| 2. Stack çekirdeği (kat ekleme + modifier + kayıt) | `2026-07-20-fusion-02-stack-cekirdegi.md` | READY | Faz 1 | [ ] |
+| 3. Totem taban kimlikleri (slow sistemi + Umay aurası) | `2026-07-20-fusion-03-totem-kimlikleri.md` | TASLAK | Faz 2 | [ ] |
+| 4. Kimlik çözümleme + yıldız dönüşümü + retroaktif | `2026-07-20-fusion-04-yildiz-cozumleme.md` | TASLAK | Faz 2 (Faz 3 önerilir) | [ ] |
+| 5. Progression + kilit zinciri (14 düğüm) | `2026-07-20-fusion-05-progression.md` | TASLAK | Faz 4 | [ ] |
+| 6. Yıldız özel mekanikleri (Bozkurt, Asena, Tengri, Kök Böri, Hüma, Kam) | `2026-07-20-fusion-06-yildiz-mekanikleri.md` | TASLAK | Faz 4 (Kam/Asena için Faz 3) | [ ] |
+| 7. Ak Ana güç duvarı | `2026-07-20-fusion-07-akana-duvari.md` | TASLAK | Faz 4, 6 (DoT/slow altyapısı) | [ ] |
+| 8. Ötüken Ana kubbesi | `2026-07-20-fusion-08-otuken-kubbesi.md` | TASLAK | Faz 4 (obstacle/rota işleri bağımsız) | [ ] |
+| 9. UI/UX cilası + balans passı | `2026-07-20-fusion-09-uiux-balans.md` | TASLAK | Tüm fazlar | [ ] |
+
+Sıra önerisi: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9. (7 ve 8 birbirinden bağımsız, paralel yapılabilir.)
+
+---
+
+## Omurga Kararları (tüm fazları bağlayan sözleşmeler)
+
+Kod taraması (2026-07-20) sonucunda sabitlenen mimari kararlar. Fazlar bunlara uymak zorunda; değiştirmek gerekirse önce burada güncelle.
+
+1. **`Tower._data` HER ZAMAN taban totemdir, asla değişmez.** Yıldız dönüşümü `_data`'yı değiştirmez; efektif kimlik ayrı bir `EffectiveData` property'sidir (Faz 4). Bu sayede `TowerTypeUpgradeManager`'ın `Dictionary<TowerData,...>` + `tower.Data == type` mantığı OLDUĞU GİBİ çalışır ve tasarımın "tip upgrade'i taban totem anahtarıyla" kuralı (§4) bedavaya gelir.
+2. **Stack tek mantıksal kuledir**: tek `Tower` instance, tek `GridCell`, tek `TowerInteractable`. Üst katmanlar `Tower` içinde `List<TowerData> _upperLayers` (yerleştirme sırasıyla; index 0 = 2. kat). Kimlik çözümlemesi multiset üzerinden yapılır, sıra yalnız kayıt/görsel içindir (§2).
+3. **Saf mantık `Shaman.FusionCore` asmdef'ine gider** (`Assets/meuthings/Scripts/FusionCore/`): `ModifierMath` (Faz 2), `StackResolver` (Faz 4). String anahtar = TowerData asset adı (save key ile aynı). EditMode testleri `Shaman.FusionCore.Tests` asmdef'inde; UnityMCP `run_tests` ile koşulur. MonoBehaviour entegrasyonu Assembly-CSharp'ta kalır (Assembly-CSharp, custom asmdef'leri otomatik referanslar).
+4. **Modifier cap'leri tüketim noktasında uygulanır** (birikimde değil): saldırı hızı cap'i cooldown çarpanı hesaplanırken, slow cap'i slow uygulanırken (taban slow + küp slow toplamına), mana indirimi cap'i maliyet hesaplanırken. `ResolvedModifiers` ham toplamları taşır.
+5. **Stack çarpanları upgrade çarpanlarından AYRI tutulur**: `Tower`'daki mevcut `_damageMultiplier` vb. upgrade cache'ine dokunulmaz; stack için ayrı `StackDamageMultiplier/StackCooldownMultiplier/StackRangeMultiplier/StackManaCostMultiplier` property'leri eklenir ve `TowerAttackBehaviour.GetEffective*` her ikisini de çarpar. `ResetUpgradeState()` stack state'ini SIFIRLAMAZ.
+6. **Kayıt formatı**: `TowerSaveData`'ya `List<string> layerDataNames` (yalnız üst katmanlar; taban `towerDataName`). Yükleme: taban kule kur → `AddLayer` ile katları ekle → efektif kimlik yeniden çözümlenir (Faz 4'ten itibaren otomatik, `RecalculateStack` içinde). Eski kayıtlarda `layerDataNames` null gelir → tek katlı yüklenir (geri uyumlu).
+7. **Kat ekleme maliyeti** eklenen küpün `placementManaCost` × kat çarpanı; Umay mana indirimi BUNA UYGULANMAZ (§5, §11). Kat eklemek MaxHP/MaxMana'yı değiştirmez (v1 kararı — tasarımda kat çarpanı yalnız hasar için tanımlı; balans passında revize edilebilir).
+8. **Balans placeholder'ları tek dosyada**: `FusionBalance` static class (Assembly-CSharp). Tüm placeholder sayılar (kat çarpanları, cap'ler FusionCore'da const, aura/slow değerleri SO alanlarında) Faz 9 balans passında buradan taranır.
+9. **Görsel kural (§4)**: katman küpleri her zaman görünür (her `TowerData`'ya `stackSegmentPrefab`); yıldız kimliği yalnız saldırı seti + tepe VFX işaretidir, küp görünümünü kaplamaz.
+10. **Retroaktif dönüşüm** `FusionUnlockManager.OnFusionUnlocked` → sahadaki tüm kulelerde `RecalculateStack()`; kimliği değişenlere VFX + "X uyandı!" bildirimi (§10).
+11. **Eski ikili fusion sistemi tamamen emekli edilir**: `BuildingManager.PlaceTower`'ın swap+destroy dalı, `CanFuse`/`GetFusionResult`/`fusionRules` Faz 2'de silinir. `TowerFusionData` Faz 4'te `{taban, üst-multiset (2'ye kadar), sonuç}` şekline evrilir; `FusionUnlockManager` reçete kilidi + kat izni yöneticisi olur.
+12. **Ötüken kubbesi obstacle'ı `AddObstacle` API'siyle EKLENEMEZ** — `EnemyObstacleProvider.RebuildObstacleList` her 0.5s'de `SetObstacles` ile tam listeyi ezer. Kubbe GO'suna collider + `Wall` tag'i verilerek provider'ın mevcut tarama yoluna entegre edilir (Faz 8).
+13. **GPU düşman hedef tipleri**: mevcut `targetType` — 1=Player, 2=aktif Tower, 3=RitualNPC (`EnemyGPUManager.UpdateTargets`). Kubbe için 4=Dome eklenmesi compute shader + readback dispatch değişikliği demektir (Faz 8'in en riskli parçası).
+
+## Kod Taraması Bulguları (fazların dayandığı gerçekler)
+
+- `BuildingManager.UpdateGhostPosition:374-385` dolu hücrede `CanFuse` ile ghost onayı; `PlaceTower:427-492` swap+destroy + upgrade transferi + `TrySwapTower` atomik takas. Kat ekleme bu iki noktayı değiştirir.
+- `Tower.Initialize:181-203` upgrade reset + `ConfigureAttackBehaviours` (`_data.attacks` üzerinden, `TowerProjectileData` → `TowerProjectileAttack`); `TowerTypeUpgradeManager.ApplyTypeUpgradesToTower` burada çağrılıyor; `TowerInteractable` otomatik ekleniyor.
+- `TowerAttackBehaviour.GetEffectiveDamage/Cooldown/ManaCost/Range:68-123` çarpan altyapısı hazır — stack çarpanları buraya eklenir.
+- `SaveManager.LoadBuildingData:129-162` tek `Resources.Load<TowerData>` + `Instantiate` + `Initialize` + `LoadSaveData` varsayıyor.
+- `MainSkillTree.asset` içinde 4 adet FusionUnlock düğümü eski `Fire_Fire_Magma`/`Fire_Ice_Water` asset'lerine bağlı — Faz 1'de temizlenir.
+- `SkillTreeUI.HandleFusionUnlockNode:307-318` maliyet ödeyip `UnlockFusion` çağırıyor; `SkillTreeEditorWindow:476-479` fusionData alanını çiziyor — Faz 5'te yeni düğüm tipleri eklenir.
+- `EnemyProjectile` oyuncuya doğru CPU'da hareket eden pooled mermi; Ak Ana kalkanı için spawn/return'de static aktif-liste tutulması yeterli (Faz 7).
+- Test altyapısı YOK (gameplay kodu Assembly-CSharp'ta, asmdef'siz) — Faz 2 Task 1 kurar.
+- `TowerData.stackLevel/isFusionResult/towerHeight` statik alanlar — runtime stack temsil edemez (§2); `towerHeight` segment yüksekliği olarak görselde kullanılır, diğer ikisi Faz 4'te gözden geçirilir.
+
+---
+
+## Balans Placeholder Kayıtları (Faz 9'da taranacak)
+
+| Değer | Tasarım (§) | Kodda yaşayacağı yer |
+|-------|-------------|----------------------|
+| Kat hasar çarpanı ×1.2 / ×1.4 | §4 | `FusionBalance.HEIGHT2/3_DAMAGE_MULT` |
+| Kat maliyet çarpanı ×1.5 / ×2 | §11 | `FusionBalance.HEIGHT2/3_COST_MULT` |
+| Saldırı hızı cap +%60, slow cap %60, mana indirimi cap %30 | §5 | `ModifierMath.*_CAP` |
+| Totem modifier'ları (Kartal +%25 menzil +%15 hasar; Kurt +%30 hız; Umay %25 slow 1.5sn, -%15 mana) | §6 | TowerData `upperModifier` alanları |
+| Umay taban slow %15, aura rejen | §6 | Umay TowerData / attack SO |
+| Ak Ana kalkan kapasitesi X, devre dışı süresi Y | §7 | Faz 7 SO/sabitler |
+| Kubbe HP, respawn Z sn | §8 | Faz 8 SO/sabitler |
+| Yıldız baz statları (kat çarpanı hesaba katılmış) | §4 | 10 yıldız TowerData/attack SO |
+
+## Bilinen Riskler
+
+- **Pacing (tasarım kararı, §9)**: stackleme 3 taban açılmadan denenemiyor — playtest hafifletmesi: 2. Kat İzni önkoşulunu "2 taban"a düşürmek.
+- **Save uyumluluğu**: Faz 1'deki asset yeniden adlandırması eski kayıtlardaki kule adlarını kırar (kule atlanır, warning). Geliştirme aşaması kabulü; gerekirse `SaveManager.DeleteSave`.
+- **Compute shader değişikliği (Faz 8)**: kubbe hedef tipi GPU tarafına dokunur — CLAUDE.md gotcha 5a'daki komut-buffer desenine sadık kalınmalı.
+- **Kule arası slow birleşimi** tasarımda tanımsız (kule içi tanımlı) — Faz 3 v1 kararı: en güçlü slow kazanır + süre yenilenir.
+
+## Durum Günlüğü
+
+- 2026-07-20 — Kod taraması yapıldı, roadmap + 9 faz planı oluşturuldu (Faz 1-2 READY, 3-9 TASLAK). Henüz implementasyon yok.
+
+## V2 (kapsam DIŞI — plana alma)
+
+Erlik/Aybars/Alp Kara Aslan yıldızları, küp sökme/satış-iade, Ak Ana boss mermisi istisnaları, oyun içi fusion table görünümü, 4. totem. (`FUSION_DESIGN.md` son bölüm.)
