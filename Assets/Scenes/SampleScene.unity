@@ -6662,6 +6662,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6d268a3f3cb93347bb8f24ae22f0c9b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FusionUnlockManager
+  _debugAllowHeight2: 1
+  _debugAllowHeight3: 1
 --- !u!4 &1193076118
 Transform:
   m_ObjectHideFlags: 0
@@ -8081,7 +8083,6 @@ MonoBehaviour:
     m_Bits: 512
   maxRayDistance: 100
   buildRange: 2
-  fusionRules: []
   availableTowers:
   - {fileID: 11400000, guid: e23cde07f0ba28942b7894500bec8d0a, type: 2}
   - {fileID: 11400000, guid: 8e6078078ac68944ea705c202dbd47f0, type: 2}
