@@ -18,6 +18,19 @@ public class FusionUnlockManager : MonoBehaviour
 
     private HashSet<TowerFusionData> _unlockedFusions = new HashSet<TowerFusionData>();
 
+    [Header("Kat İzinleri — Faz 5'te skill tree düğümüne bağlanacak (geçici debug)")]
+    [SerializeField] private bool _debugAllowHeight2 = true;
+    [SerializeField] private bool _debugAllowHeight3 = true;
+
+    /// <summary>Verilen stack yüksekliğine çıkma izni açık mı? (FUSION_DESIGN §9 kilit zinciri)</summary>
+    public bool IsStackHeightUnlocked(int height)
+    {
+        if (height <= 1) return true;
+        if (height == 2) return _debugAllowHeight2;
+        if (height == 3) return _debugAllowHeight3;
+        return false;
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this)

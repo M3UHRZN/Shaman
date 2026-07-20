@@ -156,6 +156,19 @@ public class SaveManager : MonoBehaviour
             tower.Initialize(towerType, towerData.gridPosition);
             tower.LoadSaveData(towerData);
 
+            // Üst katmanları geri yükle (maliyetsiz — Omurga #6); eski kayıtta alan null olabilir
+            if (towerData.layerDataNames != null)
+            {
+                foreach (var layerName in towerData.layerDataNames)
+                {
+                    TowerData layerType = Resources.Load<TowerData>($"TowerData/{layerName}");
+                    if (layerType != null)
+                        tower.AddLayer(layerType);
+                    else
+                        Debug.LogWarning($"Katman TowerData bulunamadı: {layerName}");
+                }
+            }
+
             GridSystem.Instance.PlaceTower(towerData.gridPosition, tower);
             SpatialGrid.Instance.RegisterTower(tower);
         }

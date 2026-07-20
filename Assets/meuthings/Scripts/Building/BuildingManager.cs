@@ -17,9 +17,6 @@ public class BuildingManager : MonoBehaviour
     [SerializeField] private float maxRayDistance = 100f;
     [SerializeField] private float buildRange = 4f; // İnşa mesafesi
     
-    [Header("Fusion Kuralları")]
-    [SerializeField] private List<TowerFusionData> fusionRules = new List<TowerFusionData>();
-    
     [Header("Mevcut Kuleler")]
     [SerializeField] private List<TowerData> availableTowers = new List<TowerData>();
     
@@ -378,9 +375,16 @@ public class BuildingManager : MonoBehaviour
                 else
                 {
                     Tower existingTower = GridSystem.Instance.GetTower(_targetGridPos);
-                    if (existingTower != null && CanFuse(existingTower.Data, _selectedTower))
+                    if (existingTower != null && CanAddLayerTo(existingTower))
                     {
-                        _canPlace = hasEnoughMana;
+                        bool canAffordLayer = _playerStats == null ||
+                                              _playerStats.CurrentMana >= GetLayerCost(existingTower);
+                        _canPlace = canAffordLayer;
+                        hasEnoughMana = canAffordLayer;
+
+                        // Ghost'u eklenecek katın yüksekliğine kaldır (kat ekleme önizlemesi)
+                        float segH = existingTower.Data != null ? existingTower.Data.towerHeight : 2f;
+                        _ghostObject.transform.position = worldPos + Vector3.up * segH * existingTower.StackHeight;
                     }
                 }
             }
@@ -428,16 +432,15 @@ public class BuildingManager : MonoBehaviour
 
         if (existingTower != null)
         {
-            // Fusion kontrolü
-            TowerData fusionResult = GetFusionResult(existingTower.Data, _selectedTower);
-            if (fusionResult == null) return;
+            // Kat ekleme (FUSION_DESIGN §1 — dolu hücreye küp = kat)
+            if (!CanAddLayerTo(existingTower)) return;
 
-            // Mana kontrolü
+            float layerCost = GetLayerCost(existingTower);
             if (_playerStats != null)
             {
-                if (!_playerStats.TrySpendMana(_selectedTower.placementManaCost))
+                if (!_playerStats.TrySpendMana(layerCost))
                 {
-                    Debug.LogWarning($"Yetersiz mana! Gerekli: {_selectedTower.placementManaCost}, Mevcut: {_playerStats.CurrentMana}");
+                    Debug.LogWarning($"Yetersiz mana! Gerekli: {layerCost}, Mevcut: {_playerStats.CurrentMana}");
                     return;
                 }
             }
@@ -446,48 +449,10 @@ public class BuildingManager : MonoBehaviour
             _placementLocked = true;
             _canPlace = false;
 
-            // Eski tower'ın upgrade'lerini sakla
-            var upgradesToTransfer = existingTower.GetAppliedUpgrades();
-
-            // Yeni tower'ı oluştur
-            Vector3 worldPos = GridSystem.Instance.GridToWorld(gridPos);
-            GameObject newTowerObj = Instantiate(fusionResult.prefab, worldPos, Quaternion.identity);
-            Tower newTower = newTowerObj.GetComponent<Tower>();
-            if (newTower == null) newTower = newTowerObj.AddComponent<Tower>();
-            newTower.Initialize(fusionResult, gridPos);
-
-            // ATOMİK SWAP: Eski tower hâlâ orada mı kontrol et VE değiştir
-            if (!GridSystem.Instance.TrySwapTower(gridPos, existingTower, newTower))
-            {
-                // Başka biri araya girmiş - geri al
-                Destroy(newTowerObj);
-                if (_playerStats != null)
-                {
-                    _playerStats.ModifyMana(_selectedTower.placementManaCost);
-                }
-                _placementLocked = false;
-                Debug.LogWarning("Fusion başarısız: Hücre durumu değişmiş!");
-                return;
-            }
-
-            // Eski tower'ı yok et
-            Destroy(existingTower.gameObject);
-
-            // Upgrade'leri transfer et (per-instance)
-            if (upgradesToTransfer != null)
-            {
-                foreach (var upgrade in upgradesToTransfer)
-                {
-                    if (upgrade != null) newTower.ApplyUpgrade(upgrade);
-                }
-            }
-
-            // Tür bazlı upgrade'leri uygula
-            if (TowerTypeUpgradeManager.Instance != null)
-                TowerTypeUpgradeManager.Instance.ApplyTypeUpgradesToTower(newTower);
+            existingTower.AddLayer(_selectedTower);
 
             #if UNITY_EDITOR
-            Debug.Log($"Fusion: {fusionResult.towerName} (Upgrade: {upgradesToTransfer?.Count ?? 0})");
+            Debug.Log($"Kat eklendi: {existingTower.Data.towerName} stack={existingTower.StackHeight}");
             #endif
         }
         else
@@ -586,26 +551,25 @@ public class BuildingManager : MonoBehaviour
         return newTower;
     }
     
-    public bool CanFuse(TowerData tower1, TowerData tower2)
+    /// <summary>Bu kuleye seçili küple kat eklenebilir mi? (fiziksel sınır + kat izni)</summary>
+    public bool CanAddLayerTo(Tower target)
     {
-        return GetFusionResult(tower1, tower2) != null;
-    }
-    
-    public TowerData GetFusionResult(TowerData tower1, TowerData tower2)
-    {
-        foreach (var rule in fusionRules)
-        {
-            if (rule.Matches(tower1, tower2))
-            {
-                // Fusion kilidi kontrolü
-                if (FusionUnlockManager.Instance != null &&
-                    !FusionUnlockManager.Instance.IsFusionUnlocked(rule))
-                    return null;
+        if (target == null || _selectedTower == null) return false;
+        if (!target.CanAddLayer()) return false;
 
-                return rule.resultTower;
-            }
-        }
-        return null;
+        int resultingHeight = target.StackHeight + 1;
+        if (FusionUnlockManager.Instance != null &&
+            !FusionUnlockManager.Instance.IsStackHeightUnlocked(resultingHeight))
+            return false;
+
+        return true;
+    }
+
+    /// <summary>Kat ekleme maliyeti: eklenen küpün maliyeti × kat çarpanı (§11 — Umay indirimi uygulanmaz).</summary>
+    public float GetLayerCost(Tower target)
+    {
+        if (_selectedTower == null || target == null) return float.MaxValue;
+        return _selectedTower.placementManaCost * FusionBalance.LayerCostMultiplier(target.StackHeight + 1);
     }
     private void HandlePlacementInput()
     {
