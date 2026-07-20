@@ -1,0 +1,7 @@
+{
+    "name": "Shaman.FusionCore",
+    "rootNamespace": "Shaman.FusionCore",
+    "references": [],
+    "autoReferenced": true,
+    "noEngineReferences": false
+}
