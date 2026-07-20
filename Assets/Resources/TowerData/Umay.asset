@@ -10,9 +10,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 628a41ad2a6b6d64fa4b6eeb9c1d1ffe, type: 3}
-  m_Name: IceTower
+  m_Name: Umay
   m_EditorClassIdentifier: Assembly-CSharp::TowerData
-  towerName: Ice Tower
+  towerName: Umay
   prefab: {fileID: 2362595116577268152, guid: a91579fa70f46e341abadcf80fa69dff, type: 3}
   icon: {fileID: -7347827468922994342, guid: 3d6be91968cb95546ac95aeff5e52f84, type: 3}
   attacks:

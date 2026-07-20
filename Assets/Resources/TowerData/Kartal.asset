@@ -10,16 +10,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 628a41ad2a6b6d64fa4b6eeb9c1d1ffe, type: 3}
-  m_Name: FireTower
+  m_Name: Kartal
   m_EditorClassIdentifier: Assembly-CSharp::TowerData
-  towerName: Fire Tower
-  prefab: {fileID: 6536511102057725156, guid: fe6f7f9cf57e5654db184b5d1c5c5da7, type: 3}
-  icon: {fileID: -5728686177044832811, guid: b1f24b3bc2e2f1d4b858657ad5c115a0, type: 3}
+  towerName: Kartal
+  prefab: {fileID: 1247171004862700375, guid: c32f7339505589f44b9a1ad36469810d, type: 3}
+  icon: {fileID: 3211865404380153573, guid: 1ddc9afd21fec77489b1248d18f31b68, type: 3}
   attacks:
-  - {fileID: 11400000, guid: 912856420300a654b86c8594bf581efd, type: 2}
-  baseHP: 100
-  maxMana: 2000
-  placementManaCost: 50
+  - {fileID: 11400000, guid: 4f74fa0a85bf05e47a66093224edb216, type: 2}
+  baseHP: 10000
+  maxMana: 1000000
+  placementManaCost: 10
   isFusionResult: 0
   stackLevel: 1
   validPlacementColor: {r: 0, g: 1, b: 0, a: 0.5}
