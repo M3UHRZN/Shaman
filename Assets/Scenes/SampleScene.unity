@@ -8081,13 +8081,11 @@ MonoBehaviour:
     m_Bits: 512
   maxRayDistance: 100
   buildRange: 2
-  fusionRules:
-  - {fileID: 11400000, guid: b418924189253844daeac8024c1b132b, type: 2}
-  - {fileID: 11400000, guid: 872ca61135bfcd04e88c014cc548dff6, type: 2}
+  fusionRules: []
   availableTowers:
-  - {fileID: 11400000, guid: 29615e38127d5e948a86cc8ce48fcfc4, type: 2}
-  - {fileID: 11400000, guid: 8e6078078ac68944ea705c202dbd47f0, type: 2}
   - {fileID: 11400000, guid: e23cde07f0ba28942b7894500bec8d0a, type: 2}
+  - {fileID: 11400000, guid: 8e6078078ac68944ea705c202dbd47f0, type: 2}
+  - {fileID: 11400000, guid: 29615e38127d5e948a86cc8ce48fcfc4, type: 2}
   ghostMaterial: {fileID: 2100000, guid: b0b4de3bd6e976e4f8b3adc6e72377ed, type: 2}
   insufficientManaColor: {r: 1, g: 0, b: 0, a: 0.5}
 --- !u!4 &1445263498
