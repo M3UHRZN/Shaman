@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Kurt
   m_EditorClassIdentifier: Assembly-CSharp::TowerData
   towerName: Kurt
-  prefab: {fileID: 6536511102057725156, guid: fe6f7f9cf57e5654db184b5d1c5c5da7, type: 3}
-  icon: {fileID: -5728686177044832811, guid: b1f24b3bc2e2f1d4b858657ad5c115a0, type: 3}
+  prefab: {fileID: 5696635558212548196, guid: 0a578775e5d8d2541b7659e40855acd8, type: 3}
+  icon: {fileID: 21300000, guid: e67eaf0952981ca48ba507bad515b93d, type: 3}
   attacks:
   - {fileID: 11400000, guid: 912856420300a654b86c8594bf581efd, type: 2}
   baseHP: 100

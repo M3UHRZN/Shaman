@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Umay
   m_EditorClassIdentifier: Assembly-CSharp::TowerData
   towerName: Umay
-  prefab: {fileID: 2362595116577268152, guid: a91579fa70f46e341abadcf80fa69dff, type: 3}
-  icon: {fileID: -7347827468922994342, guid: 3d6be91968cb95546ac95aeff5e52f84, type: 3}
+  prefab: {fileID: 5132623908443929149, guid: 48ebea8deeec77645869a61e3be25a5e, type: 3}
+  icon: {fileID: 21300000, guid: 0eb94ee9dbacb5542ab1cd9930db7079, type: 3}
   attacks:
   - {fileID: 11400000, guid: 8fa8175b1361ddf4b8ae09873010e507, type: 2}
   baseHP: 120
