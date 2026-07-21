@@ -25,7 +25,7 @@ Branch: tüm fazlar `tower-combination` branch'inde ilerler; faz bitişleri ayr�
 |-----|--------------|-------|------------|-------|
 | 1. İçerik göçü (3 totem kadrosu) | `2026-07-20-fusion-01-icerik-gocu.md` | DONE | — | [x] |
 | 2. Stack çekirdeği (kat ekleme + modifier + kayıt) | `2026-07-20-fusion-02-stack-cekirdegi.md` | DONE | Faz 1 | [x] |
-| 3. Totem taban kimlikleri (slow sistemi + Umay aurası) | `2026-07-20-fusion-03-totem-kimlikleri.md` | TASLAK | Faz 2 | [ ] |
+| 3. Totem taban kimlikleri (slow sistemi + Umay aurası) | `2026-07-20-fusion-03-totem-kimlikleri.md` | READY | Faz 2 | [ ] |
 | 4. Kimlik çözümleme + yıldız dönüşümü + retroaktif | `2026-07-20-fusion-04-yildiz-cozumleme.md` | TASLAK | Faz 2 (Faz 3 önerilir) | [ ] |
 | 5. Progression + kilit zinciri (14 düğüm) | `2026-07-20-fusion-05-progression.md` | TASLAK | Faz 4 | [ ] |
 | 6. Yıldız özel mekanikleri (Bozkurt, Asena, Tengri, Kök Böri, Hüma, Kam) | `2026-07-20-fusion-06-yildiz-mekanikleri.md` | TASLAK | Faz 4 (Kam/Asena için Faz 3) | [ ] |
