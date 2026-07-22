@@ -1,0 +1,10 @@
+prefix_rule(
+    pattern=["git", "add"],
+    decision="allow",
+    justification="This trusted repository allows staging outside the sandbox because .git is protected in workspace-write.",
+)
+prefix_rule(
+    pattern=["git", "commit"],
+    decision="allow",
+    justification="This trusted repository allows commits outside the sandbox because .git is protected in workspace-write.",
+)
