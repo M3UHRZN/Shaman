@@ -25,11 +25,11 @@ public class TowerManaAura : MonoBehaviour
         if (Time.time < _nextTickTime) return;
         _nextTickTime = Time.time + TICK_INTERVAL;
 
-        if (_tower == null || _tower.Data == null) return;
+        if (_tower == null || _tower.EffectiveData == null) return;
         if (_tower.IsDead || _tower.IsPassive) return;   // pasif kule aura vermez
 
-        float rate = _tower.Data.manaAuraRegenPerSecond;
-        float radius = _tower.Data.manaAuraRadius;
+        float rate = _tower.EffectiveData.manaAuraRegenPerSecond;
+        float radius = _tower.EffectiveData.manaAuraRadius;
         if (rate <= 0f || radius <= 0f) return;
 
         // Kesirli rejen kaybolmasin — birikince tam sayi olarak dagit

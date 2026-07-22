@@ -1,6 +1,7 @@
 using UnityEngine;
 using System;
 using System.Collections.Generic;
+using Shaman.FusionCore;
 
 /// <summary>
 /// Zamanlanmış hasar verisi.
@@ -115,7 +116,12 @@ public class Tower : MonoBehaviour
     /// <summary>Stack değiştiğinde tetiklenir (görsel/UI yeniden çizer). Instance event.</summary>
     public event System.Action<Tower> OnStackChanged;
 
+    public static event Action<Tower, TowerData, TowerData, bool> OnAnyEffectiveIdentityChanged;
+    public event Action<Tower, TowerData, TowerData, bool> OnEffectiveIdentityChanged;
+
     private Shaman.FusionCore.ResolvedModifiers _stackModifiers;
+    private TowerData _effectiveData;
+    private ResolveKind _identityKind;
 
     public IReadOnlyList<TowerData> UpperLayers => _upperLayers;
     public int StackHeight => 1 + _upperLayers.Count;
@@ -133,13 +139,14 @@ public class Tower : MonoBehaviour
     /// <summary>
     /// Stack'e kat ekle. Maliyet/izin kontrolü ÇAĞIRANIN sorumluluğu (BuildingManager / SaveManager).
     /// </summary>
-    public void AddLayer(TowerData cube)
+    public bool AddLayer(TowerData cube, bool playFeedback = true)
     {
-        if (cube == null || !CanAddLayer()) return;
+        if (cube == null || !CanAddLayer()) return false;
 
         _upperLayers.Add(cube);
-        RecalculateStack();
+        RecalculateStack(playFeedback);
         OnStackChanged?.Invoke(this);
+        return true;
     }
 
     /// <summary>
@@ -148,19 +155,91 @@ public class Tower : MonoBehaviour
     /// </summary>
     public void RecalculateStack(bool playFeedback = true)
     {
-        var contributions = new List<Shaman.FusionCore.ModifierContribution>(_upperLayers.Count);
-        foreach (var layer in _upperLayers)
+        TowerData previousEffective = EffectiveData;
+        bool firstResolution = _effectiveData == null;
+
+        ResolveResult result = FusionUnlockManager.Instance != null
+            ? FusionUnlockManager.Instance.ResolveStack(_data, _upperLayers, false)
+            : CreateDerivedResult();
+
+        TowerData nextEffective = _data;
+        ResolveKind nextKind = result.kind;
+        if (result.kind != ResolveKind.Derived && FusionUnlockManager.Instance != null)
         {
-            if (layer != null) contributions.Add(layer.upperModifier);
+            nextEffective = FusionUnlockManager.Instance.GetResultTower(result.effectiveKey);
+            if (nextEffective == null)
+            {
+                Debug.LogWarning($"Yıldız TowerData bulunamadı: {result.effectiveKey}", this);
+                nextEffective = _data;
+                nextKind = ResolveKind.Derived;
+            }
         }
 
-        _stackModifiers = Shaman.FusionCore.ModifierMath.Accumulate(contributions);
+        var contributions = CollectLeftoverContributions(result.leftoverUpperKeys);
+        _stackModifiers = ModifierMath.Accumulate(contributions);
         float heightMult = FusionBalance.DamageHeightMultiplier(StackHeight);
 
-        StackDamageMultiplier = Shaman.FusionCore.ModifierMath.DamageMultiplier(_stackModifiers, heightMult);
-        StackCooldownMultiplier = Shaman.FusionCore.ModifierMath.CooldownMultiplier(_stackModifiers);
-        StackRangeMultiplier = Shaman.FusionCore.ModifierMath.RangeMultiplier(_stackModifiers);
-        StackManaCostMultiplier = Shaman.FusionCore.ModifierMath.ManaCostMultiplier(_stackModifiers);
+        StackDamageMultiplier = ModifierMath.DamageMultiplier(_stackModifiers, heightMult);
+        StackCooldownMultiplier = ModifierMath.CooldownMultiplier(_stackModifiers);
+        StackRangeMultiplier = ModifierMath.RangeMultiplier(_stackModifiers);
+        StackManaCostMultiplier = ModifierMath.ManaCostMultiplier(_stackModifiers);
+
+        bool identityChanged = previousEffective != nextEffective;
+        _effectiveData = nextEffective;
+        _identityKind = nextKind;
+
+        if (firstResolution || identityChanged)
+        {
+            ConfigureAttackBehaviours();
+            ConfigureIdentityComponents();
+            _currentHP = Mathf.Min(_currentHP, MaxHP);
+            _currentMana = Mathf.Min(_currentMana, MaxMana);
+        }
+
+        if (identityChanged)
+        {
+            OnEffectiveIdentityChanged?.Invoke(this, previousEffective, nextEffective, playFeedback);
+            OnAnyEffectiveIdentityChanged?.Invoke(this, previousEffective, nextEffective, playFeedback);
+        }
+    }
+
+    private ResolveResult CreateDerivedResult()
+    {
+        var leftovers = new List<string>(_upperLayers.Count);
+        for (int i = 0; i < _upperLayers.Count; i++)
+            if (_upperLayers[i] != null) leftovers.Add(_upperLayers[i].name);
+
+        return new ResolveResult
+        {
+            effectiveKey = _data != null ? _data.name : null,
+            matchedRecipeKey = null,
+            leftoverUpperKeys = leftovers,
+            kind = ResolveKind.Derived
+        };
+    }
+
+    private List<ModifierContribution> CollectLeftoverContributions(IReadOnlyList<string> leftoverKeys)
+    {
+        var contributions = new List<ModifierContribution>();
+        if (leftoverKeys == null || leftoverKeys.Count == 0) return contributions;
+
+        var used = new bool[_upperLayers.Count];
+        for (int keyIndex = 0; keyIndex < leftoverKeys.Count; keyIndex++)
+        {
+            string key = leftoverKeys[keyIndex];
+            for (int layerIndex = 0; layerIndex < _upperLayers.Count; layerIndex++)
+            {
+                TowerData layer = _upperLayers[layerIndex];
+                if (used[layerIndex] || layer == null ||
+                    !string.Equals(layer.name, key, StringComparison.Ordinal)) continue;
+
+                used[layerIndex] = true;
+                contributions.Add(layer.upperModifier);
+                break;
+            }
+        }
+
+        return contributions;
     }
 
     private List<string> GetLayerNames()
@@ -177,6 +256,10 @@ public class Tower : MonoBehaviour
 
     // Properties
     public TowerData Data => _data;
+    public TowerData EffectiveData => _effectiveData != null ? _effectiveData : _data;
+    public ResolveKind IdentityKind => _identityKind;
+    public bool IsStar => EffectiveData != null && EffectiveData != _data;
+    public bool HasDormantStarPotential => GetCurrentIdentityPreview().HasDormantStar;
     public float CurrentHP => _currentHP;
     public float CurrentMana => _currentMana;
     public bool IsPassive => _isPassive;
@@ -196,8 +279,8 @@ public class Tower : MonoBehaviour
     public float RangeBonus => _rangeBonus;
     public float ManaEfficiencyMultiplier => _manaEfficiencyMultiplier;
 
-    public float MaxHP => _data != null ? (_data.baseHP + GetHPBonus()) * _hpMultiplier : 0f;
-    public float MaxMana => _data != null ? (_data.maxMana + GetManaBonus()) * _manaMultiplier : 0f;
+    public float MaxHP => EffectiveData != null ? (EffectiveData.baseHP + GetHPBonus()) * _hpMultiplier : 0f;
+    public float MaxMana => EffectiveData != null ? (EffectiveData.maxMana + GetManaBonus()) * _manaMultiplier : 0f;
 
     // Special effects getters
     public bool HasPierce => _hasPierce;
@@ -250,20 +333,15 @@ public class Tower : MonoBehaviour
     {
         _data = data;
         _gridPosition = gridPos;
-        _currentHP = data.baseHP;
-        _currentMana = data.maxMana;
         _isPassive = false;
         _isDead = false;
-
-        // Stack state sıfırla (yeniden init durumu)
         _upperLayers.Clear();
-        RecalculateStack();
-
-        // Reset upgrade state
         ResetUpgradeState();
-
-        // Dynamic Attack Setup
-        ConfigureAttackBehaviours();
+        _effectiveData = null;
+        _identityKind = ResolveKind.Derived;
+        RecalculateStack(false);
+        _currentHP = MaxHP;
+        _currentMana = MaxMana;
 
         // Tür bazlı upgrade'leri uygula
         if (TowerTypeUpgradeManager.Instance != null)
@@ -277,9 +355,16 @@ public class Tower : MonoBehaviour
         if (GetComponent<TowerStackVisual>() == null)
             gameObject.AddComponent<TowerStackVisual>();
 
-        // Mana aurasi (Umay) — yalniz aura tanimliysa aktif
+    }
+
+    private void ConfigureIdentityComponents()
+    {
+        TowerData effective = EffectiveData;
         TowerManaAura aura = GetComponent<TowerManaAura>();
-        if (data.manaAuraRegenPerSecond > 0f && data.manaAuraRadius > 0f)
+        bool shouldEnableAura = effective != null &&
+                                effective.manaAuraRegenPerSecond > 0f &&
+                                effective.manaAuraRadius > 0f;
+        if (shouldEnableAura)
         {
             if (aura == null) aura = gameObject.AddComponent<TowerManaAura>();
             aura.enabled = true;
@@ -289,6 +374,16 @@ public class Tower : MonoBehaviour
             aura.enabled = false;
         }
     }
+
+    public TowerIdentityPreview GetCurrentIdentityPreview()
+        => FusionUnlockManager.Instance != null
+            ? FusionUnlockManager.Instance.PreviewStack(_data, _upperLayers)
+            : new TowerIdentityPreview(_data, false, false);
+
+    public TowerIdentityPreview PreviewAddLayer(TowerData pendingLayer)
+        => FusionUnlockManager.Instance != null
+            ? FusionUnlockManager.Instance.PreviewStack(_data, _upperLayers, pendingLayer)
+            : new TowerIdentityPreview(_data, false, false);
 
     private void ResetUpgradeState()
     {
@@ -331,12 +426,13 @@ public class Tower : MonoBehaviour
         foreach (var b in oldBehaviours) Destroy(b);
         _attackBehaviours.Clear();
 
-        if (_data.attacks == null || _data.attacks.Count == 0)
+        TowerData effective = EffectiveData;
+        if (effective == null || effective.attacks == null || effective.attacks.Count == 0)
         {
             return;
         }
 
-        foreach (var attackData in _data.attacks)
+        foreach (var attackData in effective.attacks)
         {
             if (attackData == null) continue;
 
@@ -349,6 +445,15 @@ public class Tower : MonoBehaviour
             else
             {
                 Debug.LogError($"Unknown TowerAttackData type: {attackData.GetType().Name}");
+            }
+        }
+
+        for (int i = 0; i < _attackBehaviours.Count; i++)
+        {
+            for (int j = 0; j < _appliedUpgrades.Count; j++)
+            {
+                if (_appliedUpgrades[j] != null)
+                    _attackBehaviours[i].OnTowerUpgraded(_appliedUpgrades[j]);
             }
         }
     }

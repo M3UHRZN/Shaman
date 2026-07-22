@@ -163,7 +163,7 @@ public class SaveManager : MonoBehaviour
                 {
                     TowerData layerType = Resources.Load<TowerData>($"TowerData/{layerName}");
                     if (layerType != null)
-                        tower.AddLayer(layerType);
+                        tower.AddLayer(layerType, false);
                     else
                         Debug.LogWarning($"Katman TowerData bulunamadı: {layerName}");
                 }
