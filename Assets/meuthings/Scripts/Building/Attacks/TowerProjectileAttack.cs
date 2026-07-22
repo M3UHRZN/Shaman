@@ -43,7 +43,15 @@ public class TowerProjectileAttack : TowerAttackBehaviour
             }
             else
             {
-                FireProjectileAtProxy(capturedProxy);
+                // Mana harcamasi CPU dalindaki (PerformAttackRoutine) ve GPU multi-target
+                // dalindaki ile ayni: once kontrol, sonra harca, sonra ates et.
+                // FireProjectileAtProxy'nin ICINE konulamaz — multi-target ek hedefler
+                // icin de cagriliyor ve orada mana zaten birincil hedefte harcaniyor.
+                if (CanAttack())
+                {
+                    ConsumeResource();
+                    FireProjectileAtProxy(capturedProxy);
+                }
             }
             currentCooldown = GetEffectiveCooldown();
         }

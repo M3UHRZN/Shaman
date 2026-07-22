@@ -502,7 +502,7 @@ void TargetAndMove(uint3 id : SV_DispatchThreadID)
             if (wDist > 0.2f)
             {
                 float3 wDir = toWander / wDist;
-                float3 totalForce = wDir * enemy.speed * 0.4f;
+                float3 totalForce = wDir * enemy.speed * 0.4f * enemy.speedMultiplier;
                 totalForce += enemy.separationForce;
                 totalForce += enemy.avoidanceForce;
                 enemy.velocity = totalForce;
