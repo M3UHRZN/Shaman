@@ -88,6 +88,10 @@ public class SaveManager : MonoBehaviour
         // Player verilerini yükle
         PlayerStats.Instance.LoadSaveData(saveData.playerData);
 
+        // Fusion kilitleri kuleler kurulmadan önce yüklenmeli; efektif kimlik ilk hesapta doğru çıkar
+        if (FusionUnlockManager.Instance != null)
+            FusionUnlockManager.Instance.LoadSaveData(saveData.fusionUnlockData);
+
         // Building verilerini yükle
         LoadBuildingData(saveData.buildingData);
 
@@ -101,10 +105,6 @@ public class SaveManager : MonoBehaviour
         // Kule türü upgrade verilerini yükle
         if (saveData.towerTypeUpgradeData != null && TowerTypeUpgradeManager.Instance != null)
             TowerTypeUpgradeManager.Instance.LoadSaveData(saveData.towerTypeUpgradeData);
-
-        // Fusion kilit verilerini yükle
-        if (saveData.fusionUnlockData != null && FusionUnlockManager.Instance != null)
-            FusionUnlockManager.Instance.LoadSaveData(saveData.fusionUnlockData);
 
         // Oyuncu skill tree verilerini yükle
         if (saveData.playerSkillTreeData != null && PlayerSkillTreeManager.Instance != null)

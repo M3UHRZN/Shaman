@@ -146,7 +146,7 @@ public class Tower : MonoBehaviour
     /// Stack çarpanlarını yeniden hesapla. Faz 2: efektif kimlik HEP taban (türetilmiş);
     /// Faz 4'te yıldız çözümlemesi bu metodun içine eklenecek.
     /// </summary>
-    private void RecalculateStack()
+    public void RecalculateStack(bool playFeedback = true)
     {
         var contributions = new List<Shaman.FusionCore.ModifierContribution>(_upperLayers.Count);
         foreach (var layer in _upperLayers)
