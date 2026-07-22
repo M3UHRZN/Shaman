@@ -16,10 +16,10 @@ MonoBehaviour:
   prefab: {fileID: 5132623908443929149, guid: 48ebea8deeec77645869a61e3be25a5e, type: 3}
   icon: {fileID: 21300000, guid: 0eb94ee9dbacb5542ab1cd9930db7079, type: 3}
   attacks:
-  - {fileID: 11400000, guid: 8fa8175b1361ddf4b8ae09873010e507, type: 2}
-  baseHP: 120
-  maxMana: 50000
-  placementManaCost: 20
+  - {fileID: 11400000, guid: 1de277a754c302b4792586dbfce48008, type: 2}
+  baseHP: 140
+  maxMana: 250
+  placementManaCost: 25
   isFusionResult: 0
   stackLevel: 1
   validPlacementColor: {r: 0, g: 1, b: 0, a: 0.5}
@@ -32,4 +32,6 @@ MonoBehaviour:
     slowDuration: 1.5
     manaCostReduction: 0.15
   stackSegmentPrefab: {fileID: 5132623908443929149, guid: c5f361843bb9785468629e57075952f2, type: 3}
+  manaAuraRegenPerSecond: 2
+  manaAuraRadius: 6
   towerHeight: 1
