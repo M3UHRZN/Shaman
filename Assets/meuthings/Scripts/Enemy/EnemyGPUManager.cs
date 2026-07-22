@@ -539,6 +539,9 @@ public class EnemyGPUManager : MonoBehaviour
         if (_proxies[index] == null) return;
 
         _enemyDataCPU[index].state = 0; // Dead
+        // Slow kaydini temizle — index free-list'e donuyor, yeni dusman miras almasin
+        EnemySlowSystem.OnEnemyDespawned(index);
+
         _proxies[index] = null;
         _freeList.Push(index);
         _activeCount--;
@@ -697,6 +700,15 @@ public class EnemyGPUManager : MonoBehaviour
     // ===================================================================
 
     /// <summary>
+    /// Index'teki proxy'yi döndür (yoksa null). Slow/efekt sistemleri için okuma erişimi.
+    /// </summary>
+    public EnemyProxy GetProxy(int index)
+    {
+        if (index < 0 || index >= _maxEnemies) return null;
+        return _proxies[index];
+    }
+
+    /// <summary>
     /// GPU buffer'daki HP'yi proxy'nin guncel degerine senkronize et.
     /// EnemyProxy.TakeDamage() zaten HP'yi azaltir — burada sadece GPU'ya yansit.
     /// Not: tam-struct SetData yerine command buffer ile gider → stale-position
@@ -850,6 +862,9 @@ public class EnemyGPUManager : MonoBehaviour
 
     private void Update()
     {
+        // Slow suresi dolanlari tam hiza dondur — _activeCount kontrolunden ONCE
+        EnemySlowSystem.Tick();
+
         if (_activeCount <= 0) return;
 
         _frameCounter++;
@@ -1362,6 +1377,8 @@ public class EnemyGPUManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        EnemySlowSystem.Clear();
+
         _enemyBuffer?.Release();
         _enemyBuffer = null;
         _gridCellBuffer?.Release();
