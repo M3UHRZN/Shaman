@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0b239b57c5e98d4db7a982b0bc3596b, type: 3}
+  m_Name: Recipe_Bozkurt
+  m_EditorClassIdentifier: Assembly-CSharp::TowerFusionData
+  baseTotem: {fileID: 11400000, guid: 8e6078078ac68944ea705c202dbd47f0, type: 2}
+  upperA: {fileID: 11400000, guid: 8e6078078ac68944ea705c202dbd47f0, type: 2}
+  upperB: {fileID: 0}
+  resultTower: {fileID: 11400000, guid: e8bd5eebb0e7cd44aa5a14b2bfaa8896, type: 2}

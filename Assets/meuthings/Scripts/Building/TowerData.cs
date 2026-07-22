@@ -25,13 +25,13 @@ public class TowerData : ScriptableObject
     [Tooltip("Kule yerleştirme maliyeti (mana)")]
     public float placementManaCost = 20f;
     
-    [Header("Fusion Ayarları")]
-    [Tooltip("Bu kule bir fusion sonucu mu?")]
-    public bool isFusionResult = false;
-    
-    [Tooltip("Stack seviyesi (1=temel, 2=2li fusion, 3=3lü fusion)")]
-    [Range(1, 3)]
-    public int stackLevel = 1;
+    [Header("Yıldız Kimliği (FUSION_DESIGN §4, §10)")]
+    [Tooltip("Yıldız aktifken stack tepesinde kalıcı görünen işaret")]
+    public GameObject starCrownPrefab;
+    [Tooltip("Kimlik uyanırken pool'dan çıkan kısa particle+text prefabı")]
+    public GameObject starAwakeningPrefab;
+    [Tooltip("Kimlik uyanışında bir kez çalınan ses")]
+    public AudioClip starAwakeningClip;
     
     [Header("Görsel Ayarlar")]
     public Color validPlacementColor = new Color(0f, 1f, 0f, 0.5f);

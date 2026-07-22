@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 628a41ad2a6b6d64fa4b6eeb9c1d1ffe, type: 3}
+  m_Name: KokBori
+  m_EditorClassIdentifier: Assembly-CSharp::TowerData
+  towerName: "K\xF6k B\xF6ri"
+  prefab: {fileID: 5696635558212548196, guid: 0a578775e5d8d2541b7659e40855acd8, type: 3}
+  icon: {fileID: 21300000, guid: e67eaf0952981ca48ba507bad515b93d, type: 3}
+  attacks:
+  - {fileID: 11400000, guid: ff2a842e6b31eb24fb4467a68e628cdc, type: 2}
+  baseHP: 145
+  maxMana: 300
+  placementManaCost: 0
+  starCrownPrefab: {fileID: 0}
+  starAwakeningPrefab: {fileID: 0}
+  starAwakeningClip: {fileID: 0}
+  validPlacementColor: {r: 0, g: 1, b: 0, a: 0.5}
+  invalidPlacementColor: {r: 1, g: 0, b: 0, a: 0.5}
+  upperModifier:
+    damageBonus: 0
+    rangeBonus: 0
+    attackSpeedBonus: 0
+    slowBonus: 0
+    slowDuration: 0
+    manaCostReduction: 0
+  stackSegmentPrefab: {fileID: 5696635558212548196, guid: 3abd829f1cfc8804285465e3c15d9ba0, type: 3}
+  manaAuraRegenPerSecond: 0
+  manaAuraRadius: 0
+  towerHeight: 1

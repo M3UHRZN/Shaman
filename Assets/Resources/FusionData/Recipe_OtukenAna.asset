@@ -10,8 +10,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f0b239b57c5e98d4db7a982b0bc3596b, type: 3}
-  m_Name: Fire_Fire_Magma
+  m_Name: Recipe_OtukenAna
   m_EditorClassIdentifier: Assembly-CSharp::TowerFusionData
-  tower1: {fileID: 11400000, guid: 8e6078078ac68944ea705c202dbd47f0, type: 2}
-  tower2: {fileID: 11400000, guid: 8e6078078ac68944ea705c202dbd47f0, type: 2}
-  resultTower: {fileID: 11400000, guid: e8944ce9ab0006345be48fe3a313641d, type: 2}
+  baseTotem: {fileID: 11400000, guid: 29615e38127d5e948a86cc8ce48fcfc4, type: 2}
+  upperA: {fileID: 11400000, guid: 29615e38127d5e948a86cc8ce48fcfc4, type: 2}
+  upperB: {fileID: 11400000, guid: 29615e38127d5e948a86cc8ce48fcfc4, type: 2}
+  resultTower: {fileID: 11400000, guid: 7a65c780744558d4d96a29999132e521, type: 2}

@@ -6662,6 +6662,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6d268a3f3cb93347bb8f24ae22f0c9b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FusionUnlockManager
+  _allFusionRecipes:
+  - {fileID: 11400000, guid: b418924189253844daeac8024c1b132b, type: 2}
+  - {fileID: 11400000, guid: ec7a2918cd7ef3c4a981ec2face9b5a6, type: 2}
+  - {fileID: 11400000, guid: 267512b39b3db294b8b4c6a98256da4e, type: 2}
+  - {fileID: 11400000, guid: f63aa93d9c0022744a1f791c2120e457, type: 2}
+  - {fileID: 11400000, guid: 09950737d143fdf40b76fa6eb63bc362, type: 2}
+  - {fileID: 11400000, guid: 872ca61135bfcd04e88c014cc548dff6, type: 2}
+  - {fileID: 11400000, guid: dd2469d0b7cd0044e9a7f449a1b719da, type: 2}
+  - {fileID: 11400000, guid: 95bf68be938f71e43b693572617f1f45, type: 2}
+  - {fileID: 11400000, guid: e3d5f660787ac614b9fcb8e51a4353d9, type: 2}
+  - {fileID: 11400000, guid: 6a6e6a5fb58ad8046b0c8ab219e11a7c, type: 2}
+  _debugUnlockAllRecipes: 1
   _debugAllowHeight2: 1
   _debugAllowHeight3: 1
 --- !u!4 &1193076118
@@ -8087,8 +8099,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e23cde07f0ba28942b7894500bec8d0a, type: 2}
   - {fileID: 11400000, guid: 8e6078078ac68944ea705c202dbd47f0, type: 2}
   - {fileID: 11400000, guid: 29615e38127d5e948a86cc8ce48fcfc4, type: 2}
-  - {fileID: 11400000, guid: 60b69012186c29c47b172324f0b7d869, type: 2}
-  - {fileID: 11400000, guid: e8944ce9ab0006345be48fe3a313641d, type: 2}
   ghostMaterial: {fileID: 2100000, guid: b0b4de3bd6e976e4f8b3adc6e72377ed, type: 2}
   insufficientManaColor: {r: 1, g: 0, b: 0, a: 0.5}
 --- !u!4 &1445263498
