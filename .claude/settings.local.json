@@ -49,7 +49,15 @@
       "PowerShell([Environment]::SetEnvironmentVariable\\(\"Path\", [Environment]::GetEnvironmentVariable\\(\"Path\", \"User\"\\) + \";C:\\\\Users\\\\metin\\\\.local\\\\bin\", \"User\"\\))",
       "PowerShell($env:Path -split ';' | Where-Object { $_ -match '[Pp]ython' })",
       "PowerShell(python --version 2>&1; Write-Host \"---\"; C:\\\\Python314\\\\python.exe --version 2>&1; Write-Host \"---\"; & \"$env:LOCALAPPDATA\\\\Microsoft\\\\WindowsApps\\\\python3.12.exe\" --version 2>&1)",
-      "PowerShell(Get-Item \"C:\\\\Users\\\\metin\\\\Downloads\\\\unity-design-patterns.skill\" | Select-Object Name, Length; [System.IO.Compression.ZipFile]::OpenRead\\(\"C:\\\\Users\\\\metin\\\\Downloads\\\\unity-design-patterns.skill\"\\).Entries | Select-Object FullName, Length)"
+      "PowerShell(Get-Item \"C:\\\\Users\\\\metin\\\\Downloads\\\\unity-design-patterns.skill\" | Select-Object Name, Length; [System.IO.Compression.ZipFile]::OpenRead\\(\"C:\\\\Users\\\\metin\\\\Downloads\\\\unity-design-patterns.skill\"\\).Entries | Select-Object FullName, Length)",
+      "PowerShell(node \"C:/Users/metin/.claude/plugins/cache/openai-codex/codex/1.0.6/scripts/codex-companion.mjs\" task-resume-candidate --json)",
+      "Bash(node \"C:/Users/metin/.claude/plugins/cache/openai-codex/codex/1.0.6/scripts/codex-companion.mjs\" task --effort medium \"<task>Kısa bir çocuk masalı yaz. Türkçe, sıcak ve basit bir dille, 300-500 kelime arası, iyi bir ahlaki mesaj içeren bir masal olsun.</task>\")",
+      "Bash(node C:/Users/metin/.claude/plugins/cache/openai-codex/codex/1.0.6/scripts/codex-companion.mjs task --write 'Sen bu Unity C# projesinde \\(repo kökü: C:/Users/metin/Documents/Unity/Shaman, branch: tower-combination\\) bir implementasyon planının 1. task'\\\\''ını uyguluyorsun. Proje \"Shaman\" adlı izometrik tower-defense oyunu; şu an \"totem stack fusion\" özelliğinin Faz 3'\\\\''ünü \\(düşman yavaşlatma sistemi + Umay aurası\\) inşa ediyoruz. Bu task, slow sisteminin SAF MANTIK katmanını ve testlerini kuruyor — sonraki task'\\\\''lar bunu Unity/GPU tarafına bağlayacak. *)",
+      "mcp__UnityMCP__run_tests",
+      "Bash(node C:/Users/metin/.claude/plugins/cache/openai-codex/codex/1.0.6/scripts/codex-companion.mjs task --write 'Sen bu Unity C# projesinde \\(repo kökü: C:/Users/metin/Documents/Unity/Shaman, branch: tower-combination\\) bir implementasyon planının 2. task'\\\\''ını uyguluyorsun. Proje \"Shaman\" izometrik tower-defense; \"totem stack fusion\" Faz 3 \\(düşman slow sistemi + Umay aurası\\). Task 1 \\(SlowTable saf mantık, FusionCore\\) TAMAMLANDI ve commit cc2910a'\\\\''da. Bu task o SlowTable'\\\\''ı Unity/GPU tarafına bağlayan köprüyü kuruyor: `EnemySlowSystem` static cephesi + `EnemyGPUManager`'\\\\''a dört kanca. *)",
+      "mcp__UnityMCP__get_test_job",
+      "Bash(git add *)",
+      "Bash(git commit -q -m 'faz3: EnemySlowSystem — GPU koprusu, despawn'\\\\''da slot temizligi, Update tick *)"
     ]
   }
 }
