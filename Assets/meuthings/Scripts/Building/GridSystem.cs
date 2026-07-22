@@ -149,21 +149,6 @@ public class GridSystem : MonoBehaviour
     }
 
     /// <summary>
-    /// Atomik fusion: Hücrede beklenen tower varsa onu kaldır ve yeni tower'ı yerleştir.
-    /// Beklenen tower değilse (başka biri araya girmişse) false döndür.
-    /// </summary>
-    public bool TrySwapTower(Vector2Int gridPos, Tower expectedOldTower, Tower newTower)
-    {
-        if (!IsValidPosition(gridPos)) return false;
-
-        Tower current = _cells[gridPos.x, gridPos.y].tower;
-        if (current != expectedOldTower) return false;
-
-        _cells[gridPos.x, gridPos.y].tower = newTower;
-        return true;
-    }
-    
-    /// <summary>
     /// Hücreyi al.
     /// </summary>
     public GridCell GetCell(Vector2Int gridPos)

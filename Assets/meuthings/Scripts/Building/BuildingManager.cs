@@ -542,59 +542,6 @@ public class BuildingManager : MonoBehaviour
         }
     }
     
-    private void SpawnTower(TowerData data, Vector2Int gridPos)
-    {
-        Vector3 worldPos = GridSystem.Instance.GridToWorld(gridPos);
-
-        GameObject newTowerObj = Instantiate(data.prefab, worldPos, Quaternion.identity);
-        Tower newTower = newTowerObj.GetComponent<Tower>();
-
-        if (newTower == null)
-        {
-            newTower = newTowerObj.AddComponent<Tower>();
-        }
-
-        newTower.Initialize(data, gridPos);
-        GridSystem.Instance.PlaceTower(gridPos, newTower);
-    }
-
-    /// <summary>
-    /// Upgrade'leri transfer ederek yeni tower spawn et.
-    /// </summary>
-    private Tower SpawnTowerWithUpgrades(TowerData data, Vector2Int gridPos, List<TowerUpgradeData> upgradesToTransfer)
-    {
-        Vector3 worldPos = GridSystem.Instance.GridToWorld(gridPos);
-
-        GameObject newTowerObj = Instantiate(data.prefab, worldPos, Quaternion.identity);
-        Tower newTower = newTowerObj.GetComponent<Tower>();
-
-        if (newTower == null)
-        {
-            newTower = newTowerObj.AddComponent<Tower>();
-        }
-
-        newTower.Initialize(data, gridPos);
-        GridSystem.Instance.PlaceTower(gridPos, newTower);
-
-        // Upgrade'leri transfer et
-        if (upgradesToTransfer != null && upgradesToTransfer.Count > 0)
-        {
-            foreach (var upgrade in upgradesToTransfer)
-            {
-                if (upgrade != null)
-                {
-                    newTower.ApplyUpgrade(upgrade);
-                }
-            }
-
-            #if UNITY_EDITOR
-            Debug.Log($"<color=cyan>{upgradesToTransfer.Count} upgrade transfer edildi: {data.towerName}</color>");
-            #endif
-        }
-
-        return newTower;
-    }
-    
     /// <summary>Bu kuleye seçili küple kat eklenebilir mi? (fiziksel sınır + kat izni)</summary>
     public bool CanAddLayerTo(Tower target)
     {

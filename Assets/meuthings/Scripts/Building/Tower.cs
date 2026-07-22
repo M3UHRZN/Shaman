@@ -632,14 +632,6 @@ public class Tower : MonoBehaviour
         return _upgradeStackCounts.TryGetValue(upgrade, out int count) ? count : 0;
     }
 
-    /// <summary>
-    /// Uygulanan upgrade listesini döndür.
-    /// </summary>
-    public List<TowerUpgradeData> GetAppliedUpgrades()
-    {
-        return new List<TowerUpgradeData>(_appliedUpgrades);
-    }
-
     private float GetHPBonus()
     {
         float bonus = 0f;
