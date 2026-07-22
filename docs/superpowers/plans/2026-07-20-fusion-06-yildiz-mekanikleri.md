@@ -6,6 +6,8 @@
 
 **Önkoşul:** Faz 4 (yıldız kimlik/attack-set altyapısı). Asena/Kam slow kullanır → Faz 3.
 
+> **ZORUNLU ÖNKOŞUL (Faz 3 final review, kullanıcı onaylı — Omurga #14):** Bu faz slow yolunu yükleyen ilk faz. Başlamadan ÖNCE `PassiveAoEAttackBehaviour` (oyuncu slow-aura'sı, `Combat/Attacks/PassiveAoE`, satır ~121/~162) düzeltilmeli: GPU'ya doğrudan `SetSpeedMultiplier` yazıp SlowTable'ı baypas ediyor → oyuncu aura'sı + totem-slow aynı düşmanda birbirini eziyor (CANLI bug; `Aura.asset` slowPercentage 0.25 dağıtılmış). Sürekli-aura GPU slow yolunu `EnemySlowSystem.ApplySlow`'a birleştir (sürekli aurayı tick-başına kısa-süreli apply modeline çevir) ki SlowTable gerçek tek yazıcı olsun. Ayrıca: SlowTable kaynak-agnostik (merge eder) → Asena DoT'u KENDİ timer'ını tutmalı, SlowTable entry'sine binmemeli. Bu düzeltme Faz 6 writing-plans detaylandırmasının ilk task'ı olmalı.
+
 ## Kapsam
 
 - IN: merkezi **EnemyDotSystem** (GPU düşmana süreli hasar — `proxy.TakeDamage` tick'leri, CLAUDE.md kuralı: HP'ye dokunma), yeni `TowerAttackData` türevleri + davranışları, kill-attribution (Hüma), Bozkurt frenzy state'i, Tengri zinciri (`GetEnemiesInRadius` ile sıçrama), Kam'ın `GameStateManager.OnGameStateChanged` Ritual buff'ı, her yıldızın attack SO asset'leri.
