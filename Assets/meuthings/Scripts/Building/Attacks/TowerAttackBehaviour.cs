@@ -126,6 +126,28 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
         return range;
     }
 
+    /// <summary>
+    /// Taban slow + üst küp slow'u, tek noktada cap'lenir (§5, Omurga #4).
+    /// Umay küpü Kartal tabanlı bir kuleye de slow kazandırır — bu yüzden
+    /// baseSlowOnHit == 0 olsa bile stack bonusu hesaba katılır.
+    /// </summary>
+    protected float GetEffectiveSlowOnHit()
+    {
+        float baseSlow = BaseData != null ? BaseData.baseSlowOnHit : 0f;
+        if (ownerTower == null) return baseSlow;
+        return Shaman.FusionCore.ModifierMath.EffectiveSlow(baseSlow, ownerTower.StackModifiers);
+    }
+
+    /// <summary>
+    /// Slow süresi: taban ile üst küp süresinin BÜYÜĞÜ (§5 — yığılmaz, yenilenir).
+    /// </summary>
+    protected float GetEffectiveSlowDuration()
+    {
+        float baseDur = BaseData != null ? BaseData.baseSlowDuration : 0f;
+        if (ownerTower == null) return baseDur;
+        return Mathf.Max(baseDur, ownerTower.StackModifiers.slowDuration);
+    }
+
     #endregion
 
     #region Upgrade Callbacks

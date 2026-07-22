@@ -294,6 +294,13 @@ public class TowerProjectileAttack : TowerAttackBehaviour
 
         // Primary hedef hasarı
         primaryEnemy.TakeDamage(damage);
+
+        // Slow (CPU dusman) — Enemy.ApplySlow zaten en-guclu-kazanir + sure yenileme yapiyor
+        float slowPctCpu = GetEffectiveSlowOnHit();
+        if (slowPctCpu > 0f && !primaryEnemy.IsDead)
+        {
+            primaryEnemy.ApplySlow(slowPctCpu, GetEffectiveSlowDuration());
+        }
         
         // Coordinator: Hasarı onayla (rezervasyondan düş)
         if (TowerDamageCoordinator.Instance != null)
@@ -383,6 +390,13 @@ public class TowerProjectileAttack : TowerAttackBehaviour
 
         Vector3 impactPos = proxy.position;
         proxy.TakeDamage(damage);
+
+        // Slow (Umay tabanı / Umay küpü) — hasar sonrası, ölmediyse
+        float slowPct = GetEffectiveSlowOnHit();
+        if (slowPct > 0f && !proxy.isDead)
+        {
+            EnemySlowSystem.ApplySlow(proxy, slowPct, GetEffectiveSlowDuration());
+        }
 
         // Mana Siphon
         if (ownerTower.HasManaSiphon && proxy.isDead)

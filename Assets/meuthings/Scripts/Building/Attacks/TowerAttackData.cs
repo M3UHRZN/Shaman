@@ -19,6 +19,14 @@ public abstract class TowerAttackData : ScriptableObject
     
     [Header("Resource")]
     public float manaCost = 10f; // Kulelere özel stat
+
+    [Header("Slow (FUSION_DESIGN §6)")]
+    [Tooltip("Vuruşta uygulanan taban yavaşlatma (0.15 = %15). 0 = slow yok.")]
+    [Range(0f, 1f)]
+    public float baseSlowOnHit = 0f;
+
+    [Tooltip("Taban slow süresi (saniye). Üst küp süresiyle max alınır.")]
+    public float baseSlowDuration = 0f;
     
     [Header("Upgrade Stats (Optional)")]
     public float damagePerLevel = 2f;
