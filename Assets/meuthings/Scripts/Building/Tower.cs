@@ -276,6 +276,18 @@ public class Tower : MonoBehaviour
         // Stack görseli — yoksa ekle
         if (GetComponent<TowerStackVisual>() == null)
             gameObject.AddComponent<TowerStackVisual>();
+
+        // Mana aurasi (Umay) — yalniz aura tanimliysa aktif
+        TowerManaAura aura = GetComponent<TowerManaAura>();
+        if (data.manaAuraRegenPerSecond > 0f && data.manaAuraRadius > 0f)
+        {
+            if (aura == null) aura = gameObject.AddComponent<TowerManaAura>();
+            aura.enabled = true;
+        }
+        else if (aura != null)
+        {
+            aura.enabled = false;
+        }
     }
 
     private void ResetUpgradeState()

@@ -44,6 +44,13 @@ public class TowerData : ScriptableObject
     [Tooltip("Kat görseli — collider'sız küp prefabı; stack'te üst katlar bununla çizilir")]
     public GameObject stackSegmentPrefab;
 
+    [Header("Mana Aurası (FUSION_DESIGN §6 — Umay)")]
+    [Tooltip("Menzildeki DİĞER kulelere saniyede verilen mana. 0 = aura yok.")]
+    public float manaAuraRegenPerSecond = 0f;
+
+    [Tooltip("Aura yarıçapı (dünya birimi). 0 = aura yok.")]
+    public float manaAuraRadius = 0f;
+
     [Header("Kule Boyutu")]
     public float towerHeight = 2f;
 }
