@@ -355,6 +355,10 @@ public class Tower : MonoBehaviour
         if (GetComponent<TowerStackVisual>() == null)
             gameObject.AddComponent<TowerStackVisual>();
 
+        // Yıldız crown/uyanış feedback'i
+        if (GetComponent<TowerStarVisual>() == null)
+            gameObject.AddComponent<TowerStarVisual>();
+
     }
 
     private void ConfigureIdentityComponents()

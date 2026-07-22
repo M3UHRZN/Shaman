@@ -20,9 +20,9 @@ MonoBehaviour:
   baseHP: 155
   maxMana: 270
   placementManaCost: 0
-  starCrownPrefab: {fileID: 0}
-  starAwakeningPrefab: {fileID: 0}
-  starAwakeningClip: {fileID: 0}
+  starCrownPrefab: {fileID: 8849156322203115254, guid: 693ce014dcb3b9047a6d2a1485367bf4, type: 3}
+  starAwakeningPrefab: {fileID: 7829887127316429785, guid: 752b1b6402152cb41898bc59d7ea3e80, type: 3}
+  starAwakeningClip: {fileID: 8300000, guid: 29eb6be4c8f3dfc4ab50a24095228078, type: 3}
   validPlacementColor: {r: 0, g: 1, b: 0, a: 0.5}
   invalidPlacementColor: {r: 1, g: 0, b: 0, a: 0.5}
   upperModifier:

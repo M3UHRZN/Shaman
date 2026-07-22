@@ -46,6 +46,7 @@ public class TowerUpgradeManager : MonoBehaviour
 
     private void OnEnable()
     {
+        Tower.OnAnyEffectiveIdentityChanged += HandleEffectiveIdentityChanged;
         if (_input == null) return;
         
         _input.Building.Enable();
@@ -57,6 +58,7 @@ public class TowerUpgradeManager : MonoBehaviour
 
     private void OnDisable()
     {
+        Tower.OnAnyEffectiveIdentityChanged -= HandleEffectiveIdentityChanged;
         if (_input == null) return;
         
         _input.Building.ToggleUpgradeMenu.performed -= OnToggleUpgradeMenu;
@@ -156,9 +158,20 @@ public class TowerUpgradeManager : MonoBehaviour
     {
         if (_towerInfoText == null || _selectedTower == null) return;
 
-        _towerInfoText.text = $"{_selectedTower.Data?.towerName ?? "Unknown"}\n" +
-                              $"Level: {_selectedTower.UpgradeLevel}\n" +
-                              $"HP: {_selectedTower.CurrentHP:F0}/{_selectedTower.MaxHP:F0}";
+        string baseName = _selectedTower.Data != null ? _selectedTower.Data.towerName : "Unknown";
+        string effectiveName = _selectedTower.EffectiveData != null
+            ? _selectedTower.EffectiveData.towerName
+            : baseName;
+        string dormant = _selectedTower.HasDormantStarPotential ? "\nUyanmamış yıldız: ?" : "";
+        _towerInfoText.text = $"{effectiveName}\nTaban: {baseName} | Kat: {_selectedTower.StackHeight}/3" +
+                              $"\nLevel: {_selectedTower.UpgradeLevel}" +
+                              $"\nHP: {_selectedTower.CurrentHP:F0}/{_selectedTower.MaxHP:F0}{dormant}";
+    }
+
+    private void HandleEffectiveIdentityChanged(Tower tower, TowerData previous,
+        TowerData current, bool playFeedback)
+    {
+        if (tower == _selectedTower) UpdateTowerInfo();
     }
 
     private void ClearUpgradeButtons()

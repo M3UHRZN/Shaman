@@ -27,13 +27,21 @@ public class TowerInteractable : MonoBehaviour, IInteractable
         {
             if (_tower == null) return "";
 
+            string action;
             if (_tower.IsPassive)
-                return "[E] Aktifleştir | [E Basılı Tut] Mana Ver";
+                action = "[E] Aktifleştir | [E Basılı Tut] Mana Ver";
+            else if (_tower.ManaPercent < 1f)
+                action = "[E Basılı Tut] Mana Ver";
+            else
+                return "";
 
-            if (_tower.ManaPercent < 1f)
-                return "[E Basılı Tut] Mana Ver";
-
-            return "";
+            string identityName = _tower.EffectiveData != null
+                ? _tower.EffectiveData.towerName
+                : "Kule";
+            string dormant = _tower.HasDormantStarPotential
+                ? "\nUyanmamış yıldız: ?"
+                : "";
+            return identityName + dormant + "\n" + action;
         }
     }
 

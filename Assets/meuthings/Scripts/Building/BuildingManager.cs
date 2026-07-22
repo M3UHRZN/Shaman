@@ -38,6 +38,10 @@ public class BuildingManager : MonoBehaviour
     
     private TowerData _selectedTower;
     private GameObject _ghostObject;
+    private TowerGhostIdentityPreview _ghostIdentityPreview;
+    private Tower _previewTower;
+    private TowerData _previewPendingLayer;
+    private int _previewStackHeight = -1;
     private bool _isBuilding;
     private bool _canPlace;
     private Vector2Int _targetGridPos;
@@ -260,6 +264,8 @@ public class BuildingManager : MonoBehaviour
             Destroy(_ghostObject);
             _ghostObject = null;
         }
+        _ghostIdentityPreview = null;
+        ResetGhostIdentityPreviewCache();
 
         OnSelectedTowerChanged?.Invoke(null);
         if (wasBuilding)
@@ -309,6 +315,11 @@ public class BuildingManager : MonoBehaviour
         {
             Destroy(tower);
         }
+
+        _ghostIdentityPreview = _ghostObject.GetComponent<TowerGhostIdentityPreview>();
+        if (_ghostIdentityPreview == null)
+            _ghostIdentityPreview = _ghostObject.AddComponent<TowerGhostIdentityPreview>();
+        ResetGhostIdentityPreviewCache();
         
         ApplyGhostMaterial(_ghostObject, _selectedTower.validPlacementColor);
     }
@@ -353,6 +364,7 @@ public class BuildingManager : MonoBehaviour
 
         _canPlace = false;
         bool hasEnoughMana = HasEnoughManaForPlacement();
+        bool hasIdentityPreview = false;
 
         if (Physics.Raycast(ray, out RaycastHit hit, maxRayDistance, groundLayer))
         {
@@ -375,6 +387,11 @@ public class BuildingManager : MonoBehaviour
                 else
                 {
                     Tower existingTower = GridSystem.Instance.GetTower(_targetGridPos);
+                    if (existingTower != null && existingTower.CanAddLayer())
+                    {
+                        UpdateGhostIdentityPreview(existingTower);
+                        hasIdentityPreview = true;
+                    }
                     if (existingTower != null && CanAddLayerTo(existingTower))
                     {
                         bool canAffordLayer = _playerStats == null ||
@@ -389,6 +406,8 @@ public class BuildingManager : MonoBehaviour
                 }
             }
         }
+
+        if (!hasIdentityPreview) HideGhostIdentityPreview();
 
         // Ghost rengini belirle
         Color ghostColor;
@@ -406,6 +425,31 @@ public class BuildingManager : MonoBehaviour
         }
 
         ApplyGhostMaterial(_ghostObject, ghostColor);
+    }
+
+    private void UpdateGhostIdentityPreview(Tower existingTower)
+    {
+        if (_ghostIdentityPreview == null || existingTower == null || _selectedTower == null) return;
+        if (_previewTower == existingTower && _previewPendingLayer == _selectedTower &&
+            _previewStackHeight == existingTower.StackHeight) return;
+
+        _previewTower = existingTower;
+        _previewPendingLayer = _selectedTower;
+        _previewStackHeight = existingTower.StackHeight;
+        _ghostIdentityPreview.Show(existingTower.PreviewAddLayer(_selectedTower));
+    }
+
+    private void HideGhostIdentityPreview()
+    {
+        if (_ghostIdentityPreview != null) _ghostIdentityPreview.Hide();
+        ResetGhostIdentityPreviewCache();
+    }
+
+    private void ResetGhostIdentityPreviewCache()
+    {
+        _previewTower = null;
+        _previewPendingLayer = null;
+        _previewStackHeight = -1;
     }
     
     /// <summary>
