@@ -68,6 +68,22 @@ public class TowerData : ScriptableObject
     [Tooltip("Ritual_Wave sırasında saldırı hızı bonusu (0.3 = +%30).")]
     public float ritualAttackSpeedBonus = 0f;
 
+    [Header("Ak Ana — Güç Duvarı (FUSION_DESIGN §7)")]
+    public GameObject akAnaWallPrefab;
+    public GameObject akAnaSoloFieldPrefab;
+    public float akAnaLinkRange = 0f;
+    public float akAnaWallHalfWidth = 0.75f;
+    public float akAnaEffectTickInterval = 0.25f;
+    public float akAnaWallBurnDps = 0f;
+    public float akAnaWallBurnDuration = 0.75f;
+    [Range(0f, 0.95f)] public float akAnaWallSlowPercent = 0f;
+    public float akAnaWallSlowDuration = 0.75f;
+    public int akAnaShieldCapacity = 0;
+    public float akAnaShieldRechargeDuration = 4f;
+    public float akAnaSoloRadius = 0f;
+    public float akAnaSoloBurnDps = 0f;
+    [Range(0f, 0.95f)] public float akAnaSoloSlowPercent = 0f;
+
     [Header("Kule Boyutu")]
     public float towerHeight = 2f;
 }

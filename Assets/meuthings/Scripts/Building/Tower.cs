@@ -56,6 +56,8 @@ public class Tower : MonoBehaviour
     
     [Header("Grid")]
     [SerializeField] private Vector2Int _gridPosition;
+    [SerializeField] private long _placementOrder;
+    private static long _nextPlacementOrder;
     
     [Header("Ayarlar")]
     [SerializeField] private float passiveDeathTime = 30f;
@@ -321,6 +323,7 @@ public class Tower : MonoBehaviour
     public bool IsPassive => _isPassive;
     public bool IsDead => _isDead;
     public Vector2Int GridPosition => _gridPosition;
+    public long PlacementOrder => _placementOrder;
     public float HPPercent => MaxHP > 0 ? _currentHP / MaxHP : 0f;
     public float ManaPercent => MaxMana > 0 ? _currentMana / MaxMana : 0f;
     public float ManaTransferRange => manaTransferRange;
@@ -385,10 +388,20 @@ public class Tower : MonoBehaviour
     /// <summary>
     /// Kuleyi başlat.
     /// </summary>
-    public void Initialize(TowerData data, Vector2Int gridPos)
+    public void Initialize(TowerData data, Vector2Int gridPos, long restoredPlacementOrder = 0)
     {
         _data = data;
         _gridPosition = gridPos;
+        if (restoredPlacementOrder > 0)
+        {
+            _placementOrder = restoredPlacementOrder;
+            if (_nextPlacementOrder < restoredPlacementOrder)
+                _nextPlacementOrder = restoredPlacementOrder;
+        }
+        else
+        {
+            _placementOrder = ++_nextPlacementOrder;
+        }
         _isPassive = false;
         _isDead = false;
         _upperLayers.Clear();
@@ -783,6 +796,7 @@ public class Tower : MonoBehaviour
         {
             towerDataName = _data != null ? _data.name : "",
             gridPosition = _gridPosition,
+            placementOrder = _placementOrder,
             currentHP = _currentHP,
             currentMana = _currentMana,
             upgradeLevel = _upgradeLevel,

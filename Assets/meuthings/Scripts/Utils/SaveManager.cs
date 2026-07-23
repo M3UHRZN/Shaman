@@ -153,7 +153,7 @@ public class SaveManager : MonoBehaviour
             GameObject towerObj = Instantiate(towerType.prefab, worldPos, Quaternion.identity);
             Tower tower = towerObj.GetComponent<Tower>();
 
-            tower.Initialize(towerType, towerData.gridPosition);
+            tower.Initialize(towerType, towerData.gridPosition, towerData.placementOrder);
 
             // Üst katmanları geri yükle (maliyetsiz — Omurga #6); eski kayıtta alan null olabilir
             if (towerData.layerDataNames != null)
