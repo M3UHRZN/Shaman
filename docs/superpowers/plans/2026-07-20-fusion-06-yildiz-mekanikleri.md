@@ -43,7 +43,7 @@ Bu bölüm HER görevin gereksinimlerine dahildir.
 
 Taslak "gerekirse 6a/6b'ye bölünür" diyordu. Bölünme **Task 6'nın sonundadır**: Task 1-6 = *6a* (altyapı + veri-güdümlü ve durumlu yıldızlar), Task 7-9 = *6b* (Tengri yeni attack tipi + kalan asset'ler + kapanış).
 
-**6a sonunda sahada ne var, açıkça:** slow bug'ı kapalı, DoT altyapısı ayakta, kimlik katkı modeli kurulu, **Bozkurt ve Kam oynanır** (asset'leri kendi görevlerinde dolduruluyor). Semrük / Asena / Hüma / Kök Böri'nin **kodu** hazır ama attack asset'leri Task 8'de dolduğu için 6a'da **uykudadır** — derlenir, testleri geçer, ama o dört yıldız sahada henüz v0 davranışını gösterir. Tengri ise 6a'da hiç yoktur.
+**6a sonunda sahada ne var, açıkça:** slow bug'ı kapalı (kanallı `SlowTable`), DoT altyapısı ayakta, kimlik katkı modeli kurulu ve **yedi yıldız oynanır** — Semrük, Tulpar, Asena, Hüma, Kök Böri (Task 4 Step 7), Bozkurt (Task 5 Step 6), Kam (Task 6 Step 5). Faz 6'nın sekiz yıldızından 6a'da eksik olan **yalnız Tengri**'dir; yeni bir attack tipi gerektirdiği için 6b'ye kalır.
 
 Her mekaniğin asset'i kendi görevinde etkinleştirilir (Codex review #7); bu sayede her görev kendi doğrulamasını boş olmayan veriyle yapabilir. Yürütme tek seferde de yapılabilir.
 
@@ -73,20 +73,394 @@ Her mekaniğin asset'i kendi görevinde etkinleştirilir (Codex review #7); bu s
 
 ---
 
-## Task 1: Oyuncu slow-aurasını SlowTable'a birleştir (ZORUNLU ÖNKOŞUL)
+## Task 1: SlowTable kanallandırma + oyuncu aurasının birleştirilmesi (ZORUNLU ÖNKOŞUL)
 
 > Faz 3 final review'inde tespit edilen **canlı bug**. `Aura.asset` `slowPercentage: 0.25` ile dağıtılmış durumda. `PassiveAoEAttackBehaviour` GPU'ya doğrudan `SetSpeedMultiplier` yazıyor; `EnemyGPUManager.SetSpeedMultiplier` SET semantiğinde olduğu için oyuncu aurası ile totem slow'u aynı düşmanda birbirini eziyor. Aura menzilinden çıkışta yazılan `1f` aktif totem slow'unu tamamen siliyor. Faz 6 slow yolunu ciddi biçimde yükleyen ilk faz (Asena hem slow hem DoT) → bu düzeltme fazın İLK görevi olmak zorundadır (Omurga #14, kullanıcı onaylı).
 
+> **DİKKAT — aurayı olduğu gibi `SlowTable`'a bağlamak YETMEZ (Codex re-review):** `SlowTable.Apply` büyüklük ile süreyi **tek kayıtta** birleştirir; `percent = max(...)` ve `endTime = max(...)` bağımsız alınır. Zayıf ama sürekli yeniden uygulanan bir aura, güçlü bir totem slow'unun **süresini süresiz uzatır**:
+>
+> ```
+> totem:  Apply(0.5, 5sn, now=0)     → {percent 0.5, end 5.00}
+> aura:   Apply(0.25, 0.75sn, now=4.8)
+>         newPercent = max(0.25, 0.5) = 0.5
+>         newEnd     = max(5.00, 5.55) = 5.55   ← %50 slow uzadı
+> ```
+>
+> Oyuncu düşmanın yanında durdukça %50 yavaşlama hiç bitmez. Bu yüzden `SlowTable` önce **kanallandırılır**: her kaynak kendi süresini tutar, etkin yüzde kanalların maksimumundan türetilir. Model `DotTable` (Task 2) ile aynıdır.
+
 **Files:**
+- Modify: `Assets/meuthings/Scripts/FusionCore/SlowTable.cs`
+- Modify: `Assets/meuthings/Tests/EditMode/SlowTableTests.cs`
+- Modify: `Assets/meuthings/Scripts/Enemy/EnemySlowSystem.cs`
 - Modify: `Assets/meuthings/Scripts/Combat/Attacks/PassiveAoE/PassiveAoEAttackBehaviour.cs`
 
 **Interfaces:**
-- Consumes: `EnemySlowSystem.ApplySlow(EnemyProxy proxy, float slowPercent, float duration)` (mevcut), `Shaman.FusionCore.ModifierMath.SLOW_CAP` (mevcut, `0.60f`)
-- Produces: Bu fazdan sonra `EnemySlowSystem` GPU hız yazımının **tek** sahibidir. Sonraki görevler `EnemySlowSystem.ApplySlow` dışında hız yazmaz.
+- Consumes: mevcut `SlowTable` API'si, `Shaman.FusionCore.ModifierMath.SLOW_CAP` (`0.60f`)
+- Produces:
+  - `Shaman.FusionCore.SlowChannel` — `enum { Tower = 0, PlayerAura = 1 }`
+  - `SlowTable.Apply(int key, float percent, float duration, float now)` — **imzası korunur**, `Tower` kanalına delege eder (mevcut 7 test değişmeden geçer)
+  - `SlowTable.Apply(int key, SlowChannel channel, float percent, float duration, float now)`
+  - `SlowTable.TryGetSlow(int key, out float percent)` — kanalların **maksimumu**
+  - `SlowTable.Tick(float now, List<int> changedOut)` — **sözleşme değişti**: artık "silinen" değil, **etkin yüzdesi değişen** anahtarları bildirir
+  - `EnemySlowSystem.ApplySlow(EnemyProxy, float, float)` (mevcut imza korunur) + `EnemySlowSystem.ApplySlow(EnemyProxy, SlowChannel, float, float)`
 
-**Yaklaşım:** Sürekli aurayı "kalıcı SET + elle reset" modelinden "**her tick'te kısa süreli apply**" modeline çevir. Süre tick aralığından biraz uzun tutulur; düşman auradan çıktığında kayıt kendiliğinden süresi dolar ve `EnemySlowSystem.Tick()` hızı normale döndürür. Elle reset defterine gerek kalmaz.
+- [ ] **Step 1: Başarısız testleri yaz**
 
-- [ ] **Step 1: Slow uygulama yolunu değiştir**
+`Assets/meuthings/Tests/EditMode/SlowTableTests.cs` dosyasının **sonuna** (mevcut 7 test dokunulmadan) ekle:
+
+```csharp
+    // ==========================================================
+    // Kanal testleri (Faz 6) — kaynak basina bagimsiz sure
+    // ==========================================================
+
+    [Test]
+    public void Apply_VarsayilanAsiriYukleme_TowerKanalinaYazar()
+    {
+        var t = new SlowTable();
+        t.Apply(5, 0.3f, 2f, 0f);
+
+        Assert.AreEqual(1, t.Count);
+        Assert.IsTrue(t.TryGetSlow(5, out float pct));
+        Assert.AreEqual(0.3f, pct, 1e-5f);
+
+        // Ayni kanala yazmak yeni kayit ACMAZ
+        t.Apply(5, SlowChannel.Tower, 0.4f, 2f, 0f);
+        Assert.AreEqual(1, t.Count);
+    }
+
+    [Test]
+    public void Apply_IkiKanal_EtkinYuzdeMaksimumdur()
+    {
+        var t = new SlowTable();
+        t.Apply(5, SlowChannel.Tower, 0.5f, 5f, 0f);
+        t.Apply(5, SlowChannel.PlayerAura, 0.25f, 0.75f, 0f);
+
+        Assert.AreEqual(2, t.Count, "Iki kanal ayri kayit tutmali");
+        Assert.IsTrue(t.TryGetSlow(5, out float pct));
+        Assert.AreEqual(0.5f, pct, 1e-5f);
+    }
+
+    /// <summary>
+    /// Codex re-review bulgusunun regresyon testi: zayif ama surekli yeniden
+    /// uygulanan aura, guclu totem slow'unun suresini UZATMAMALI.
+    /// </summary>
+    [Test]
+    public void Apply_ZayifAuraKanali_GucluTotemSlowununSuresiniUZATMAZ()
+    {
+        var t = new SlowTable();
+        t.Apply(5, SlowChannel.Tower, 0.5f, 5f, 0f);          // bitis 5.0
+
+        // Aura t=4.8'de yeniden uygular (bitis 5.55) — AYRI kanal
+        t.Apply(5, SlowChannel.PlayerAura, 0.25f, 0.75f, 4.8f);
+
+        var changed = new List<int>();
+        t.Tick(5.1f, changed);                                  // totem kanali doldu
+
+        Assert.IsTrue(t.TryGetSlow(5, out float pct));
+        Assert.AreEqual(0.25f, pct, 1e-5f,
+            "Totem slow'u zamaninda dusmeli, geriye yalniz aura kalmali");
+    }
+
+    [Test]
+    public void Tick_GucluKanalDolunca_DegisenAnahtarBildirilir()
+    {
+        var t = new SlowTable();
+        t.Apply(5, SlowChannel.Tower, 0.5f, 1f, 0f);
+        t.Apply(5, SlowChannel.PlayerAura, 0.25f, 10f, 0f);
+
+        var changed = new List<int>();
+        t.Tick(2f, changed);
+
+        Assert.AreEqual(1, changed.Count);
+        Assert.AreEqual(5, changed[0]);
+        Assert.AreEqual(1, t.Count, "Aura kanali yasamaya devam etmeli");
+    }
+
+    [Test]
+    public void Tick_TumKanallarDolunca_KayitKalmaz()
+    {
+        var t = new SlowTable();
+        t.Apply(5, SlowChannel.Tower, 0.5f, 1f, 0f);
+        t.Apply(5, SlowChannel.PlayerAura, 0.25f, 1f, 0f);
+
+        var changed = new List<int>();
+        t.Tick(2f, changed);
+
+        Assert.AreEqual(1, changed.Count);
+        Assert.AreEqual(0, t.Count);
+        Assert.IsFalse(t.TryGetSlow(5, out _));
+    }
+
+    [Test]
+    public void Tick_DegismeyenAnahtar_Bildirilmez()
+    {
+        var t = new SlowTable();
+        t.Apply(5, SlowChannel.Tower, 0.5f, 10f, 0f);
+
+        var changed = new List<int>();
+        t.Tick(1f, changed);
+
+        Assert.AreEqual(0, changed.Count, "Hicbir kanal dolmadi, degisim yok");
+    }
+
+    [Test]
+    public void Remove_TumKanallariSiler()
+    {
+        var t = new SlowTable();
+        t.Apply(5, SlowChannel.Tower, 0.5f, 5f, 0f);
+        t.Apply(5, SlowChannel.PlayerAura, 0.25f, 5f, 0f);
+        t.Apply(6, SlowChannel.Tower, 0.5f, 5f, 0f);
+
+        t.Remove(5);
+
+        Assert.AreEqual(1, t.Count);
+        Assert.IsFalse(t.TryGetSlow(5, out _));
+        Assert.IsTrue(t.TryGetSlow(6, out _));
+    }
+```
+
+Dosyanın başında `using System.Collections.Generic;` yoksa ekle.
+
+- [ ] **Step 2: Testlerin başarısız olduğunu doğrula**
+
+`refresh_unity` → `read_console`.
+Beklenen: **CS0246** (`SlowChannel` bulunamadı) ve/veya `Tick` aşırı yükleme uyuşmazlığı. RED kanıtı; üretim kodu yazılmadan görülmesi zorunludur.
+
+- [ ] **Step 3: SlowTable'ı kanallandır**
+
+`Assets/meuthings/Scripts/FusionCore/SlowTable.cs` dosyasını tamamen şununla değiştir:
+
+```csharp
+using System.Collections.Generic;
+
+namespace Shaman.FusionCore
+{
+    /// <summary>
+    /// Slow kaynakları. Her kanal KENDİ süresini tutar.
+    /// Değerler anahtar hesabında kullanılır — sıra DEĞİŞTİRİLMEMELİ.
+    /// </summary>
+    public enum SlowChannel
+    {
+        Tower = 0,       // kule vuruşları (Umay tabanı / Umay küpü / Asena)
+        PlayerAura = 1   // oyuncunun sürekli Frost aurası
+    }
+
+    /// <summary>
+    /// Slow defteri (FUSION_DESIGN §5). Saf mantık — Unity bağımlılığı yok.
+    ///
+    /// Kanal başına kural: yüzde = max(mevcut, yeni); bitiş = max(mevcut, now + süre).
+    /// Yani aynı kaynaktan gelen en güçlü slow kazanır, yeni vuruş süreyi YENİLER.
+    ///
+    /// KANALLAR BAĞIMSIZDIR. Etkin yüzde = yaşayan kanalların maksimumu.
+    /// Neden: sürekli yeniden uygulanan zayıf bir aura (PlayerAura), tek kayıtlı
+    /// modelde güçlü bir kule slow'unun (Tower) süresini süresiz uzatıyordu —
+    /// büyüklük ve ömür aynı kayıtta birleştiği için. Ayrı kanal bunu keser.
+    /// </summary>
+    public class SlowTable
+    {
+        private const int CHANNEL_COUNT = 2;
+
+        private struct Entry
+        {
+            public float percent;
+            public float endTime;
+        }
+
+        // Anahtar: key * CHANNEL_COUNT + (int)channel
+        private readonly Dictionary<int, Entry> _entries = new Dictionary<int, Entry>();
+        private readonly List<int> _expiredScratch = new List<int>(32);
+        private readonly HashSet<int> _touchedScratch = new HashSet<int>();
+
+        /// <summary>Aktif kayıt sayısı (kanal başına ayrı sayılır).</summary>
+        public int Count => _entries.Count;
+
+        private static int ComposeKey(int key, SlowChannel channel)
+            => key * CHANNEL_COUNT + (int)channel;
+
+        private static int DecomposeKey(int composed)
+            => composed / CHANNEL_COUNT;
+
+        /// <summary>Geriye dönük uyumlu aşırı yükleme — Tower kanalına yazar.</summary>
+        public bool Apply(int key, float percent, float duration, float now)
+            => Apply(key, SlowChannel.Tower, percent, duration, now);
+
+        /// <summary>
+        /// Slow uygula. Dönüş: anahtarın ETKİN yüzdesi değiştiyse true
+        /// (çağıran GPU'ya yazmalı). Yalnız süre yenilendiyse false.
+        /// </summary>
+        public bool Apply(int key, SlowChannel channel, float percent, float duration, float now)
+        {
+            if (percent <= 0f || duration <= 0f) return false;
+
+            TryGetSlow(key, out float before);
+
+            int composed = ComposeKey(key, channel);
+            float end = now + duration;
+
+            if (_entries.TryGetValue(composed, out Entry e))
+            {
+                _entries[composed] = new Entry
+                {
+                    percent = percent > e.percent ? percent : e.percent,
+                    endTime = end > e.endTime ? end : e.endTime
+                };
+            }
+            else
+            {
+                _entries[composed] = new Entry { percent = percent, endTime = end };
+            }
+
+            TryGetSlow(key, out float after);
+            return after > before;
+        }
+
+        /// <summary>Anahtarın etkin (en güçlü) slow yüzdesi.</summary>
+        public bool TryGetSlow(int key, out float percent)
+        {
+            percent = 0f;
+            bool found = false;
+
+            for (int c = 0; c < CHANNEL_COUNT; c++)
+            {
+                if (!_entries.TryGetValue(key * CHANNEL_COUNT + c, out Entry e)) continue;
+                found = true;
+                if (e.percent > percent) percent = e.percent;
+            }
+
+            return found;
+        }
+
+        /// <summary>Bir düşmanın TÜM kanallarını sil (despawn / slot geri dönüşümü).</summary>
+        public void Remove(int key)
+        {
+            for (int c = 0; c < CHANNEL_COUNT; c++)
+                _entries.Remove(key * CHANNEL_COUNT + c);
+        }
+
+        public void Clear()
+        {
+            _entries.Clear();
+            _expiredScratch.Clear();
+            _touchedScratch.Clear();
+        }
+
+        /// <summary>
+        /// Süresi dolan KANALLARI siler ve etkin yüzdesi DEĞİŞEN anahtarları
+        /// changedOut'a ekler. changedOut temizlenmez — çağıran doldurmadan önce Clear() eder.
+        ///
+        /// DİKKAT: "silindi" ile "değişti" aynı şey değildir. Tower kanalı dolup
+        /// PlayerAura kanalı yaşamaya devam ederse anahtar bildirilir ama slow
+        /// SIFIRLANMAZ — çağıran yeni etkin değeri TryGetSlow ile okumalıdır.
+        /// </summary>
+        public void Tick(float now, List<int> changedOut)
+        {
+            if (_entries.Count == 0) return;
+
+            _expiredScratch.Clear();
+            _touchedScratch.Clear();
+
+            foreach (var kv in _entries)
+            {
+                if (kv.Value.endTime <= now) _expiredScratch.Add(kv.Key);
+            }
+            if (_expiredScratch.Count == 0) return;
+
+            // Once etkilenen anahtarlarin ONCEKI etkin degerini not et
+            for (int i = 0; i < _expiredScratch.Count; i++)
+                _touchedScratch.Add(DecomposeKey(_expiredScratch[i]));
+
+            var beforeValues = new Dictionary<int, float>(_touchedScratch.Count);
+            foreach (int key in _touchedScratch)
+            {
+                TryGetSlow(key, out float before);
+                beforeValues[key] = before;
+            }
+
+            for (int i = 0; i < _expiredScratch.Count; i++)
+                _entries.Remove(_expiredScratch[i]);
+
+            foreach (int key in _touchedScratch)
+            {
+                TryGetSlow(key, out float after);
+                if (after != beforeValues[key]) changedOut?.Add(key);
+            }
+        }
+    }
+}
+```
+
+> `Tick` içindeki `beforeValues` sözlüğü yalnız süresi dolan kanal varsa yaratılır (`_expiredScratch.Count == 0` erken döner). Sıcak yolda — hiçbir şey dolmadığında — tahsis yoktur.
+
+- [ ] **Step 4: Testlerin geçtiğini doğrula**
+
+`refresh_unity` → `read_console` (0 error) → `run_tests` (EditMode).
+Beklenen: **73/73 PASS** (67 mevcut + 7 yeni SlowTable testi). Mevcut 7 SlowTable testi **değişmeden** geçmelidir — geçmiyorsa geriye dönük uyumluluk kırılmıştır.
+
+- [ ] **Step 5: EnemySlowSystem'i yeni sözleşmeye uydur**
+
+`Assets/meuthings/Scripts/Enemy/EnemySlowSystem.cs` içinde:
+
+`_expiredBuffer` alanının adını `_changedBuffer` yap ve `ApplySlow` ile `Tick`'i değiştir:
+
+```csharp
+    /// <summary>
+    /// Slow uygula (Tower kanalı). slowPercent cap'lenmiş NİHAİ değerdir —
+    /// çağıran ModifierMath.EffectiveSlow'dan geçirmiş olmalıdır.
+    /// </summary>
+    public static void ApplySlow(EnemyProxy proxy, float slowPercent, float duration)
+        => ApplySlow(proxy, Shaman.FusionCore.SlowChannel.Tower, slowPercent, duration);
+
+    /// <summary>
+    /// Kanal belirterek slow uygula. Her kanal kendi süresini tutar;
+    /// düşmana yazılan hız kanalların maksimumundan türetilir.
+    /// </summary>
+    public static void ApplySlow(EnemyProxy proxy, Shaman.FusionCore.SlowChannel channel,
+        float slowPercent, float duration)
+    {
+        if (proxy == null || proxy.isDead) return;
+        if (slowPercent <= 0f || duration <= 0f) return;
+
+        // Yalniz ETKIN yuzde degistiyse GPU'ya yaz (sure yenilemesi GPU'ya gitmez)
+        if (_table.Apply(proxy.gpuIndex, channel, slowPercent, duration, Time.time))
+        {
+            _table.TryGetSlow(proxy.gpuIndex, out float pct);
+            proxy.SetSpeedMultiplier(1f - pct);
+        }
+    }
+
+    /// <summary>
+    /// Etkin yüzdesi değişen düşmanların hızını yeniden yaz.
+    /// EnemyGPUManager.Update başında çağrılır.
+    ///
+    /// DİKKAT: "kayıt silindi" demek "slow bitti" demek DEĞİLDİR — başka bir
+    /// kanal hâlâ yaşıyor olabilir. Bu yüzden 1f yazmak yerine yeni etkin
+    /// değer okunur.
+    /// </summary>
+    public static void Tick()
+    {
+        if (_table.Count == 0) return;
+
+        _changedBuffer.Clear();
+        _table.Tick(Time.time, _changedBuffer);
+        if (_changedBuffer.Count == 0) return;
+
+        var mgr = EnemyGPUManager.Instance;
+        if (mgr == null) return;
+
+        for (int i = 0; i < _changedBuffer.Count; i++)
+        {
+            var proxy = mgr.GetProxy(_changedBuffer[i]);
+            if (proxy == null || proxy.isDead) continue;
+
+            _table.TryGetSlow(_changedBuffer[i], out float pct);
+            proxy.SetSpeedMultiplier(1f - pct);   // kanal kalmadiysa pct = 0 → 1f
+        }
+    }
+```
+
+`Clear()` içindeki `_expiredBuffer.Clear();` satırını `_changedBuffer.Clear();` yap.
+
+- [ ] **Step 6: PassiveAoE aurasını PlayerAura kanalına bağla**
 
 `ApplySpecialEffectsGPU` içindeki Frost dalını değiştir. Mevcut hâli:
 
@@ -108,15 +482,16 @@ Yeni hâli:
                 {
                     // Surekli aura, tick basina KISA SURELI apply olarak yazilir.
                     // Dusman auradan cikinca kayit kendiliginden suresi doler ve
-                    // EnemySlowSystem.Tick() hizi normale dondurur — elle reset yok.
-                    // ApplySlow cap'lenmis NIHAI deger bekler (bkz. EnemySlowSystem dokumani).
+                    // EnemySlowSystem.Tick() hizi yeniden hesaplar — elle reset yok.
+                    // AYRI KANAL: aura'nin surekli yenilenmesi kule slow'unun
+                    // omrunu uzatmasin (bkz. Task 1 basligi).
+                    // ApplySlow cap'lenmis NIHAI deger bekler.
                     float capped = Mathf.Min(_data.slowPercentage, Shaman.FusionCore.ModifierMath.SLOW_CAP);
-                    EnemySlowSystem.ApplySlow(proxy, capped, SLOW_REAPPLY_DURATION);
+                    EnemySlowSystem.ApplySlow(proxy, Shaman.FusionCore.SlowChannel.PlayerAura,
+                        capped, SLOW_REAPPLY_DURATION);
                 }
                 break;
 ```
-
-- [ ] **Step 2: Süre sabitini ekle ve elle reset defterini sil**
 
 Sınıfın alan bloğunda şu iki satırı **sil**:
 
@@ -126,7 +501,7 @@ Sınıfın alan bloğunda şu iki satırı **sil**:
     private HashSet<int> _currentlySlowedGPU = new HashSet<int>();
 ```
 
-Yerine şunu **ekle** (aynı bloğa):
+Yerine ekle:
 
 ```csharp
     /// <summary>
@@ -137,79 +512,65 @@ Yerine şunu **ekle** (aynı bloğa):
     private const float SLOW_REAPPLY_DURATION = 0.75f;
 ```
 
-`_currentlySlowedGPU.Clear();` satırını `ApplyAuraEffect` içinden **sil** (GPU bloğunun hemen üstündeki satır).
+`_currentlySlowedGPU.Clear();` satırını `ApplyAuraEffect` içinden **sil**, ve metodun sonundaki Frost reset bloğunu (`_previouslySlowedGPU` döngüsü + swap) tamamen **sil**.
 
-`ApplyAuraEffect` sonundaki Frost reset bloğunu tamamen **sil**:
+`using System.Collections.Generic;` **kalır** — `_gpuProxyBuffer` hâlâ kullanıyor.
 
-```csharp
-        // Frost slow reset: onceki tick'te slow olup bu tick'te aura disinda kalan GPU dusmanlar
-        if (_data.auraType == AuraType.Frost && _data.slowPercentage > 0)
-        {
-            foreach (int gpuIndex in _previouslySlowedGPU)
-            {
-                if (!_currentlySlowedGPU.Contains(gpuIndex))
-                {
-                    // Aura disina cikti — hizi normale dondur
-                    if (EnemyGPUManager.Instance != null)
-                        EnemyGPUManager.Instance.SetSpeedMultiplier(gpuIndex, 1f);
-                }
-            }
-
-            // Swap: mevcut set → onceki set
-            var temp = _previouslySlowedGPU;
-            _previouslySlowedGPU = _currentlySlowedGPU;
-            _currentlySlowedGPU = temp;
-        }
-```
-
-`using System.Collections.Generic;` **kalır** — `_gpuProxyBuffer` hâlâ `List<EnemyProxy>` kullanıyor.
-
-- [ ] **Step 3: SLOW_REAPPLY_DURATION > tickRate olduğunu doğrula**
-
-`Aura.asset`'in `tickRate` değerini oku:
+- [ ] **Step 7: SLOW_REAPPLY_DURATION > tickRate olduğunu doğrula**
 
 ```bash
 grep -n "tickRate\|slowPercentage\|slowDuration\|auraType" Assets/Resources/PlayerAttacks/Aura.asset
 ```
 
-Beklenen: `tickRate` < `0.75`. Değilse `SLOW_REAPPLY_DURATION`'ı `tickRate * 1.5f`'e karşılık gelen bir sabite yükselt ve yorumda gerekçesini yaz.
+Beklenen: `tickRate` < `0.75`. Değilse sabiti `tickRate`'in ~1.5 katına yükselt ve yorumda gerekçesini yaz.
 
-- [ ] **Step 4: Başka GPU hız yazıcısı kalmadığını kanıtla**
+- [ ] **Step 8: Başka GPU hız yazıcısı kalmadığını kanıtla**
 
 ```bash
 grep -rn "SetSpeedMultiplier" Assets/meuthings/Scripts/
 ```
 
-Beklenen çıktı **tam olarak** şu dört satır (başka hiçbir çağrı olmamalı):
-- `Enemy/EnemyProxy.cs` — `SetSpeedMultiplier` metod tanımı ve içindeki `EnemyGPUManager.Instance.SetSpeedMultiplier` çağrısı
-- `Enemy/EnemyGPUManager.cs` — `SetSpeedMultiplier` metod tanımı
-- `Enemy/EnemySlowSystem.cs` — `proxy.SetSpeedMultiplier(1f - pct)` ve `proxy.SetSpeedMultiplier(1f)`
+Beklenen: yalnız `Enemy/EnemyProxy.cs` (tanım + iç çağrı), `Enemy/EnemyGPUManager.cs` (tanım), `Enemy/EnemySlowSystem.cs` (iki yazım). Başka dosyada çağrı çıkarsa o da bu görevin kapsamındadır.
 
-Başka bir dosyada çağrı çıkarsa o da bu görevin kapsamındadır — `EnemySlowSystem.ApplySlow`'a çevir.
+- [ ] **Step 9: Derle ve testleri koştur**
 
-- [ ] **Step 5: Derle ve testleri koştur**
+`refresh_unity` → `read_console` (0 error) → `run_tests`.
+Beklenen: 0 error, **73/73 PASS**.
 
-`refresh_unity` → `read_console` (0 error) → `run_tests` (EditMode).
-Beklenen: 0 error, **67/67 PASS** (bu görev test eklemez).
+- [ ] **Step 10: Playmode doğrulama**
 
-- [ ] **Step 6: Playmode duman testi**
+`execute_code` ile bir GPU düşman spawn et ve şu sırayı uygula:
 
-`execute_code` ile playmode'da: bir GPU düşman spawn et, `EnemySlowSystem.ApplySlow(proxy, 0.5f, 5f)` uygula, sonra aura tick'ini simüle etmek için `EnemySlowSystem.ApplySlow(proxy, 0.25f, 0.75f)` uygula, `EnemySlowSystem.ActiveSlowCount` ve tablodaki etkin yüzdeyi oku.
-Beklenen: kayıt sayısı **1** (iki kayıt değil), etkin yüzde **0.5** (zayıf aura güçlü totem slow'unu EZMEZ — `SlowTable` max alır).
-Bu, düzeltmenin asıl amacının kanıtıdır.
+| Adım | Beklenen |
+|---|---|
+| `ApplySlow(proxy, Tower, 0.5f, 5f)` → `ActiveSlowCount` | **1** |
+| `ApplySlow(proxy, PlayerAura, 0.25f, 0.75f)` → `ActiveSlowCount` | **2** (iki kanal) |
+| etkin yüzde (reflection ile `TryGetSlow`) | **0.5** — zayıf aura güçlü slow'u EZMEZ |
+| `DespawnEnemy(proxy.gpuIndex)` → `ActiveSlowCount` | **0** (iki kanal da silinir) |
 
-- [ ] **Step 7: Commit**
+- [ ] **Step 11: Commit**
 
 ```bash
-git add Assets/meuthings/Scripts/Combat/Attacks/PassiveAoE/PassiveAoEAttackBehaviour.cs
+git add Assets/meuthings/Scripts/FusionCore/SlowTable.cs \
+        Assets/meuthings/Tests/EditMode/SlowTableTests.cs \
+        Assets/meuthings/Scripts/Enemy/EnemySlowSystem.cs \
+        Assets/meuthings/Scripts/Combat/Attacks/PassiveAoE/PassiveAoEAttackBehaviour.cs
 git commit -F - <<'EOF'
-faz6: unify player slow aura into EnemySlowSystem
+faz6: channel SlowTable and unify player aura into EnemySlowSystem
 
 Frost aurasi GPU'ya dogrudan SetSpeedMultiplier yaziyordu; SET semantigi
 oldugu icin totem slow'u ile birbirini eziyordu (canli bug, Aura.asset
-slowPercentage 0.25 dagitilmis). Surekli aura artik tick basina kisa
-sureli EnemySlowSystem.ApplySlow olarak yaziliyor; elle tutulan reset
-defteri silindi. SlowTable artik GPU hizinin tek yazicisi.
+slowPercentage 0.25 dagitilmis).
+
+Aurayi oldugu gibi SlowTable'a baglamak yetmezdi: tek kayitli model
+buyukluk ile omru birlestirdigi icin surekli yenilenen zayif aura,
+guclu kule slow'unun suresini suresiz uzatiyordu. SlowTable artik
+kanalli (Tower / PlayerAura) — her kaynak kendi suresini tutuyor,
+etkin yuzde maksimumdan turetiliyor.
+
+Tick sozlesmesi degisti: "silinen" degil "etkin yuzdesi degisen"
+anahtarlari bildiriyor; EnemySlowSystem korukorune 1f yazmak yerine
+yeni etkin degeri okuyor. Mevcut 7 SlowTable testi degismeden geciyor.
 
 Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
 EOF
@@ -626,7 +987,7 @@ namespace Shaman.FusionCore
 - [ ] **Step 4: Testlerin geçtiğini doğrula**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests` (EditMode).
-Beklenen: **86/86 PASS** (67 mevcut + 19 yeni).
+Beklenen: **93/93 PASS** (73 mevcut + 19 yeni).
 
 - [ ] **Step 5: Commit**
 
@@ -783,7 +1144,7 @@ Beklenen: her `EnemySlowSystem.X` satırının hemen ardından karşılık gelen
 - [ ] **Step 3: Derle ve testleri koştur**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests`.
-Beklenen: 0 error, **86/86 PASS**.
+Beklenen: 0 error, **93/93 PASS**.
 
 - [ ] **Step 4: Playmode sızıntı testi**
 
@@ -819,7 +1180,7 @@ EOF
 
 **Interfaces:**
 - Consumes: `EnemyDotSystem.ApplyDot` (Task 3), `Shaman.FusionCore.DotChannel` (Task 2), mevcut `ApplySplashDamage(Vector3, float, float)`, mevcut `ownerTower.AddMana(float)`
-- Produces: `TowerAttackData` üzerinde `starAoeRadius`, `starAoeDamageMultiplier`, `starBleedDps`, `starBleedDuration`, `starManaOnKill`, `starBonusTargets`, `starBonusTargetDamageMultiplier` alanları — Task 8 bu alanları asset'lerde doldurur.
+- Produces: `TowerAttackData` üzerinde `starAoeRadius`, `starAoeDamageMultiplier`, `starBleedDps`, `starBleedDuration`, `starManaOnKill`, `starBonusTargets`, `starBonusTargetDamageMultiplier` alanları — **bu görevin Step 7'si** bu alanları asset'lerde doldurur (Tengri hariç; o Task 8'de).
 
 - [ ] **Step 1: TowerAttackData'ya yıldız efekt bloğunu ekle**
 
@@ -919,7 +1280,40 @@ EOF
 
 - [ ] **Step 3: CPU vuruş yolunu aynı efektlerle hizala**
 
-`HandleImpact` içinde, `primaryEnemy.TakeDamage(damage);` satırından hemen sonra `bool killedByThisHit` türet ve mevcut mana-siphon dalını onunla değiştir. `HandleImpact` metodunun `primaryEnemy.TakeDamage(damage);` satırından sonraki gövdesini şununla değiştir:
+CPU yolu da GPU yolu gibi **bonus hedefi ayırt etmek zorundadır**. Şu an `FireProjectile(target, true)` çağrısındaki bayrak yalnız yerel `isSplitDamage`'tır ve `HandleImpact`'e hiç ulaşmaz — bu hâliyle bir CPU bonus vuruşu frenzy yığını üretir, Hüma manası öder ve Semrük patlaması tetikler. Önce bayrağı zincirden geçir:
+
+`FireProjectile` imzası ve callback'i:
+
+```csharp
+    private void FireProjectile(Transform target, bool isBonusTarget = false)
+    {
+        // ... (govde ayni)
+        float damage = GetEffectiveDamage();
+        if (isBonusTarget)
+        {
+            damage *= BonusTargetDamageMultiplier;
+        }
+```
+
+ve impact callback'i:
+
+```csharp
+            System.Action onImpact = () =>
+            {
+                HandleImpact(target, finalDamage, capturedEnemy, isBonusTarget);
+            };
+```
+
+`HandleImpact` imzası:
+
+```csharp
+    private void HandleImpact(Transform target, float damage, Enemy cachedEnemy = null,
+        bool isBonusTarget = false)
+```
+
+(Ek hedef çağrıları `FireProjectile(target, true)` zaten `true` geçiyor — parametre adı `isSplitDamage`'tan `isBonusTarget`'a döndüğü için çağrı yerleri değişmez.)
+
+Ardından `HandleImpact` metodunun `primaryEnemy.TakeDamage(damage);` satırından sonraki gövdesini şununla değiştir:
 
 ```csharp
         // Enemy.TakeDamage de senkron: IsDead hemen guncellenir.
@@ -938,8 +1332,9 @@ EOF
             TowerDamageCoordinator.Instance.ConfirmDamage(primaryEnemy, damage);
         }
 
-        // Hüma: öldüren vuruşta mana iadesi
-        if (_data.starManaOnKill > 0f && killedByThisHit)
+        // Hüma: öldüren vuruşta mana iadesi. Ek hedefte YOK — mermi başına tek iade
+        // (GPU yolundaki !isBonusTarget koşuluyla birebir aynı).
+        if (!isBonusTarget && _data.starManaOnKill > 0f && killedByThisHit)
         {
             ownerTower.AddMana(_data.starManaOnKill);
         }
@@ -950,8 +1345,8 @@ EOF
             ownerTower.AddMana(ownerTower.ManaPerKill);
         }
 
-        // Semrük: AoE patlama
-        if (_data.starAoeRadius > 0f)
+        // Semrük: AoE patlama. Ek hedefte tetiklenmez.
+        if (!isBonusTarget && _data.starAoeRadius > 0f)
         {
             ApplySplashDamage(target.position, damage * _data.starAoeDamageMultiplier, _data.starAoeRadius);
         }
@@ -1077,24 +1472,16 @@ GPU ek hedef çağrılarına bonus bayrağını ve hasar oranını geçir. Her i
             };
 ```
 
-CPU ek hedeflerinde `FireProjectile(target, true)` zaten `ownerTower.SplitDamageMultiplier` uyguluyor; `isSplitDamage` dalını yıldız oranını da kapsayacak biçimde güncelle:
-
-```csharp
-        float damage = GetEffectiveDamage();
-        if (isSplitDamage)
-        {
-            damage *= BonusTargetDamageMultiplier;
-        }
-```
+CPU ek hedef hasarı Step 3'te `isBonusTarget` parametresiyle zaten `BonusTargetDamageMultiplier`'a bağlandı — burada ek bir değişiklik gerekmez.
 
 - [ ] **Step 5: Derle ve testleri koştur**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests`.
-Beklenen: 0 error, **86/86 PASS** (bu görev test eklemez — davranış Unity'ye bağımlı, playmode'da doğrulanır).
+Beklenen: 0 error, **93/93 PASS** (bu görev test eklemez — davranış Unity'ye bağımlı, playmode'da doğrulanır).
 
 - [ ] **Step 6: Split-damage regresyon kontrolü (ZORUNLU)**
 
-Bu görevin en riskli değişikliği `if (isSplitDamage && ownerTower.HasMultiTarget)` → `if (isSplitDamage)` geçişidir. `_splitDamageMultiplier` varsayılanı **0.75**, `starBonusTargetDamageMultiplier` varsayılanı **0.6** — yanlış birleştirme yıldız olmayan her multi-target kulesini %20 zayıflatır.
+Bu görevin en riskli değişikliği `if (isSplitDamage && ownerTower.HasMultiTarget)` → `if (isBonusTarget)` geçişidir. `_splitDamageMultiplier` varsayılanı **0.75**, `starBonusTargetDamageMultiplier` varsayılanı **0.6** — yanlış birleştirme yıldız olmayan her multi-target kulesini %20 zayıflatır.
 
 `execute_code` ile doğrula: yıldız alanları sıfır olan bir kuleye multi-target upgrade uygula, `BonusTargetDamageMultiplier`'ı reflection ile oku.
 
@@ -1303,10 +1690,10 @@ public interface ITowerIdentityModifier
         if (!isBonusTarget) ownerTower.NotifyAttackDamageDealt();
 ```
 
-`HandleImpact` içinde, `bool killedByThisHit = primaryEnemy.IsDead;` satırının **hemen altına** aynı satırı ekle (CPU yolunda `isBonusTarget` kavramı yok, koşulsuz):
+`HandleImpact` içinde, `bool killedByThisHit = primaryEnemy.IsDead;` satırının **hemen altına** aynı koşullu satırı ekle — CPU yolu da bonus hedefi ayırt eder (Task 4 Step 3'te bayrak zincirden geçirildi):
 
 ```csharp
-        ownerTower.NotifyAttackDamageDealt();
+        if (!isBonusTarget) ownerTower.NotifyAttackDamageDealt();
 ```
 
 > **Yığın tanımı (bağlayıcı):** bir frenzy yığını = ana hedefe uygulanan bir hasar olayı. Çok mermili salvoda mermi başına bir yığın (her biri hasar uyguladığı için). Ek hedeflerde yığın yok.
@@ -1467,7 +1854,7 @@ Mekaniğin kendi görevinde etkinleştirilmesi zorunludur — aksi halde Step 8 
 - [ ] **Step 7: Derle ve testleri koştur**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests`.
-Beklenen: 0 error, **86/86 PASS**.
+Beklenen: 0 error, **93/93 PASS**.
 
 - [ ] **Step 8: Playmode doğrulama (deterministik — zaman gerektirmez)**
 
@@ -1657,7 +2044,7 @@ Task 5'te yazılan `ConfigureIdentityComponents` metodunun **sonuna**, frenzy bl
 - [ ] **Step 6: Derle ve testleri koştur**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests`.
-Beklenen: 0 error, **86/86 PASS**.
+Beklenen: 0 error, **93/93 PASS**.
 
 - [ ] **Step 7: Playmode doğrulama (deterministik)**
 
@@ -1700,6 +2087,7 @@ EOF
 **Files:**
 - Create: `Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningData.cs`
 - Create: `Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningAttack.cs`
+- Create: `Assets/meuthings/Scripts/Utils/PooledVFXAutoReturn.cs`
 - Modify: `Assets/meuthings/Scripts/Building/Tower.cs` (`ConfigureAttackBehaviours` — tip eşleme)
 - Modify: `CLAUDE.md` (satır 30 — kural kapsamı)
 
@@ -1904,8 +2292,11 @@ public class TowerChainLightningAttack : TowerAttackBehaviour
             ? Quaternion.LookRotation(delta)
             : Quaternion.identity;
 
-        // Havuzdan al — Instantiate YASAK (CLAUDE.md). Prefab kendini havuza iade
-        // etmelidir (sureli auto-return); bu davranis Step 5'te dogrulanir.
+        // Havuzdan al — Instantiate YASAK (CLAUDE.md).
+        // IADE SORUMLULUGU PREFAB'DADIR: SimpleObjectPool.SpawnFromPool yalnizca
+        // SetActive(true) yapar, sureli iade PLANLAMAZ. Prefab uzerinde
+        // PooledVFXAutoReturn olmazsa her sicrama havuzdan bir obje alir ve
+        // hicbir zaman geri vermez (sizinti). Task 8 Step 1 bunu kurar.
         SimpleObjectPool.Instance.SpawnFromPool(_data.jumpVFXPrefab, mid, rot);
     }
 
@@ -1922,7 +2313,69 @@ public class TowerChainLightningAttack : TowerAttackBehaviour
 
 > **Bağlayıcı tasarım istisnası (Codex review #3):** `Tower` kimlik dönüşümünde `_appliedUpgrades`'i yeni davranışlara yeniden oynatır. `TowerProjectileAttack` splash/pierce/multi-target/mana-siphon efektlerini kendi impact hattında tüketir; `TowerChainLightningAttack` bunlardan yalnız **mana siphon**'u tüketir. Diğer üçü zincir yıldırımda **kasıtlı olarak uygulanmaz**: zincir zaten çok hedeflidir, üzerine splash + pierce + multi-target binmesi hasarı çarpan çarpan katlar. Bu sessiz bir eksiklik değil, kayda geçmiş bir istisnadır; Step 5'te doğrulanır ve Task 9'da Omurga #23 olarak roadmap'e yazılır.
 
-- [ ] **Step 4: ConfigureAttackBehaviours'a ikinci dalı ekle**
+- [ ] **Step 4: Kendini havuza iade eden VFX bileşenini yaz**
+
+`SimpleObjectPool.SpawnFromPool` yalnız pozisyon yazıp `SetActive(true)` yapar (`SimpleObjectPool.cs:131-152`) — süreli iade planlamaz, `IPoolable` de planlamaz. Oyuncunun zincir saldırısı bu sorunu `ChainAttackBehaviour.ReturnVFXToPool` ile kendi içinde çözmüş; kule tarafında böyle bir mekanizma yok.
+
+İade sorumluluğunu **VFX objesinin kendisine** vermek, saldırı component'ine vermekten üstündür: kimlik dönüşümünde `ConfigureAttackBehaviours` davranışları `Destroy` eder ve üzerlerindeki coroutine'ler ölür — uçan VFX havuza dönmeden kalır.
+
+`Assets/meuthings/Scripts/Utils/PooledVFXAutoReturn.cs`:
+
+```csharp
+using UnityEngine;
+
+/// <summary>
+/// Havuzdan çıkan kısa ömürlü VFX'i süresi dolunca havuza geri verir.
+///
+/// Neden objenin ÜZERİNDE: SimpleObjectPool.SpawnFromPool iade planlamaz ve
+/// spawn eden component (ör. TowerChainLightningAttack) kimlik dönüşümünde
+/// Destroy edilebilir — onun coroutine'ine bağlanan iade kaybolurdu.
+///
+/// Havuz anahtarı prefab.name olduğu için obje adı DEĞİŞTİRİLMEMELİ.
+/// </summary>
+[DisallowMultipleComponent]
+public class PooledVFXAutoReturn : MonoBehaviour
+{
+    [Tooltip("Spawn'dan kaç saniye sonra havuza dönsün.")]
+    [SerializeField] private float _lifetime = 0.35f;
+
+    private float _returnAt;
+
+    private void OnEnable()
+    {
+        // Havuzdan her cikista sifirlanir
+        _returnAt = Time.time + _lifetime;
+    }
+
+    private void Update()
+    {
+        if (Time.time < _returnAt) return;
+
+        if (SimpleObjectPool.Instance != null)
+            SimpleObjectPool.Instance.ReturnToPool(gameObject);
+        else
+            gameObject.SetActive(false);   // havuz yoksa en azindan gizle
+    }
+}
+```
+
+- [ ] **Step 5: Tengri'nin upgrade istisnasını deterministik olarak doğrula**
+
+Step 3'teki "splash/pierce/multi-target zincire uygulanmaz, mana siphon uygulanır" istisnası **kayda geçmiş bir karardır** — sessiz bir eksiklik olmadığını kanıtlamak gerekir. EditMode testleri bu davranışı kapsamaz (hepsi saf mantık).
+
+`execute_code` ile, Tengri kimliği kurulduktan sonra (Task 8'den SONRA çalıştırılır — burada adım olarak yazılır, Task 9 Step 1'de koşulur):
+
+| Uygulanan upgrade | Ölçüm | Beklenen |
+|---|---|---|
+| yok (taban) | tek periyotta hasar alan düşman sayısı | `1 + chainJumps` = **4** |
+| splash | aynı ölçüm | **4** (değişmedi) |
+| pierce | aynı ölçüm | **4** (değişmedi) |
+| multi-target | aynı ölçüm | **4** (değişmedi) |
+| mana siphon | zincir bir düşmanı öldürdüğünde `tower.CurrentMana` | **artmış** |
+
+İlk dört satır istisnanın gerçekten uygulandığını, son satır mana siphon'un bilinçli olarak dahil edildiğini kanıtlar.
+
+- [ ] **Step 6: ConfigureAttackBehaviours'a ikinci dalı ekle**
 
 `Tower.ConfigureAttackBehaviours` içindeki `foreach` gövdesini değiştir. Mevcut:
 
@@ -1963,18 +2416,20 @@ Yeni:
             }
 ```
 
-- [ ] **Step 5: Derle ve testleri koştur**
+- [ ] **Step 7: Derle ve testleri koştur**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests`.
-Beklenen: 0 error, **86/86 PASS**.
+Beklenen: 0 error, **93/93 PASS**.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 8: Commit**
 
 ```bash
 git add Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningData.cs \
         Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningData.cs.meta \
         Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningAttack.cs \
         Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningAttack.cs.meta \
+        Assets/meuthings/Scripts/Utils/PooledVFXAutoReturn.cs \
+        Assets/meuthings/Scripts/Utils/PooledVFXAutoReturn.cs.meta \
         Assets/meuthings/Scripts/Building/Tower.cs \
         CLAUDE.md
 git commit -F - <<'EOF'
@@ -2000,6 +2455,7 @@ EOF
 
 **Files:**
 - Replace: `Assets/meuthings/Data/TowerAttacks/Stars/Tengri_Yildirim.asset`
+- Replace: `Assets/meuthings/Data/TowerAttacks/Stars/Tengri_Yildirim.asset.meta` ← **GUID burada yaşar; unutulursa referans kırılır**
 - Modify: `Assets/Resources/TowerData/Tengri.asset`
 
 **Interfaces:**
@@ -2018,20 +2474,21 @@ EOF
 | `Tengri_Yildirim` | `damageFalloffPerJump` | `0.7` | placeholder |
 | `Tengri_Yildirim` | `jumpVFXPrefab` | **Step 1'de seçilir** | zorunlu — boşsa yıldırım görünmez |
 
-- [ ] **Step 1: Tengri için havuz uyumlu bir zincir VFX prefabı seç**
+- [ ] **Step 1: Zincir VFX prefabını havuza iade eder hâle getir**
 
-`jumpVFXPrefab` boş bırakılırsa `SpawnJumpVFX` sessizce hiçbir şey yapmaz ve Tengri **görünmez** olur — Task 9 sıçramayı görmeyi bekliyor.
+`jumpVFXPrefab` boş bırakılırsa `SpawnJumpVFX` sessizce hiçbir şey yapmaz ve Tengri **görünmez** olur. Ama prefabı öylece atamak da yetmez: `SimpleObjectPool` süreli iade planlamadığı için her sıçrama havuzdan bir obje alıp geri vermez → **kalıcı sızıntı**.
 
-Eski `Tengri_Yildirim.visualPrefab` bir mermi prefabıdır (`ArcProjectileController` ister ve `Fire()` ile başlatılmadan kendini havuza iade etmez) → **doğrudan yeniden kullanılamaz**.
-
-Aday havuzlanmış VFX prefablarını listele:
+1. Zincir VFX prefabını bul:
 
 ```bash
-grep -rln "IPoolable" Assets/meuthings/Scripts/ | head
-grep -rn "visualPrefab\|auraVFXPrefab" Assets/Resources/PlayerAttacks/*.asset | head
+grep -rl "ChainLighting" Assets --include=*.prefab
 ```
 
-Seçim ölçütü: prefab `IPoolable` uyguluyor **ve** kendini süreli olarak havuza iade ediyor (`ReturnToPool` çağıran bir bileşeni var). Uygun prefab yoksa mevcut bir kısa ömürlü impact/nova VFX prefabı kullanılır. Seçilen prefabın adını ve iade mekanizmasını commit mesajına yaz.
+2. Prefaba Task 7 Step 4'te yazılan `PooledVFXAutoReturn` bileşenini ekle, `_lifetime = 0.35` yap (`execute_code` + `PrefabUtility`).
+3. Particle system'in `looping` bayrağını **kapat** — döngüsel sistem obje havuza dönene kadar yayım yapmaya devam eder.
+4. Prefabı Step 2'de `Tengri_Yildirim.jumpVFXPrefab` alanına ata.
+
+> Uygun bir `ChainLighting` prefabı yoksa kısa ömürlü bir impact/nova VFX prefabı kullanılabilir — **aynı iki koşul** geçerlidir: `PooledVFXAutoReturn` eklenmiş ve döngüsel yayım kapalı. Seçilen prefabın adını commit mesajına yaz.
 
 - [ ] **Step 2: Tengri_Yildirim'i yeni tipe çevir**
 
@@ -2043,7 +2500,29 @@ Seçim ölçütü: prefab `IPoolable` uyguluyor **ve** kendini süreli olarak ha
 4. `Tengri.asset`'in `attacks` listesindeki referansı yeniye bağla (GUID değişti; bu adım atlanamaz).
 5. `AssetDatabase.SaveAssets()`.
 
-- [ ] **Step 3: Referans bütünlüğünü doğrula**
+> **KRİTİK — `.meta` dosyası:** `DeleteAsset` + `CreateAsset` Unity'ye **yeni bir GUID** ürettirir ve bu GUID `Tengri_Yildirim.asset.meta` içinde yaşar. `.meta` commit'e dahil edilmezse temiz bir checkout'ta `.meta` eski GUID'i taşır, `Tengri.asset` ise yenisine bakar → **kırık referans, sessiz missing-reference**. Step 5'in `git add` listesinde `.meta` mutlaka olmalıdır.
+
+- [ ] **Step 3: GUID ve referans bütünlüğünü doğrula**
+
+Önce dosya sisteminde:
+
+```bash
+grep -n "guid" Assets/meuthings/Data/TowerAttacks/Stars/Tengri_Yildirim.asset.meta
+grep -n "guid" Assets/Resources/TowerData/Tengri.asset
+```
+
+`.meta`'daki GUID, `Tengri.asset`'in `attacks` girdisindeki GUID ile **aynı** olmalı.
+
+Commit'ten SONRA, staged içerik üzerinde tekrar doğrula (asıl kırılma buradaydı):
+
+```bash
+git show HEAD:Assets/meuthings/Data/TowerAttacks/Stars/Tengri_Yildirim.asset.meta | grep guid
+git show HEAD:Assets/Resources/TowerData/Tengri.asset | grep guid
+```
+
+İkisi eşleşmiyorsa commit hatalıdır — `.meta` eksik kalmıştır.
+
+Ardından Unity tarafında:
 
 `execute_code` ile 10 yıldız `TowerData`'sını yükle ve her birinin `attacks` listesinde null olmayan en az 1 giriş olduğunu doğrula:
 
@@ -2058,12 +2537,13 @@ Beklenen: 10/10 geçerli. Ayrıca:
 - [ ] **Step 4: Derle ve testleri koştur**
 
 `refresh_unity` → `read_console` (0 error, **0 missing-script / missing-reference uyarısı**) → `run_tests`.
-Beklenen: 0 error, **86/86 PASS**.
+Beklenen: 0 error, **93/93 PASS**.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add Assets/meuthings/Data/TowerAttacks/Stars/Tengri_Yildirim.asset \
+        Assets/meuthings/Data/TowerAttacks/Stars/Tengri_Yildirim.asset.meta \
         Assets/Resources/TowerData/Tengri.asset
 git commit -F - <<'EOF'
 faz6: migrate Tengri attack asset to chain lightning type
@@ -2098,12 +2578,16 @@ EOF
 | Kök Böri | tek atışta hasar alan düşman sayısı | 3 (1 ana + 2 bonus) |
 | Tengri | tek periyot sonrası hasar alan düşman sayısı (5 düşman kümesinde) | 1 + `chainJumps` = **4** |
 
+Ayrıca **Task 7 Step 5'teki upgrade istisna matrisini burada koştur** — splash/pierce/multi-target uygulandığında zincir kurban sayısının **4'te kaldığını**, mana siphon'un ise zincir öldürmesinde mana ödediğini doğrula.
+
 > **Zaman kısıtı (kayda geçmiş):** MCP playmode `Time.time`'ı ilerletmez. Mermi uçuş süresi gerektiren ölçümler (Semrük, Hüma, Kök Böri) `arcController` çağrısını beklemek yerine `HandleProxyImpact`'i reflection ile **doğrudan** çağırarak yapılır — impact hattı test edilir, uçuş animasyonu değil. Tengri mermi kullanmadığı için `TryAttack` doğrudan çağrılabilir; `_nextScanTime` de reflection ile sıfırlanır. Bu bir kısayol değil, donmuş zaman altında tek deterministik yoldur ve sınırı Step 3'ün insan turu kapatır.
 
 - [ ] **Step 2: Sızıntı soak testi (Kabul kriteri 2)**
 
 `execute_code` ile: 200 GPU düşman spawn et, hepsine `EnemyDotSystem.ApplyDot(..., Bleed, 5f, 2f)` ve `EnemySlowSystem.ApplySlow(..., 0.3f, 2f)` uygula, sayaçları oku, sonra hepsini `DespawnEnemy` ile kaldır ve tekrar oku.
 Beklenen: sırasıyla **200 / 200**, ardından **0 / 0**.
+
+**Zincir VFX havuz sızıntısı (Codex re-review):** ayrıca Tengri'yi 20 periyot boyunca çalıştır ve `ChainLighting` havuzunun aktif obje sayısını başta/sonda oku. `PooledVFXAutoReturn` çalışıyorsa sayı sabit kalır; çalışmıyorsa periyot × sıçrama kadar büyür.
 
 - [ ] **Step 3: İnsan turu (kullanıcı yapar — MCP ile yapılamaz)**
 
@@ -2124,7 +2608,7 @@ Zaman gerektiren veya görsel olan maddeler:
 
 `docs/superpowers/plans/2026-07-20-fusion-roadmap.md`:
 - Faz 6 durumunu **DONE** yap.
-- Log girdisi ekle: commit aralığı, test sayısı (86/86), açık kalan Minor'lar, Codex review bulgularının durumu.
+- Log girdisi ekle: commit aralığı, test sayısı (93/93), açık kalan Minor'lar, Codex review bulgularının durumu.
 - Yeni omurga kararlarını **listenin sonuna** ekle (Faz 5'te #19'a kadar gelinmişti):
   - **#20** — Süreli hasar tek merkezden yönetilir (`EnemyDotSystem` + saf `DotTable`); kanal başına en güçlü dps kazanır, süre yenilenir, yığmaz. Kule kendi DoT coroutine'ini tutmaz.
   - **#21** — GPU düşman hızını yazan tek yer `EnemySlowSystem`'dir. Sürekli auralar "kalıcı SET" değil "tick başına kısa süreli apply" modelini kullanır.
@@ -2160,8 +2644,9 @@ EOF
 3a. **Kimlik buff'ı stack değişiminde hayatta kalıyor:** ayin sürerken `RecalculateStack` çağrılan bir Kam hâlâ `1.4` hasar çarpanı gösteriyor (Task 6 Step 7).
 3b. **Kimlikler birbirini ezmiyor:** iki `ITowerIdentityModifier` kayıtlıyken birinin devre dışı kalması diğerinin katkısını düşürmüyor (Task 5 Step 8).
 4. **Artık-modifier'lı formlar çalışıyor:** "Semrük + saldırı hızı" (§8 satır 2) hem AoE patlamayı hem `StackCooldownMultiplier` bonusunu taşıyor — yıldız efektleri attack data'dan, modifier'lar stack'ten geldiği için iki yol birbirine karışmıyor.
+4a. **Slow kaynakları birbirinin ömrünü uzatmıyor:** sürekli yeniden uygulanan oyuncu aurası, güçlü bir kule slow'unun süresini uzatamıyor — kanallar bağımsız (Task 1 Step 1 regresyon testi).
 5. **Slow tek yazıcı:** `grep -rn "SetSpeedMultiplier" Assets/meuthings/Scripts/` çıktısında `EnemyProxy`, `EnemyGPUManager`, `EnemySlowSystem` dışında dosya yok.
-6. **Regresyon yok:** derleme 0 error, EditMode **86/86 PASS**, mevcut (yıldız olmayan) kulelerin davranışı değişmemiş. Özellikle: multi-target upgrade'li yıldız olmayan kule ek hedef hasarını **0.75** oranında uygulamaya devam ediyor (Task 4 Step 6) — `starBonusTargetDamageMultiplier` varsayılanı sızmıyor.
+6. **Regresyon yok:** derleme 0 error, EditMode **93/93 PASS**, mevcut (yıldız olmayan) kulelerin davranışı değişmemiş. Özellikle: multi-target upgrade'li yıldız olmayan kule ek hedef hasarını **0.75** oranında uygulamaya devam ediyor (Task 4 Step 6) — `starBonusTargetDamageMultiplier` varsayılanı sızmıyor.
 
 ## Riskler ve Bilinen Sınırlar
 
@@ -2171,5 +2656,6 @@ EOF
 - **`TowerDamageCoordinator` GPU'yu kapsamıyor.** Kök Böri ve Tengri çok hedefli GPU hasarı uygular ama koordinatör yalnız CPU `Enemy` üzerinde claim tutar — aşırı-öldürme koordinasyonu GPU'da zaten yoktu, bu faz durumu değiştirmiyor. Mevcut bir eksik, yeni bir regresyon değil.
 - **Tengri mana akışı.** Periyot başına bir kez `ConsumeResource` çağrılır; sıçrama sayısından bağımsızdır. Kasıtlı — sıçrama başına mana Tengri'yi kullanılamaz kılardı.
 - **Frenzy sönümü kademesizdir.** `frenzyDuration` dolunca bonus 0'a düşer (doğrusal azalma değil). Basit ve okunur; playtest kademeli sönüm isterse Faz 9'da eklenir.
+- **Zincir VFX'inin havuza iadesi prefabın sorumluluğudur.** `SimpleObjectPool.SpawnFromPool` süreli iade planlamaz; `PooledVFXAutoReturn` prefaba eklenmezse Tengri her sıçramada havuzdan obje alıp geri vermez. Task 8 Step 1 bunu kurar, Task 9 Step 2 soak ile doğrular.
 - **Zincir yıldırım splash/pierce/multi-target upgrade'lerini tüketmez.** Kayda geçmiş tasarım istisnası (Omurga #23), sessiz eksiklik değil — zincir zaten çok hedefli olduğu için üst üste binme hasarı katlardı. Mana siphon ve tüm çarpan tabanlı upgrade'ler uygulanır.
 - **Donmuş zaman altında doğrulama.** MCP playmode `Time.time`'ı ilerletmediği için mermi uçuşu gerektiren ölçümler `HandleProxyImpact` reflection çağrısıyla yapılır; frenzy sönümü ve DoT tick ritmi yalnız Task 9 Step 3'ün insan turunda görülebilir.
