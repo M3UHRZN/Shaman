@@ -27,7 +27,7 @@ MonoBehaviour:
     goldCost: 60
     soulCost: 0
     itemCosts: []
-    uiPosition: {x: -110, y: 0}
+    uiPosition: {x: -386.11108, y: -302.0707}
   - nodeId: totem_umay
     displayName: Umay
     description: Umay totemini insa edilebilir yapar.
@@ -43,7 +43,7 @@ MonoBehaviour:
     goldCost: 120
     soulCost: 0
     itemCosts: []
-    uiPosition: {x: 110, y: 0}
+    uiPosition: {x: 225.55557, y: -301.11115}
   - nodeId: izin_kat2
     displayName: 2. Kat Izni
     description: Totem yiginini 2. kata cikarmaya izin verir.
@@ -60,7 +60,7 @@ MonoBehaviour:
     goldCost: 200
     soulCost: 1
     itemCosts: []
-    uiPosition: {x: 0, y: 170}
+    uiPosition: {x: -77.77778, y: -91.1111}
   - nodeId: yildiz_semruk
     displayName: Semruk
     description: Semruk yildiz kimligini uyandirir.
@@ -76,7 +76,7 @@ MonoBehaviour:
     goldCost: 300
     soulCost: 1
     itemCosts: []
-    uiPosition: {x: -550, y: 340}
+    uiPosition: {x: -828.8889, y: 335.55554}
   - nodeId: yildiz_tulpar
     displayName: Tulpar
     description: Tulpar yildiz kimligini uyandirir.
@@ -92,7 +92,7 @@ MonoBehaviour:
     goldCost: 300
     soulCost: 1
     itemCosts: []
-    uiPosition: {x: -330, y: 340}
+    uiPosition: {x: -562.1333, y: 342.22223}
   - nodeId: yildiz_bozkurt
     displayName: Bozkurt
     description: Bozkurt yildiz kimligini uyandirir.
@@ -108,7 +108,7 @@ MonoBehaviour:
     goldCost: 300
     soulCost: 1
     itemCosts: []
-    uiPosition: {x: -110, y: 340}
+    uiPosition: {x: -281.7, y: 311.11108}
   - nodeId: yildiz_asena
     displayName: Asena
     description: Asena yildiz kimligini uyandirir.
@@ -124,7 +124,7 @@ MonoBehaviour:
     goldCost: 300
     soulCost: 1
     itemCosts: []
-    uiPosition: {x: 110, y: 340}
+    uiPosition: {x: 195.17776, y: 340}
   - nodeId: yildiz_huma
     displayName: Huma
     description: Huma yildiz kimligini uyandirir.
@@ -140,7 +140,7 @@ MonoBehaviour:
     goldCost: 300
     soulCost: 1
     itemCosts: []
-    uiPosition: {x: 330, y: 340}
+    uiPosition: {x: 486.96664, y: 342.92926}
   - nodeId: yildiz_akana
     displayName: Ak Ana
     description: Ak Ana yildiz kimligini uyandirir.
@@ -156,7 +156,7 @@ MonoBehaviour:
     goldCost: 300
     soulCost: 1
     itemCosts: []
-    uiPosition: {x: 550, y: 340}
+    uiPosition: {x: 926.6666, y: 282.22223}
   - nodeId: izin_kat3
     displayName: 3. Kat Izni
     description: Totem yiginini 3. kata cikarmaya izin verir.
@@ -172,7 +172,7 @@ MonoBehaviour:
     goldCost: 600
     soulCost: 3
     itemCosts: []
-    uiPosition: {x: 0, y: 510}
+    uiPosition: {x: -71.428566, y: 586.26263}
   - nodeId: yildiz_tengri
     displayName: Tengri
     description: Tengri yildiz kimligini uyandirir.
@@ -189,7 +189,7 @@ MonoBehaviour:
     goldCost: 900
     soulCost: 4
     itemCosts: []
-    uiPosition: {x: -330, y: 680}
+    uiPosition: {x: -655.23804, y: 805.23804}
   - nodeId: yildiz_kokbori
     displayName: Kok Bori
     description: Kok Bori yildiz kimligini uyandirir.
@@ -206,7 +206,7 @@ MonoBehaviour:
     goldCost: 900
     soulCost: 4
     itemCosts: []
-    uiPosition: {x: -110, y: 680}
+    uiPosition: {x: -382.38095, y: 837.61896}
   - nodeId: yildiz_otuken
     displayName: Otuken Ana
     description: Otuken Ana yildiz kimligini uyandirir.
@@ -223,7 +223,7 @@ MonoBehaviour:
     goldCost: 900
     soulCost: 4
     itemCosts: []
-    uiPosition: {x: 110, y: 680}
+    uiPosition: {x: 704.76196, y: 861.9047}
   - nodeId: yildiz_kam
     displayName: Kam
     description: Kam yildiz kimligini uyandirir.
@@ -239,8 +239,8 @@ MonoBehaviour:
     goldCost: 900
     soulCost: 4
     itemCosts: []
-    uiPosition: {x: 330, y: 680}
-  lineCurvature: 0.81
-  lineWidth: 10
+    uiPosition: {x: 179.99998, y: 829.04767}
+  lineCurvature: 0.59
+  lineWidth: 8.98
   lineLockedColor: {r: 1, g: 0, b: 0, a: 0.5}
   lineUnlockedColor: {r: 0.3, g: 0.9, b: 0.4, a: 1}
