@@ -27,7 +27,8 @@ Isometric action game — tower defense mechanics, mana economy, Ritual world ev
 - Damage to GPU enemy → `proxy.TakeDamage(amount)` (never touch `proxy.currentHP`)
 - Knockback to GPU enemy → `proxy.ApplyKnockback(direction, force)`
 - VFX/projectile spawning → `SimpleObjectPool.Instance.SpawnFromPool()` (never `Instantiate`)
-- New attacks → `AttackFactory.CreateAttack(data, gameObject)` + register in `AttackFactoryRegistry`
+- New **player** attacks → `AttackFactory.CreateAttack(data, gameObject)` + register in `AttackFactoryRegistry`
+- New **tower** attacks → `TowerAttackData` alt sınıfı + `TowerAttackBehaviour` alt sınıfı + `Tower.ConfigureAttackBehaviours` tip eşlemesine dal ekle (kule tarafında fabrika YOK — oyuncu/kule sistemleri kasıtlı ayrı)
 - Always unsubscribe static events in `OnDestroy`/`OnDisable`
 - Throttle expensive Update logic with `_nextLogicUpdateTime` pattern
 - Use `sqrMagnitude` for distance comparisons

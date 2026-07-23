@@ -542,10 +542,19 @@ public class Tower : MonoBehaviour
         {
             if (attackData == null) continue;
 
+            // Kule attack tipi eslemesi (CLAUDE.md: kule tarafinda fabrika YOK —
+            // oyuncu AttackFactoryRegistry'si TowerAttackData kabul etmez).
+            // Yeni tip eklenirse buraya bir dal eklenir.
             if (attackData is TowerProjectileData projectileData)
             {
                 var component = gameObject.AddComponent<TowerProjectileAttack>();
                 component.Initialize(projectileData);
+                _attackBehaviours.Add(component);
+            }
+            else if (attackData is TowerChainLightningData chainData)
+            {
+                var component = gameObject.AddComponent<TowerChainLightningAttack>();
+                component.Initialize(chainData);
                 _attackBehaviours.Add(component);
             }
             else
