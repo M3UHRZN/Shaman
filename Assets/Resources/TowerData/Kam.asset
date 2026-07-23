@@ -35,4 +35,9 @@ MonoBehaviour:
   stackSegmentPrefab: {fileID: 5132623908443929149, guid: c5f361843bb9785468629e57075952f2, type: 3}
   manaAuraRegenPerSecond: 2
   manaAuraRadius: 6
+  frenzyAttackSpeedPerHit: 0
+  frenzyMaxBonus: 0.5
+  frenzyDuration: 3
+  ritualDamageBonus: 0.4
+  ritualAttackSpeedBonus: 0.3
   towerHeight: 1

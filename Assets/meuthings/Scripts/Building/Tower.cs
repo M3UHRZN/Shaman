@@ -453,6 +453,21 @@ public class Tower : MonoBehaviour
         {
             frenzy.enabled = false;
         }
+
+        // Kam ritual buff'i
+        TowerRitualBuff ritual = GetComponent<TowerRitualBuff>();
+        bool shouldEnableRitual = effective != null &&
+                                  (effective.ritualDamageBonus > 0f ||
+                                   effective.ritualAttackSpeedBonus > 0f);
+        if (shouldEnableRitual)
+        {
+            if (ritual == null) ritual = gameObject.AddComponent<TowerRitualBuff>();
+            ritual.enabled = true;
+        }
+        else if (ritual != null)
+        {
+            ritual.enabled = false;
+        }
     }
 
     /// <summary>

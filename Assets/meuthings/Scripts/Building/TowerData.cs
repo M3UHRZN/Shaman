@@ -61,6 +61,13 @@ public class TowerData : ScriptableObject
     [Tooltip("Son vuruştan sonra frenzy'nin tamamen söndüğü süre (saniye).")]
     public float frenzyDuration = 3f;
 
+    [Header("Kam — Ritual Buff (FUSION_DESIGN §8, satır 14)")]
+    [Tooltip("Ritual_Wave sırasında hasar bonusu (0.4 = +%40). 0 = ritual buff yok.")]
+    public float ritualDamageBonus = 0f;
+
+    [Tooltip("Ritual_Wave sırasında saldırı hızı bonusu (0.3 = +%30).")]
+    public float ritualAttackSpeedBonus = 0f;
+
     [Header("Kule Boyutu")]
     public float towerHeight = 2f;
 }
