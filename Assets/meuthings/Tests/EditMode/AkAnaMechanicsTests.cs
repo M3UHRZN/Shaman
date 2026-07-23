@@ -67,4 +67,63 @@ public class AkAnaMechanicsTests
         MutualNearestPairing.Compute(reversed, b);
         CollectionAssert.AreEqual(a, b);
     }
+
+    [Test]
+    public void PointDistance_NoktaSegmentUzerinde_Sifirdir()
+        => Assert.AreEqual(0f, SegmentMath.PointToSegmentDistanceSquared(2f, 0f, 0f, 0f, 4f, 0f), 1e-5f);
+
+    [Test]
+    public void PointDistance_UcunDisinda_EnYakinUcuKullanir()
+        => Assert.AreEqual(4f, SegmentMath.PointToSegmentDistanceSquared(6f, 0f, 0f, 0f, 4f, 0f), 1e-5f);
+
+    [Test]
+    public void SegmentDistance_KesisenSegmentler_Sifirdir()
+        => Assert.AreEqual(0f, SegmentMath.SegmentToSegmentDistanceSquared(
+            0f, 0f, 4f, 0f, 2f, -2f, 2f, 2f), 1e-5f);
+
+    [Test]
+    public void SegmentDistance_ParalelSegmentler_DogruKareMesafeyiDoner()
+        => Assert.AreEqual(9f, SegmentMath.SegmentToSegmentDistanceSquared(
+            0f, 0f, 4f, 0f, 0f, 3f, 4f, 3f), 1e-5f);
+
+    [Test]
+    public void Shield_BesMermiyiYutar_AltincidaKapali()
+    {
+        var shield = new AkAnaShieldState();
+        shield.Reset(5, 4f);
+        for (int i = 0; i < 5; i++) Assert.IsTrue(shield.TryAbsorb(0f));
+        Assert.IsFalse(shield.TryAbsorb(0f));
+        Assert.AreEqual(0, shield.Remaining);
+    }
+
+    [Test]
+    public void Shield_CooldownOncesiDolmaz()
+    {
+        var shield = new AkAnaShieldState();
+        shield.Reset(1, 4f);
+        Assert.IsTrue(shield.TryAbsorb(10f));
+        shield.Refresh(13.99f);
+        Assert.IsFalse(shield.IsAvailable);
+    }
+
+    [Test]
+    public void Shield_CooldownSonundaTamDolar()
+    {
+        var shield = new AkAnaShieldState();
+        shield.Reset(2, 4f);
+        shield.TryAbsorb(10f);
+        shield.TryAbsorb(10f);
+        shield.Refresh(14f);
+        Assert.AreEqual(2, shield.Remaining);
+    }
+
+    [Test]
+    public void Shield_Reset_YeniKapasiteyiUygular()
+    {
+        var shield = new AkAnaShieldState();
+        shield.Reset(5, 4f);
+        shield.TryAbsorb(0f);
+        shield.Reset(3, 2f);
+        Assert.AreEqual(3, shield.Remaining);
+    }
 }

@@ -193,4 +193,19 @@ public class SlowTableTests
         Assert.IsFalse(t.TryGetSlow(5, out _));
         Assert.IsTrue(t.TryGetSlow(6, out _));
     }
+
+    [Test]
+    public void Apply_AkAnaWallKanali_TowerSuresiniUzatmaz()
+    {
+        var table = new SlowTable();
+        table.Apply(4, SlowChannel.Tower, 0.45f, 1f, 0f);
+        table.Apply(4, SlowChannel.AkAnaWall, 0.55f, 0.75f, 0.8f);
+
+        var changed = new List<int>();
+        table.Tick(1.1f, changed);
+
+        Assert.IsTrue(table.TryGetSlow(4, out float percent));
+        Assert.AreEqual(0.55f, percent, 1e-5f);
+        Assert.AreEqual(1, table.Count, "Tower kaydı dolmalı; duvar kanalı tek başına kalmalı");
+    }
 }

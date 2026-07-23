@@ -9,7 +9,8 @@ namespace Shaman.FusionCore
     public enum SlowChannel
     {
         Tower = 0,       // kule vuruşları (Umay tabanı / Umay küpü / Asena)
-        PlayerAura = 1   // oyuncunun sürekli Frost aurası
+        PlayerAura = 1,  // oyuncunun sürekli Frost aurası
+        AkAnaWall = 2    // Ak Ana duvarı ve eşsiz halka alanı
     }
 
     /// <summary>
@@ -27,7 +28,7 @@ namespace Shaman.FusionCore
     /// </summary>
     public class SlowTable
     {
-        private const int CHANNEL_COUNT = 2;
+        private const int CHANNEL_COUNT = 3;
 
         private struct Entry
         {
