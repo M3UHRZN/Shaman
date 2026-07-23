@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 6668255628360390285}
   - component: {fileID: 1417272150754528747}
   - component: {fileID: 1764165400595476841}
+  - component: {fileID: 9029571067007442913}
   m_Layer: 0
   m_Name: ChainLighting
   m_TagString: Untagged
@@ -4837,6 +4838,19 @@ ParticleSystem:
         m_PostInfinity: 2
         m_RotationOrder: 4
     vectorLabel1_3: W
+--- !u!114 &9029571067007442913
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1697703675278837443}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f7fafa7461897743a84bd7e4e26f7b5, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PooledVFXAutoReturn
+  _lifetime: 0.35
 --- !u!1 &1850088743191222066
 GameObject:
   m_ObjectHideFlags: 0
@@ -14675,7 +14689,7 @@ ParticleSystem:
   ringBufferMode: 0
   ringBufferLoopRange: {x: 0, y: 1}
   emitterVelocityMode: 1
-  looping: 1
+  looping: 0
   prewarm: 0
   playOnAwake: 1
   useUnscaledTime: 0

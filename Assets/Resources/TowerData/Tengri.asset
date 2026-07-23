@@ -16,7 +16,7 @@ MonoBehaviour:
   prefab: {fileID: 2560926482349572250, guid: aedb5c6ff76f6df4d8599c99f449371b, type: 3}
   icon: {fileID: 21300000, guid: 1d755a5cf9813fd43b15971e7ce830a9, type: 3}
   attacks:
-  - {fileID: 11400000, guid: 07a892e3335611c44afbec83c53d322c, type: 2}
+  - {fileID: 11400000, guid: a01b23adf9a9ab6468a8c971fb47717d, type: 2}
   baseHP: 160
   maxMana: 300
   placementManaCost: 0
@@ -35,4 +35,9 @@ MonoBehaviour:
   stackSegmentPrefab: {fileID: 2560926482349572250, guid: 9b268c3ce07620a44bab7764059ffbe6, type: 3}
   manaAuraRegenPerSecond: 0
   manaAuraRadius: 0
+  frenzyAttackSpeedPerHit: 0
+  frenzyMaxBonus: 0.5
+  frenzyDuration: 3
+  ritualDamageBonus: 0
+  ritualAttackSpeedBonus: 0
   towerHeight: 1
