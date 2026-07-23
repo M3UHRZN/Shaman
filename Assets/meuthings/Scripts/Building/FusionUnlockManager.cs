@@ -53,6 +53,14 @@ public class FusionUnlockManager : MonoBehaviour
         }
 
         Instance = this;
+
+        // Baslangic totemi atanmazsa hicbir totem acilmaz; BuildingManager her
+        // StartBuilding cagrisini reddeder ve oyuncu hicbir sey insa edemez.
+        // Sessiz soft-lock yerine acik uyari ver.
+        if (_startingTotem == null)
+            Debug.LogError("FusionUnlockManager: _startingTotem atanmamis! " +
+                           "Hicbir taban totem acik olmayacak, insa edilemeyecek.", this);
+
         _progression = new ProgressionState(_startingTotem != null ? _startingTotem.name : null);
         RebuildCatalog();
     }

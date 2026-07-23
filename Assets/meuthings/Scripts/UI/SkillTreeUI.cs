@@ -113,6 +113,9 @@ public class SkillTreeUI : MonoBehaviour
 
         if (_skillTreeData == null || _nodePrefab == null || _nodeContainer == null) return;
 
+        // Önkoşul kontrolünden ÖNCE satın alınmışlığı türet (sıra bağımlılığı olmasın)
+        RefreshPurchasedFromManagers();
+
         // Node'ları oluştur
         foreach (var nodeData in _skillTreeData.nodes)
         {
@@ -375,53 +378,64 @@ public class SkillTreeUI : MonoBehaviour
     /// <summary>
     /// Node durumunu belirle.
     /// </summary>
+    /// <summary>
+    /// Satın alınmışlığı manager state'lerinden türet — TÜM düğümler için, durum
+    /// hesabından ÖNCE. Önkoşul kontrolü `_purchasedNodeIds`'i okuduğu için bu tek
+    /// seferde yapılmalı: aksi halde bir çocuk düğüm ebeveyninden önce
+    /// değerlendirilirse ebeveyn henüz sette olmaz ve çocuk yanlışlıkla Locked
+    /// görünür (düğüm listesi sırasına bağımlılık).
+    /// </summary>
+    private void RefreshPurchasedFromManagers()
+    {
+        if (_skillTreeData == null || _skillTreeData.nodes == null) return;
+
+        foreach (var node in _skillTreeData.nodes)
+        {
+            if (node == null || string.IsNullOrEmpty(node.nodeId)) continue;
+            if (IsNodeAlreadyUnlocked(node)) _purchasedNodeIds.Add(node.nodeId);
+        }
+    }
+
+    /// <summary>Bu düğümün hedefi ilgili manager'da zaten açık mı?</summary>
+    private bool IsNodeAlreadyUnlocked(SkillTreeNode node)
+    {
+        switch (node.type)
+        {
+            case SkillNodeType.TowerUpgrade:
+                return TowerTypeUpgradeManager.Instance != null &&
+                       node.targetTowerType != null &&
+                       node.upgradeData != null &&
+                       TowerTypeUpgradeManager.Instance.IsUpgradeUnlocked(
+                           node.targetTowerType, node.upgradeData);
+
+            case SkillNodeType.FusionUnlock:
+                return FusionUnlockManager.Instance != null &&
+                       node.fusionData != null &&
+                       FusionUnlockManager.Instance.IsFusionUnlocked(node.fusionData);
+
+            case SkillNodeType.TowerUnlock:
+                return FusionUnlockManager.Instance != null &&
+                       node.targetUnlockTower != null &&
+                       FusionUnlockManager.Instance.IsTotemUnlocked(node.targetUnlockTower);
+
+            case SkillNodeType.StackPermission:
+                // 1 ve altı her zaman "açık" döner — yanlış yapılandırılmış düğüm
+                // kendini Purchased göstermesin diye 2-3 aralığı şart.
+                return FusionUnlockManager.Instance != null &&
+                       node.stackPermissionHeight >= 2 && node.stackPermissionHeight <= 3 &&
+                       FusionUnlockManager.Instance.IsStackHeightUnlocked(node.stackPermissionHeight);
+        }
+
+        return false;
+    }
+
     private NodeState GetNodeState(SkillTreeNode node)
     {
         if (node == null) return NodeState.Locked;
 
-        // Zaten açılmış mı?
+        // Zaten açılmış mı? (türetme RefreshPurchasedFromManagers'da toplu yapıldı)
         if (_purchasedNodeIds.Contains(node.nodeId))
             return NodeState.Purchased;
-
-        // TowerUpgrade tipi için: TowerTypeUpgradeManager'dan kontrol et
-        if (node.type == SkillNodeType.TowerUpgrade &&
-            TowerTypeUpgradeManager.Instance != null &&
-            node.targetTowerType != null &&
-            node.upgradeData != null &&
-            TowerTypeUpgradeManager.Instance.IsUpgradeUnlocked(node.targetTowerType, node.upgradeData))
-        {
-            _purchasedNodeIds.Add(node.nodeId);
-            return NodeState.Purchased;
-        }
-
-        // FusionUnlock tipi için
-        if (node.type == SkillNodeType.FusionUnlock &&
-            FusionUnlockManager.Instance != null &&
-            node.fusionData != null &&
-            FusionUnlockManager.Instance.IsFusionUnlocked(node.fusionData))
-        {
-            _purchasedNodeIds.Add(node.nodeId);
-            return NodeState.Purchased;
-        }
-
-        // TowerUnlock tipi için
-        if (node.type == SkillNodeType.TowerUnlock &&
-            FusionUnlockManager.Instance != null &&
-            node.targetUnlockTower != null &&
-            FusionUnlockManager.Instance.IsTotemUnlocked(node.targetUnlockTower))
-        {
-            _purchasedNodeIds.Add(node.nodeId);
-            return NodeState.Purchased;
-        }
-
-        // StackPermission tipi için
-        if (node.type == SkillNodeType.StackPermission &&
-            FusionUnlockManager.Instance != null &&
-            FusionUnlockManager.Instance.IsStackHeightUnlocked(node.stackPermissionHeight))
-        {
-            _purchasedNodeIds.Add(node.nodeId);
-            return NodeState.Purchased;
-        }
 
         // Prerequisite'ler karşılanmış mı?
         if (node.prerequisiteNodeIds != null && node.prerequisiteNodeIds.Count > 0)
@@ -465,6 +479,9 @@ public class SkillTreeUI : MonoBehaviour
     /// </summary>
     private void RefreshNodeStates()
     {
+        // Önkoşul kontrolünden ÖNCE satın alınmışlığı türet (sıra bağımlılığı olmasın)
+        RefreshPurchasedFromManagers();
+
         foreach (var nodeUI in _spawnedNodes)
         {
             if (nodeUI == null || nodeUI.NodeData == null) continue;
