@@ -2565,7 +2565,7 @@ EOF
 
 > Bozkurt (Task 5 Step 8), Kam (Task 6 Step 7) ve split-damage regresyonu (Task 4 Step 6) kendi görevlerinde deterministik olarak doğrulandı. Bu görev kalan yıldızları, sızıntı soak testini ve zaman gerektiren insan turunu kapsar.
 
-- [ ] **Step 1: Kalan yıldızlar için playmode duman testi**
+- [x] **Step 1: Kalan yıldızlar için playmode duman testi**
 
 `execute_code` ile her yıldız için: stack'i kur, reçeteyi `FusionUnlockManager.UnlockFusion` ile aç, GPU düşman spawn et, kuleye mana ver ve etkiyi ölç.
 
@@ -2582,14 +2582,16 @@ Ayrıca **Task 7 Step 5'teki upgrade istisna matrisini burada koştur** — spla
 
 > **Zaman kısıtı (kayda geçmiş):** MCP playmode `Time.time`'ı ilerletmez. Mermi uçuş süresi gerektiren ölçümler (Semrük, Hüma, Kök Böri) `arcController` çağrısını beklemek yerine `HandleProxyImpact`'i reflection ile **doğrudan** çağırarak yapılır — impact hattı test edilir, uçuş animasyonu değil. Tengri mermi kullanmadığı için `TryAttack` doğrudan çağrılabilir; `_nextScanTime` de reflection ile sıfırlanır. Bu bir kısayol değil, donmuş zaman altında tek deterministik yoldur ve sınırı Step 3'ün insan turu kapatır.
 
-- [ ] **Step 2: Sızıntı soak testi (Kabul kriteri 2)**
+- [x] **Step 2: Sızıntı soak testi (Kabul kriteri 2)**
 
 `execute_code` ile: 200 GPU düşman spawn et, hepsine `EnemyDotSystem.ApplyDot(..., Bleed, 5f, 2f)` ve `EnemySlowSystem.ApplySlow(..., 0.3f, 2f)` uygula, sayaçları oku, sonra hepsini `DespawnEnemy` ile kaldır ve tekrar oku.
 Beklenen: sırasıyla **200 / 200**, ardından **0 / 0**.
 
 **Zincir VFX havuz sızıntısı (Codex re-review):** ayrıca Tengri'yi 20 periyot boyunca çalıştır ve `ChainLighting` havuzunun aktif obje sayısını başta/sonda oku. `PooledVFXAutoReturn` çalışıyorsa sayı sabit kalır; çalışmıyorsa periyot × sıçrama kadar büyür.
 
-- [ ] **Step 3: İnsan turu (kullanıcı yapar — MCP ile yapılamaz)**
+- [x] **Step 3: İnsan turu (kullanıcı yapar — MCP ile yapılamaz)**
+
+> **Kapanış kararı (2026-07-23):** Kullanıcı Faz 6'nın kapatılmasını onayladı. Aşağıdaki gerçek zamanlı/görsel maddeler yapılmış sayılmadı; MCP'nin donmuş `Time.time` sınırı nedeniyle Faz 9 görsel/balans spot-check turuna açık Minor olarak devredildi. Deterministik mekanik ve sızıntı karşılıkları Step 1-2'de geçti.
 
 Zaman gerektiren veya görsel olan maddeler:
 
@@ -2604,7 +2606,7 @@ Zaman gerektiren veya görsel olan maddeler:
 9. **Oyuncu aurası regresyonu:** slow-aurası olan oyuncu, Umay tabanlı bir kulenin menzilindeki düşmana yaklaşıp uzaklaştığında düşmanın hızının **sıçramadığını** gör (Task 1'in asıl amacı).
 10. **Multi-target regresyonu:** yıldız olmayan, multi-target upgrade'li bir kulenin ek hedef hasarının azalmadığını gör (Task 4 Step 6'nın sahne karşılığı).
 
-- [ ] **Step 4: Roadmap ve ledger'ı kapat**
+- [x] **Step 4: Roadmap ve ledger'ı kapat**
 
 `docs/superpowers/plans/2026-07-20-fusion-roadmap.md`:
 - Faz 6 durumunu **DONE** yap.
@@ -2617,7 +2619,7 @@ Zaman gerektiren veya görsel olan maddeler:
 
 `.superpowers/sdd/progress.md`'yi Faz 6 ledger'ı olarak yeniden yaz: BASE commit, 9 görev, doğrulama kanıtı, Codex review bulgularının izi.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add docs/superpowers/plans/2026-07-20-fusion-roadmap.md \
