@@ -481,6 +481,25 @@ public class Tower : MonoBehaviour
         {
             ritual.enabled = false;
         }
+
+        // Ak Ana güç duvarı anchor'ı
+        AkAnaWallAnchor wallAnchor = GetComponent<AkAnaWallAnchor>();
+        bool shouldEnableWall = effective != null && effective.akAnaLinkRange > 0f;
+        if (shouldEnableWall)
+        {
+            if (wallAnchor == null)
+            {
+                wallAnchor = gameObject.AddComponent<AkAnaWallAnchor>();
+                wallAnchor.enabled = false;
+            }
+
+            wallAnchor.Configure(this, effective);
+            wallAnchor.enabled = true;
+        }
+        else if (wallAnchor != null)
+        {
+            wallAnchor.enabled = false;
+        }
     }
 
     /// <summary>
