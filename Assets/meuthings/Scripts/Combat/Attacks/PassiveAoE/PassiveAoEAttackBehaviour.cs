@@ -11,9 +11,12 @@ public class PassiveAoEAttackBehaviour : AttackBehaviour
     private GameObject _activeVFX;
     private float _nextTickTime;
 
-    // Frost slow reset icin: onceki tick'te slow uygulanan GPU proxy index'leri
-    private HashSet<int> _previouslySlowedGPU = new HashSet<int>();
-    private HashSet<int> _currentlySlowedGPU = new HashSet<int>();
+    /// <summary>
+    /// Tick basina yeniden uygulanan slow'un suresi. tickRate'ten UZUN olmali —
+    /// aksi halde tick'ler arasinda slow bir an icin duser ve dusman hizlanip yavaslar.
+    /// Dusman auradan ciktiginda bu sure kadar gecikmeyle normale doner (kabul edilen tolerans).
+    /// </summary>
+    private const float SLOW_REAPPLY_DURATION = 0.75f;
 
     public override AttackData BaseData => _data;
 
@@ -95,7 +98,6 @@ public class PassiveAoEAttackBehaviour : AttackBehaviour
         }
 
         // GPU dusmanlar
-        _currentlySlowedGPU.Clear();
         if (EnemyGPUManager.Instance != null && EnemyGPUManager.Instance.ActiveCount > 0)
         {
             _gpuProxyBuffer.Clear();
@@ -109,24 +111,9 @@ public class PassiveAoEAttackBehaviour : AttackBehaviour
             }
         }
 
-        // Frost slow reset: onceki tick'te slow olup bu tick'te aura disinda kalan GPU dusmanlar
-        if (_data.auraType == AuraType.Frost && _data.slowPercentage > 0)
-        {
-            foreach (int gpuIndex in _previouslySlowedGPU)
-            {
-                if (!_currentlySlowedGPU.Contains(gpuIndex))
-                {
-                    // Aura disina cikti — hizi normale dondur
-                    if (EnemyGPUManager.Instance != null)
-                        EnemyGPUManager.Instance.SetSpeedMultiplier(gpuIndex, 1f);
-                }
-            }
-
-            // Swap: mevcut set → onceki set
-            var temp = _previouslySlowedGPU;
-            _previouslySlowedGPU = _currentlySlowedGPU;
-            _currentlySlowedGPU = temp;
-        }
+        // Elle slow reset defteri YOK: kayitlar kisa sureli oldugu icin dusman
+        // auradan cikinca kendiliginden suresi doler ve EnemySlowSystem.Tick()
+        // hizi yeniden hesaplar.
     }
 
     /// <summary>
@@ -159,8 +146,15 @@ public class PassiveAoEAttackBehaviour : AttackBehaviour
             case AuraType.Frost:
                 if (_data.slowPercentage > 0)
                 {
-                    proxy.SetSpeedMultiplier(1f - _data.slowPercentage);
-                    _currentlySlowedGPU.Add(proxy.gpuIndex);
+                    // Surekli aura, tick basina KISA SURELI apply olarak yazilir.
+                    // Dusman auradan cikinca kayit kendiliginden suresi doler ve
+                    // EnemySlowSystem.Tick() hizi yeniden hesaplar — elle reset yok.
+                    // AYRI KANAL: aura'nin surekli yenilenmesi kule slow'unun
+                    // omrunu uzatmasin (SlowTable buyukluk/omru kanal basina tutar).
+                    // ApplySlow cap'lenmis NIHAI deger bekler.
+                    float capped = Mathf.Min(_data.slowPercentage, Shaman.FusionCore.ModifierMath.SLOW_CAP);
+                    EnemySlowSystem.ApplySlow(proxy, Shaman.FusionCore.SlowChannel.PlayerAura,
+                        capped, SLOW_REAPPLY_DURATION);
                 }
                 break;
             case AuraType.Electric:

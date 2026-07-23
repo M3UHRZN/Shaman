@@ -84,4 +84,113 @@ public class SlowTableTests
         Assert.IsFalse(t.Apply(5, 0.15f, 0f, 0f));
         Assert.AreEqual(0, t.Count);
     }
+
+    // ==========================================================
+    // Kanal testleri (Faz 6) — kaynak basina bagimsiz sure
+    // ==========================================================
+
+    [Test]
+    public void Apply_VarsayilanAsiriYukleme_TowerKanalinaYazar()
+    {
+        var t = new SlowTable();
+        t.Apply(5, 0.3f, 2f, 0f);
+
+        Assert.AreEqual(1, t.Count);
+        Assert.IsTrue(t.TryGetSlow(5, out float pct));
+        Assert.AreEqual(0.3f, pct, 1e-5f);
+
+        // Ayni kanala yazmak yeni kayit ACMAZ
+        t.Apply(5, SlowChannel.Tower, 0.4f, 2f, 0f);
+        Assert.AreEqual(1, t.Count);
+    }
+
+    [Test]
+    public void Apply_IkiKanal_EtkinYuzdeMaksimumdur()
+    {
+        var t = new SlowTable();
+        t.Apply(5, SlowChannel.Tower, 0.5f, 5f, 0f);
+        t.Apply(5, SlowChannel.PlayerAura, 0.25f, 0.75f, 0f);
+
+        Assert.AreEqual(2, t.Count, "Iki kanal ayri kayit tutmali");
+        Assert.IsTrue(t.TryGetSlow(5, out float pct));
+        Assert.AreEqual(0.5f, pct, 1e-5f);
+    }
+
+    /// <summary>
+    /// Codex re-review bulgusunun regresyon testi: zayif ama surekli yeniden
+    /// uygulanan aura, guclu totem slow'unun suresini UZATMAMALI.
+    /// </summary>
+    [Test]
+    public void Apply_ZayifAuraKanali_GucluTotemSlowununSuresiniUZATMAZ()
+    {
+        var t = new SlowTable();
+        t.Apply(5, SlowChannel.Tower, 0.5f, 5f, 0f);          // bitis 5.0
+
+        // Aura t=4.8'de yeniden uygular (bitis 5.55) — AYRI kanal
+        t.Apply(5, SlowChannel.PlayerAura, 0.25f, 0.75f, 4.8f);
+
+        var changed = new List<int>();
+        t.Tick(5.1f, changed);                                  // totem kanali doldu
+
+        Assert.IsTrue(t.TryGetSlow(5, out float pct));
+        Assert.AreEqual(0.25f, pct, 1e-5f,
+            "Totem slow'u zamaninda dusmeli, geriye yalniz aura kalmali");
+    }
+
+    [Test]
+    public void Tick_GucluKanalDolunca_DegisenAnahtarBildirilir()
+    {
+        var t = new SlowTable();
+        t.Apply(5, SlowChannel.Tower, 0.5f, 1f, 0f);
+        t.Apply(5, SlowChannel.PlayerAura, 0.25f, 10f, 0f);
+
+        var changed = new List<int>();
+        t.Tick(2f, changed);
+
+        Assert.AreEqual(1, changed.Count);
+        Assert.AreEqual(5, changed[0]);
+        Assert.AreEqual(1, t.Count, "Aura kanali yasamaya devam etmeli");
+    }
+
+    [Test]
+    public void Tick_TumKanallarDolunca_KayitKalmaz()
+    {
+        var t = new SlowTable();
+        t.Apply(5, SlowChannel.Tower, 0.5f, 1f, 0f);
+        t.Apply(5, SlowChannel.PlayerAura, 0.25f, 1f, 0f);
+
+        var changed = new List<int>();
+        t.Tick(2f, changed);
+
+        Assert.AreEqual(1, changed.Count);
+        Assert.AreEqual(0, t.Count);
+        Assert.IsFalse(t.TryGetSlow(5, out _));
+    }
+
+    [Test]
+    public void Tick_DegismeyenAnahtar_Bildirilmez()
+    {
+        var t = new SlowTable();
+        t.Apply(5, SlowChannel.Tower, 0.5f, 10f, 0f);
+
+        var changed = new List<int>();
+        t.Tick(1f, changed);
+
+        Assert.AreEqual(0, changed.Count, "Hicbir kanal dolmadi, degisim yok");
+    }
+
+    [Test]
+    public void Remove_TumKanallariSiler()
+    {
+        var t = new SlowTable();
+        t.Apply(5, SlowChannel.Tower, 0.5f, 5f, 0f);
+        t.Apply(5, SlowChannel.PlayerAura, 0.25f, 5f, 0f);
+        t.Apply(6, SlowChannel.Tower, 0.5f, 5f, 0f);
+
+        t.Remove(5);
+
+        Assert.AreEqual(1, t.Count);
+        Assert.IsFalse(t.TryGetSlow(5, out _));
+        Assert.IsTrue(t.TryGetSlow(6, out _));
+    }
 }

@@ -394,7 +394,7 @@ namespace Shaman.FusionCore
 - [ ] **Step 4: Testlerin geçtiğini doğrula**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests` (EditMode).
-Beklenen: **73/73 PASS** (67 mevcut + 7 yeni SlowTable testi). Mevcut 7 SlowTable testi **değişmeden** geçmelidir — geçmiyorsa geriye dönük uyumluluk kırılmıştır.
+Beklenen: **74/74 PASS** (67 mevcut + 7 yeni SlowTable testi). Mevcut 7 SlowTable testi **değişmeden** geçmelidir — geçmiyorsa geriye dönük uyumluluk kırılmıştır.
 
 - [ ] **Step 5: EnemySlowSystem'i yeni sözleşmeye uydur**
 
@@ -535,7 +535,7 @@ Beklenen: yalnız `Enemy/EnemyProxy.cs` (tanım + iç çağrı), `Enemy/EnemyGPU
 - [ ] **Step 9: Derle ve testleri koştur**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests`.
-Beklenen: 0 error, **73/73 PASS**.
+Beklenen: 0 error, **74/74 PASS**.
 
 - [ ] **Step 10: Playmode doğrulama**
 
@@ -987,7 +987,7 @@ namespace Shaman.FusionCore
 - [ ] **Step 4: Testlerin geçtiğini doğrula**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests` (EditMode).
-Beklenen: **93/93 PASS** (73 mevcut + 19 yeni).
+Beklenen: **93/93 PASS** (74 mevcut + 19 yeni).
 
 - [ ] **Step 5: Commit**
 
