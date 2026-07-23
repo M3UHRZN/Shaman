@@ -16,27 +16,33 @@ public class FusionUnlockManager : MonoBehaviour
     /// </summary>
     public static event Action<TowerFusionData> OnFusionUnlocked;
 
+    /// <summary>
+    /// Taban totem acildiginda tetiklenir.
+    /// UYARI: Static event - memory leak onlemek icin OnDisable/OnDestroy'da unsubscribe yapin!
+    /// </summary>
+    public static event Action<TowerData> OnTotemUnlocked;
+
+    /// <summary>
+    /// Kat izni acildiginda tetiklenir (2 veya 3).
+    /// UYARI: Static event - memory leak onlemek icin OnDisable/OnDestroy'da unsubscribe yapin!
+    /// </summary>
+    public static event Action<int> OnStackPermissionUnlocked;
+
     [Header("Yıldız Reçete Kataloğu")]
     [SerializeField] private List<TowerFusionData> _allFusionRecipes = new();
-    [SerializeField] private bool _debugUnlockAllRecipes = true;
 
-    private readonly HashSet<TowerFusionData> _unlockedFusions = new();
+    [Header("Başlangıç")]
+    [Tooltip("Oyun basinda acik gelen taban totem (Kartal) — agacta dugumu yoktur")]
+    [SerializeField] private TowerData _startingTotem;
+
     private readonly List<RecipeDef> _recipeDefinitions = new();
     private readonly Dictionary<string, TowerData> _resultByKey = new();
-    public IReadOnlyList<TowerFusionData> AllFusionRecipes => _allFusionRecipes;
-
-    [Header("Kat İzinleri — Faz 5'te skill tree düğümüne bağlanacak (geçici debug)")]
-    [SerializeField] private bool _debugAllowHeight2 = true;
-    [SerializeField] private bool _debugAllowHeight3 = true;
+    private readonly Dictionary<string, TowerFusionData> _recipeByKey = new();
+    private ProgressionState _progression;
 
     /// <summary>Verilen stack yüksekliğine çıkma izni açık mı?</summary>
     public bool IsStackHeightUnlocked(int height)
-    {
-        if (height <= 1) return true;
-        if (height == 2) return _debugAllowHeight2;
-        if (height == 3) return _debugAllowHeight3;
-        return false;
-    }
+        => _progression != null && _progression.IsStackHeightUnlocked(height);
 
     private void Awake()
     {
@@ -47,6 +53,7 @@ public class FusionUnlockManager : MonoBehaviour
         }
 
         Instance = this;
+        _progression = new ProgressionState(_startingTotem != null ? _startingTotem.name : null);
         RebuildCatalog();
     }
 
@@ -54,6 +61,7 @@ public class FusionUnlockManager : MonoBehaviour
     {
         _recipeDefinitions.Clear();
         _resultByKey.Clear();
+        _recipeByKey.Clear();
         var recipeKeys = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (TowerFusionData recipe in _allFusionRecipes)
@@ -78,22 +86,19 @@ public class FusionUnlockManager : MonoBehaviour
 
             _recipeDefinitions.Add(recipe.ToRecipeDef());
             _resultByKey.Add(recipe.resultTower.name, recipe.resultTower);
+            _recipeByKey.Add(recipe.name, recipe);
         }
     }
 
     public HashSet<string> GetUnlockedRecipeKeys()
     {
         var keys = new HashSet<string>(StringComparer.Ordinal);
-        if (_debugUnlockAllRecipes)
-        {
-            foreach (TowerFusionData recipe in _allFusionRecipes)
-                if (recipe != null && recipe.IsValid) keys.Add(recipe.name);
-        }
-        else
-        {
-            foreach (TowerFusionData recipe in _unlockedFusions)
-                if (recipe != null) keys.Add(recipe.name);
-        }
+        if (_progression == null) return keys;
+
+        // Katalogda olmayan (silinmis/gecersiz) recete anahtarlari elenir
+        foreach (string key in _progression.UnlockedRecipes)
+            if (_recipeByKey.ContainsKey(key)) keys.Add(key);
+
         return keys;
     }
 
@@ -150,7 +155,8 @@ public class FusionUnlockManager : MonoBehaviour
     /// <summary>Fusion kilidini aç ve mevcut kuleleri yeniden çözümle.</summary>
     public void UnlockFusion(TowerFusionData fusion)
     {
-        if (fusion == null || !_unlockedFusions.Add(fusion)) return;
+        if (fusion == null || _progression == null) return;
+        if (!_progression.UnlockRecipe(fusion.name)) return;
 
         OnFusionUnlocked?.Invoke(fusion);
         ResolveAllPlacedTowers(true);
@@ -161,40 +167,62 @@ public class FusionUnlockManager : MonoBehaviour
     }
 
     public bool IsFusionUnlocked(TowerFusionData fusion)
+        => fusion != null && _progression != null && _progression.IsRecipeUnlocked(fusion.name);
+
+    public bool IsTotemUnlocked(TowerData totem)
+        => totem != null && _progression != null && _progression.IsTotemUnlocked(totem.name);
+
+    /// <summary>Taban totem kilidini aç. Maliyet ÇAĞIRANIN sorumluluğu (SkillTreeUI öder).</summary>
+    public void UnlockTotem(TowerData totem)
     {
-        if (fusion == null) return false;
-        if (_debugUnlockAllRecipes)
-            return fusion.IsValid && _allFusionRecipes.Contains(fusion);
-        return _unlockedFusions.Contains(fusion);
+        if (totem == null || _progression == null) return;
+        if (!_progression.UnlockTotem(totem.name)) return;
+
+        OnTotemUnlocked?.Invoke(totem);
+
+#if UNITY_EDITOR
+        Debug.Log($"Totem açıldı: {totem.towerName}");
+#endif
+    }
+
+    /// <summary>Kat iznini aç (2 veya 3). Maliyet ÇAĞIRANIN sorumluluğu.</summary>
+    public void UnlockStackHeight(int height)
+    {
+        if (_progression == null) return;
+        if (!_progression.UnlockStackHeight(height)) return;
+
+        OnStackPermissionUnlocked?.Invoke(height);
+
+#if UNITY_EDITOR
+        Debug.Log($"Kat izni açıldı: {height}");
+#endif
     }
 
     public FusionUnlockSaveData GetSaveData()
     {
-        var data = new FusionUnlockSaveData
-        {
-            unlockedFusionNames = new List<string>()
-        };
+        var data = new FusionUnlockSaveData();
+        if (_progression == null) return data;
 
-        foreach (TowerFusionData fusion in _unlockedFusions)
-            if (fusion != null) data.unlockedFusionNames.Add(fusion.name);
+        foreach (string key in _progression.UnlockedRecipes) data.unlockedFusionNames.Add(key);
+        foreach (string key in _progression.UnlockedTotems) data.unlockedTotemNames.Add(key);
+        data.stackHeight2Unlocked = _progression.IsHeight2Unlocked;
+        data.stackHeight3Unlocked = _progression.IsHeight3Unlocked;
 
         return data;
     }
 
     public void LoadSaveData(FusionUnlockSaveData data)
     {
-        _unlockedFusions.Clear();
+        if (_progression == null) return;
 
-        if (data != null && data.unlockedFusionNames != null)
+        if (data == null)
         {
-            foreach (string fusionName in data.unlockedFusionNames)
-            {
-                TowerFusionData fusion = Resources.Load<TowerFusionData>($"FusionData/{fusionName}");
-                if (fusion != null)
-                    _unlockedFusions.Add(fusion);
-                else
-                    Debug.LogWarning($"Fusion verisi bulunamadı: {fusionName}");
-            }
+            _progression.Reset();
+        }
+        else
+        {
+            _progression.LoadFrom(data.unlockedTotemNames, data.unlockedFusionNames,
+                data.stackHeight2Unlocked, data.stackHeight3Unlocked);
         }
 
         ResolveAllPlacedTowers(false);

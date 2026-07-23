@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -28,16 +27,5 @@ public class TowerFusionData : ScriptableObject
             upperKeys = uppers,
             resultKey = resultTower != null ? resultTower.name : null
         };
-    }
-
-    public bool MatchesStack(TowerData baseData, IReadOnlyList<TowerData> uppers)
-    {
-        if (!IsValid || baseData != baseTotem || uppers == null) return false;
-        int expected = upperB == null ? 1 : 2;
-        if (uppers.Count != expected) return false;
-        var remaining = new List<TowerData>(uppers);
-        if (!remaining.Remove(upperA)) return false;
-        if (upperB != null && !remaining.Remove(upperB)) return false;
-        return remaining.Count == 0;
     }
 }
