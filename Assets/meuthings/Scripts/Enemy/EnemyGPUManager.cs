@@ -541,6 +541,7 @@ public class EnemyGPUManager : MonoBehaviour
         _enemyDataCPU[index].state = 0; // Dead
         // Slow kaydini temizle — index free-list'e donuyor, yeni dusman miras almasin
         EnemySlowSystem.OnEnemyDespawned(index);
+        EnemyDotSystem.OnEnemyDespawned(index);
 
         _proxies[index] = null;
         _freeList.Push(index);
@@ -864,6 +865,7 @@ public class EnemyGPUManager : MonoBehaviour
     {
         // Slow suresi dolanlari tam hiza dondur — _activeCount kontrolunden ONCE
         EnemySlowSystem.Tick();
+        EnemyDotSystem.Tick();
 
         if (_activeCount <= 0) return;
 
@@ -1378,6 +1380,7 @@ public class EnemyGPUManager : MonoBehaviour
     private void OnDestroy()
     {
         EnemySlowSystem.Clear();
+        EnemyDotSystem.Clear();
 
         _enemyBuffer?.Release();
         _enemyBuffer = null;
