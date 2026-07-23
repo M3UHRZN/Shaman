@@ -23,7 +23,7 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         if (target != null)
         {
             // Multi-target kontrolü
-            if (ownerTower.HasMultiTarget && ownerTower.AdditionalTargets > 0)
+            if (TotalBonusTargets > 0)
             {
                 StartCoroutine(PerformMultiTargetAttack(target, effectiveRange));
             }
@@ -37,7 +37,7 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         {
             // GPU dusman — proxy pozisyonuna ates et
             EnemyProxy capturedProxy = _lastTargetProxy;
-            if (ownerTower.HasMultiTarget && ownerTower.AdditionalTargets > 0)
+            if (TotalBonusTargets > 0)
             {
                 StartCoroutine(PerformMultiTargetAttackGPU(capturedProxy, effectiveRange));
             }
@@ -101,7 +101,7 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         // Ek hedefler (CPU + GPU destekli)
         List<Transform> additionalTargets = new List<Transform>();
         List<EnemyProxy> additionalProxies = new List<EnemyProxy>();
-        FindAdditionalTargets(null, range, ownerTower.AdditionalTargets, additionalTargets, additionalProxies);
+        FindAdditionalTargets(null, range, TotalBonusTargets, additionalTargets, additionalProxies);
 
         // CPU hedefler
         foreach (Transform target in additionalTargets)
@@ -118,7 +118,7 @@ public class TowerProjectileAttack : TowerAttackBehaviour
             if (proxy == null || proxy.isDead) continue;
             if (_data.delayBetweenShots > 0)
                 yield return new WaitForSeconds(_data.delayBetweenShots * 0.5f);
-            FireProjectileAtProxy(proxy);
+            FireProjectileAtProxy(proxy, true);
         }
     }
 
@@ -138,7 +138,7 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         // Ek hedefler (CPU + GPU destekli)
         List<Transform> additionalTargets = new List<Transform>();
         List<EnemyProxy> additionalProxies = new List<EnemyProxy>();
-        FindAdditionalTargets(primaryTarget, range, ownerTower.AdditionalTargets, additionalTargets, additionalProxies);
+        FindAdditionalTargets(primaryTarget, range, TotalBonusTargets, additionalTargets, additionalProxies);
 
         // CPU hedefler
         foreach (Transform target in additionalTargets)
@@ -164,7 +164,7 @@ public class TowerProjectileAttack : TowerAttackBehaviour
                 yield return new WaitForSeconds(_data.delayBetweenShots * 0.5f);
             }
 
-            FireProjectileAtProxy(proxy);
+            FireProjectileAtProxy(proxy, true);
         }
     }
 
@@ -206,7 +206,45 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         }
     }
 
-    private void FireProjectile(Transform target, bool isSplitDamage = false)
+    /// <summary>
+    /// Toplam ek hedef sayısı: upgrade kaynaklı multi-target + yıldız kimliği (Kök Böri).
+    /// </summary>
+    private int TotalBonusTargets
+    {
+        get
+        {
+            int fromUpgrade = (ownerTower != null && ownerTower.HasMultiTarget)
+                ? ownerTower.AdditionalTargets : 0;
+            int fromStar = _data != null ? _data.starBonusTargets : 0;
+            return fromUpgrade + fromStar;
+        }
+    }
+
+    /// <summary>
+    /// Ek hedeflere giden hasar oranı.
+    ///
+    /// DIKKAT (regresyon tuzagi): yildiz orani YALNIZ yildiz mekanigi etkinken
+    /// (starBonusTargets > 0) hesaba katilir. Aksi halde
+    /// starBonusTargetDamageMultiplier varsayilani (0.6), mevcut multi-target
+    /// upgrade'lerinin SplitDamageMultiplier varsayilanini (0.75) sessizce
+    /// dusurur — yildiz olmayan her kule hasar kaybeder.
+    /// </summary>
+    private float BonusTargetDamageMultiplier
+    {
+        get
+        {
+            bool starActive = _data != null && _data.starBonusTargets > 0;
+            float fromStar = starActive ? _data.starBonusTargetDamageMultiplier : 1f;
+
+            if (ownerTower == null || !ownerTower.HasMultiTarget) return fromStar;
+            if (!starActive) return ownerTower.SplitDamageMultiplier;
+
+            // Ikisi de etkin — kucugu alinir (yildiz upgrade'i guclendirmez)
+            return Mathf.Min(fromStar, ownerTower.SplitDamageMultiplier);
+        }
+    }
+
+    private void FireProjectile(Transform target, bool isBonusTarget = false)
     {
         // Kuleye dönme eylemi (Basit)
         Vector3 dir = (target.position - transform.position).normalized;
@@ -215,9 +253,9 @@ public class TowerProjectileAttack : TowerAttackBehaviour
 
         // Hasar hesapla (upgrade multiplier dahil)
         float damage = GetEffectiveDamage();
-        if (isSplitDamage && ownerTower.HasMultiTarget)
+        if (isBonusTarget)
         {
-            damage *= ownerTower.SplitDamageMultiplier;
+            damage *= BonusTargetDamageMultiplier;
         }
 
         // Damage Coordinator: Hasar rezerve et
@@ -268,9 +306,10 @@ public class TowerProjectileAttack : TowerAttackBehaviour
             Enemy capturedEnemy = targetEnemy;
 
             // Callback (Mermi çarpınca)
-            System.Action onImpact = () => 
+            bool capturedIsBonus = isBonusTarget;
+            System.Action onImpact = () =>
             {
-                HandleImpact(target, finalDamage, capturedEnemy);
+                HandleImpact(target, finalDamage, capturedEnemy, capturedIsBonus);
             };
 
             arcController.Fire(startPos, targetPos, config, onImpact);
@@ -288,10 +327,15 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         }
     }
 
-    private void HandleImpact(Transform target, float damage, Enemy cachedEnemy = null)
+    /// <summary>
+    /// CPU Enemy impact. isBonusTarget GPU yolundaki ile AYNI anlamda —
+    /// ek hedefte frenzy sayilmaz, Huma manasi odenmez, Semruk patlamasi olmaz.
+    /// </summary>
+    private void HandleImpact(Transform target, float damage, Enemy cachedEnemy = null,
+        bool isBonusTarget = false)
     {
         Enemy primaryEnemy = cachedEnemy ?? (target != null ? target.GetComponent<Enemy>() : null);
-        
+
         // Coordinator: Claim'i serbest bırak
         if (TowerDamageCoordinator.Instance != null && primaryEnemy != null)
         {
@@ -303,23 +347,43 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         // Primary hedef hasarı
         primaryEnemy.TakeDamage(damage);
 
+        // Enemy.TakeDamage de senkron: IsDead hemen guncellenir.
+        bool killedByThisHit = primaryEnemy.IsDead;
+
+        // NOT: frenzy bildirimi (NotifyAttackDamageDealt) Task 5'te eklenir.
+
         // Slow (CPU dusman) — Enemy.ApplySlow zaten en-guclu-kazanir + sure yenileme yapiyor
         float slowPctCpu = GetEffectiveSlowOnHit();
-        if (slowPctCpu > 0f && !primaryEnemy.IsDead)
+        if (slowPctCpu > 0f && !killedByThisHit)
         {
             primaryEnemy.ApplySlow(slowPctCpu, GetEffectiveSlowDuration());
         }
-        
+
         // Coordinator: Hasarı onayla (rezervasyondan düş)
         if (TowerDamageCoordinator.Instance != null)
         {
             TowerDamageCoordinator.Instance.ConfirmDamage(primaryEnemy, damage);
         }
 
+        // Huma: olduren vurusta mana iadesi. Ek hedefte YOK.
+        // NOT: CPU dusmanda kanama (Asena) UYGULANMAZ — EnemyDotSystem GPU-only.
+        // Sahnede CPU dusman uretilmiyor (EnemySpawner tamamen GPU), bu yuzden
+        // pratikte erisilmeyen bir sinir.
+        if (!isBonusTarget && _data.starManaOnKill > 0f && killedByThisHit)
+        {
+            ownerTower.AddMana(_data.starManaOnKill);
+        }
+
         // Mana Siphon kontrolü
-        if (ownerTower.HasManaSiphon && primaryEnemy.IsDead)
+        if (ownerTower.HasManaSiphon && killedByThisHit)
         {
             ownerTower.AddMana(ownerTower.ManaPerKill);
+        }
+
+        // Semrük: AoE patlama. Ek hedefte tetiklenmez.
+        if (!isBonusTarget && _data.starAoeRadius > 0f)
+        {
+            ApplySplashDamage(target.position, damage * _data.starAoeDamageMultiplier, _data.starAoeRadius);
         }
 
         // Splash damage kontrolü
@@ -343,7 +407,7 @@ public class TowerProjectileAttack : TowerAttackBehaviour
     /// <summary>
     /// GPU dusman icin: proxy pozisyonuna mermi firlat (Transform gerektirmez).
     /// </summary>
-    private void FireProjectileAtProxy(EnemyProxy proxy)
+    private void FireProjectileAtProxy(EnemyProxy proxy, bool isBonusTarget = false)
     {
         if (proxy == null || proxy.isDead) return;
 
@@ -353,6 +417,7 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         if (dir != Vector3.zero) transform.rotation = Quaternion.LookRotation(dir);
 
         float damage = GetEffectiveDamage();
+        if (isBonusTarget) damage *= BonusTargetDamageMultiplier;
 
         Vector3 startPos = transform.position + Vector3.up * 1.5f;
         Vector3 targetPos = proxy.position + Vector3.up * 0.5f;
@@ -375,10 +440,11 @@ public class TowerProjectileAttack : TowerAttackBehaviour
 
             float finalDamage = damage;
             EnemyProxy capturedProxy = proxy;
+            bool capturedIsBonus = isBonusTarget;
 
             System.Action onImpact = () =>
             {
-                HandleProxyImpact(capturedProxy, finalDamage);
+                HandleProxyImpact(capturedProxy, finalDamage, capturedIsBonus);
             };
 
             arcController.Fire(startPos, targetPos, config, onImpact);
@@ -390,29 +456,55 @@ public class TowerProjectileAttack : TowerAttackBehaviour
     }
 
     /// <summary>
-    /// GPU proxy impact: hasar + splash/pierce efektleri.
+    /// GPU proxy impact: hasar + slow/kanama/mana + yıldız AoE + splash/pierce.
+    /// isBonusTarget: Kök Böri ek hedefi — mana iadesi ve AoE yalnız ana hedefte işler.
     /// </summary>
-    private void HandleProxyImpact(EnemyProxy proxy, float damage)
+    private void HandleProxyImpact(EnemyProxy proxy, float damage, bool isBonusTarget = false)
     {
         if (proxy == null || proxy.isDead) return;
 
         Vector3 impactPos = proxy.position;
         proxy.TakeDamage(damage);
 
+        // TakeDamage senkron: isDead hemen guncellenir — oldurme atfi burada kesin.
+        bool killedByThisHit = proxy.isDead;
+
+        // NOT: frenzy bildirimi (NotifyAttackDamageDealt) Task 5'te eklenir.
+
         // Slow (Umay tabanı / Umay küpü) — hasar sonrası, ölmediyse
         float slowPct = GetEffectiveSlowOnHit();
-        if (slowPct > 0f && !proxy.isDead)
+        if (slowPct > 0f && !killedByThisHit)
         {
             EnemySlowSystem.ApplySlow(proxy, slowPct, GetEffectiveSlowDuration());
         }
 
-        // Mana Siphon
-        if (ownerTower.HasManaSiphon && proxy.isDead)
+        // Asena: kanama (DoT). SlowTable kaynak-agnostiktir, DoT kendi defterini tutar.
+        if (_data.starBleedDps > 0f && _data.starBleedDuration > 0f && !killedByThisHit)
+        {
+            EnemyDotSystem.ApplyDot(proxy, Shaman.FusionCore.DotChannel.Bleed,
+                _data.starBleedDps, _data.starBleedDuration);
+        }
+
+        // Hüma: yalniz SON VURUSU bu saldirinin yaptigi olumde mana iadesi.
+        // Ek hedeflerde uygulanmaz — mermi basina tek iade.
+        if (!isBonusTarget && _data.starManaOnKill > 0f && killedByThisHit)
+        {
+            ownerTower.AddMana(_data.starManaOnKill);
+        }
+
+        // Mana Siphon (upgrade kaynakli — yildiz mekaniginden bagimsiz)
+        if (ownerTower.HasManaSiphon && killedByThisHit)
         {
             ownerTower.AddMana(ownerTower.ManaPerKill);
         }
 
-        // Splash
+        // Semrük: vurus noktasinda AoE patlama. Ek hedeflerde tetiklenmez.
+        if (!isBonusTarget && _data.starAoeRadius > 0f)
+        {
+            ApplySplashDamage(impactPos, damage * _data.starAoeDamageMultiplier, _data.starAoeRadius);
+        }
+
+        // Splash (upgrade kaynakli)
         if (ownerTower.HasSplash && ownerTower.SplashRadius > 0)
         {
             ApplySplashDamage(impactPos, damage * ownerTower.SplashDamageMultiplier, ownerTower.SplashRadius);

@@ -24,6 +24,13 @@ MonoBehaviour:
   manaCost: 2
   baseSlowOnHit: 0.15
   baseSlowDuration: 1.5
+  starAoeRadius: 0
+  starAoeDamageMultiplier: 0.5
+  starBleedDps: 0
+  starBleedDuration: 0
+  starManaOnKill: 6
+  starBonusTargets: 0
+  starBonusTargetDamageMultiplier: 0.6
   damagePerLevel: 2
   baseSpeed: 14
   speedCurve:
