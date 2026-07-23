@@ -177,7 +177,12 @@ public class BuildingManager : MonoBehaviour
         }
         else if (availableTowers.Count > 0)
         {
-            StartBuilding(availableTowers[_currentTowerIndex]);
+            int index = FindUnlockedTowerIndex(_currentTowerIndex);
+            if (index >= 0)
+            {
+                _currentTowerIndex = index;
+                StartBuilding(availableTowers[index]);
+            }
         }
 
         #if UNITY_EDITOR
@@ -239,6 +244,17 @@ public class BuildingManager : MonoBehaviour
             return;
         }
 
+        // Kilitli totem secilemez — tum secim yollari (hotkey, OnBuildPressed,
+        // SelectTower, UI) buradan gectigi icin tek guard yeterli.
+        if (FusionUnlockManager.Instance != null &&
+            !FusionUnlockManager.Instance.IsTotemUnlocked(tower))
+        {
+#if UNITY_EDITOR
+            Debug.Log($"Totem henüz kilitli: {tower.towerName}");
+#endif
+            return;
+        }
+
         bool wasBuilding = _isBuilding;
         _selectedTower = tower;
         _isBuilding = true;
@@ -279,6 +295,25 @@ public class BuildingManager : MonoBehaviour
             _currentTowerIndex = index;
             StartBuilding(availableTowers[index]);
         }
+    }
+
+    /// <summary>
+    /// startIndex'ten baslayarak dairesel tarayip ilk acik totemin index'ini dondurur.
+    /// Hicbiri acik degilse -1.
+    /// </summary>
+    private int FindUnlockedTowerIndex(int startIndex)
+    {
+        if (availableTowers.Count == 0) return -1;
+        if (FusionUnlockManager.Instance == null) return startIndex;
+
+        for (int step = 0; step < availableTowers.Count; step++)
+        {
+            int index = (startIndex + step) % availableTowers.Count;
+            if (FusionUnlockManager.Instance.IsTotemUnlocked(availableTowers[index]))
+                return index;
+        }
+
+        return -1;
     }
 
     /// <summary>

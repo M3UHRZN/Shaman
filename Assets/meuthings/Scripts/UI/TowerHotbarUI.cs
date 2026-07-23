@@ -39,6 +39,7 @@ public class TowerHotbarUI : MonoBehaviour
 
         BuildSlots();
 
+        FusionUnlockManager.OnTotemUnlocked += HandleTotemUnlocked;
         _building.OnSelectedTowerChanged += HandleSelectedTowerChanged;
         _building.OnBuildingStateChanged += HandleBuildingStateChanged;
 
@@ -48,12 +49,15 @@ public class TowerHotbarUI : MonoBehaviour
         // İlk sync
         HandleBuildingStateChanged(_building.IsBuilding);
         HandleSelectedTowerChanged(_building.SelectedTower);
+        RefreshLockStates();
         if (_stats != null)
             HandleManaChanged(_stats.CurrentMana, _stats.MaxMana);
     }
 
     private void OnDestroy()
     {
+        FusionUnlockManager.OnTotemUnlocked -= HandleTotemUnlocked;
+
         if (_building != null)
         {
             _building.OnSelectedTowerChanged -= HandleSelectedTowerChanged;
@@ -101,6 +105,23 @@ public class TowerHotbarUI : MonoBehaviour
         _root.blocksRaycasts = blocks;
         _root.DOKill();
         _root.DOFade(targetAlpha, _fadeDuration).SetEase(Ease.OutCubic);
+    }
+
+    private void HandleTotemUnlocked(TowerData totem)
+    {
+        RefreshLockStates();
+    }
+
+    private void RefreshLockStates()
+    {
+        if (FusionUnlockManager.Instance == null) return;
+
+        for (int i = 0; i < _slots.Count; i++)
+        {
+            TowerData data = _slots[i].Data;
+            if (data == null) continue;
+            _slots[i].SetLocked(!FusionUnlockManager.Instance.IsTotemUnlocked(data));
+        }
     }
 
     private void HandleManaChanged(float current, float max)
