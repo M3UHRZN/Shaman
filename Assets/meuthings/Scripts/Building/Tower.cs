@@ -123,6 +123,10 @@ public class Tower : MonoBehaviour
     private TowerData _effectiveData;
     private ResolveKind _identityKind;
 
+    // Kimlik onizleme cache'i — bkz. GetCurrentIdentityPreview
+    private TowerIdentityPreview _cachedPreview;
+    private bool _previewDirty = true;
+
     public IReadOnlyList<TowerData> UpperLayers => _upperLayers;
     public int StackHeight => 1 + _upperLayers.Count;
     public Shaman.FusionCore.ResolvedModifiers StackModifiers => _stackModifiers;
@@ -157,6 +161,7 @@ public class Tower : MonoBehaviour
     {
         TowerData previousEffective = EffectiveData;
         bool firstResolution = _effectiveData == null;
+        _previewDirty = true;   // onizleme girdileri degisti
 
         ResolveResult result = FusionUnlockManager.Instance != null
             ? FusionUnlockManager.Instance.ResolveStack(_data, _upperLayers, false)
@@ -379,10 +384,21 @@ public class Tower : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Mevcut stack'in kimlik onizlemesi. PromptText her frame okundugu icin sonuc
+    /// cache'lenir; girdiler (taban, katlar, acik recete kumesi) yalniz
+    /// RecalculateStack uzerinden degistigi icin invalidation orada yapilir.
+    /// </summary>
     public TowerIdentityPreview GetCurrentIdentityPreview()
-        => FusionUnlockManager.Instance != null
+    {
+        if (!_previewDirty) return _cachedPreview;
+
+        _cachedPreview = FusionUnlockManager.Instance != null
             ? FusionUnlockManager.Instance.PreviewStack(_data, _upperLayers)
             : new TowerIdentityPreview(_data, false, false);
+        _previewDirty = false;
+        return _cachedPreview;
+    }
 
     public TowerIdentityPreview PreviewAddLayer(TowerData pendingLayer)
         => FusionUnlockManager.Instance != null

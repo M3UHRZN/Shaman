@@ -154,7 +154,6 @@ public class SaveManager : MonoBehaviour
             Tower tower = towerObj.GetComponent<Tower>();
 
             tower.Initialize(towerType, towerData.gridPosition);
-            tower.LoadSaveData(towerData);
 
             // Üst katmanları geri yükle (maliyetsiz — Omurga #6); eski kayıtta alan null olabilir
             if (towerData.layerDataNames != null)
@@ -168,6 +167,11 @@ public class SaveManager : MonoBehaviour
                         Debug.LogWarning($"Katman TowerData bulunamadı: {layerName}");
                 }
             }
+
+            // HP/mana restore katlardan SONRA olmalı: efektif kimlik (yıldız) belirlenmeden
+            // yapılırsa ApplyUpgrade taban totemin MaxHP/MaxMana'sına clamp'ler ve
+            // her kayıt-yükle turunda yıldızın fazla manası kırpılır.
+            tower.LoadSaveData(towerData);
 
             GridSystem.Instance.PlaceTower(towerData.gridPosition, tower);
             SpatialGrid.Instance.RegisterTower(tower);
