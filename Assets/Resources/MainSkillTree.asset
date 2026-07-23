@@ -12,7 +12,234 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ceb49063876a98842b1667f15ad1253d, type: 3}
   m_Name: MainSkillTree
   m_EditorClassIdentifier: Assembly-CSharp::TowerSkillTreeData
-  nodes: []
+  nodes:
+  - nodeId: totem_kurt
+    displayName: Kurt
+    description: Kurt totemini insa edilebilir yapar.
+    icon: {fileID: 0}
+    type: 2
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 0}
+    targetUnlockTower: {fileID: 11400000, guid: 8e6078078ac68944ea705c202dbd47f0, type: 2}
+    stackPermissionHeight: 2
+    prerequisiteNodeIds: []
+    goldCost: 60
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: -110, y: 0}
+  - nodeId: totem_umay
+    displayName: Umay
+    description: Umay totemini insa edilebilir yapar.
+    icon: {fileID: 0}
+    type: 2
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 0}
+    targetUnlockTower: {fileID: 11400000, guid: 29615e38127d5e948a86cc8ce48fcfc4, type: 2}
+    stackPermissionHeight: 2
+    prerequisiteNodeIds:
+    - totem_kurt
+    goldCost: 120
+    soulCost: 0
+    itemCosts: []
+    uiPosition: {x: 110, y: 0}
+  - nodeId: izin_kat2
+    displayName: 2. Kat Izni
+    description: Totem yiginini 2. kata cikarmaya izin verir.
+    icon: {fileID: 0}
+    type: 3
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 0}
+    targetUnlockTower: {fileID: 0}
+    stackPermissionHeight: 2
+    prerequisiteNodeIds:
+    - totem_kurt
+    - totem_umay
+    goldCost: 200
+    soulCost: 1
+    itemCosts: []
+    uiPosition: {x: 0, y: 170}
+  - nodeId: yildiz_semruk
+    displayName: Semruk
+    description: Semruk yildiz kimligini uyandirir.
+    icon: {fileID: 0}
+    type: 1
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 11400000, guid: b418924189253844daeac8024c1b132b, type: 2}
+    targetUnlockTower: {fileID: 0}
+    stackPermissionHeight: 2
+    prerequisiteNodeIds:
+    - izin_kat2
+    goldCost: 300
+    soulCost: 1
+    itemCosts: []
+    uiPosition: {x: -550, y: 340}
+  - nodeId: yildiz_tulpar
+    displayName: Tulpar
+    description: Tulpar yildiz kimligini uyandirir.
+    icon: {fileID: 0}
+    type: 1
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 11400000, guid: ec7a2918cd7ef3c4a981ec2face9b5a6, type: 2}
+    targetUnlockTower: {fileID: 0}
+    stackPermissionHeight: 2
+    prerequisiteNodeIds:
+    - izin_kat2
+    goldCost: 300
+    soulCost: 1
+    itemCosts: []
+    uiPosition: {x: -330, y: 340}
+  - nodeId: yildiz_bozkurt
+    displayName: Bozkurt
+    description: Bozkurt yildiz kimligini uyandirir.
+    icon: {fileID: 0}
+    type: 1
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 11400000, guid: 267512b39b3db294b8b4c6a98256da4e, type: 2}
+    targetUnlockTower: {fileID: 0}
+    stackPermissionHeight: 2
+    prerequisiteNodeIds:
+    - izin_kat2
+    goldCost: 300
+    soulCost: 1
+    itemCosts: []
+    uiPosition: {x: -110, y: 340}
+  - nodeId: yildiz_asena
+    displayName: Asena
+    description: Asena yildiz kimligini uyandirir.
+    icon: {fileID: 0}
+    type: 1
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 11400000, guid: f63aa93d9c0022744a1f791c2120e457, type: 2}
+    targetUnlockTower: {fileID: 0}
+    stackPermissionHeight: 2
+    prerequisiteNodeIds:
+    - izin_kat2
+    goldCost: 300
+    soulCost: 1
+    itemCosts: []
+    uiPosition: {x: 110, y: 340}
+  - nodeId: yildiz_huma
+    displayName: Huma
+    description: Huma yildiz kimligini uyandirir.
+    icon: {fileID: 0}
+    type: 1
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 11400000, guid: 09950737d143fdf40b76fa6eb63bc362, type: 2}
+    targetUnlockTower: {fileID: 0}
+    stackPermissionHeight: 2
+    prerequisiteNodeIds:
+    - izin_kat2
+    goldCost: 300
+    soulCost: 1
+    itemCosts: []
+    uiPosition: {x: 330, y: 340}
+  - nodeId: yildiz_akana
+    displayName: Ak Ana
+    description: Ak Ana yildiz kimligini uyandirir.
+    icon: {fileID: 0}
+    type: 1
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 11400000, guid: 872ca61135bfcd04e88c014cc548dff6, type: 2}
+    targetUnlockTower: {fileID: 0}
+    stackPermissionHeight: 2
+    prerequisiteNodeIds:
+    - izin_kat2
+    goldCost: 300
+    soulCost: 1
+    itemCosts: []
+    uiPosition: {x: 550, y: 340}
+  - nodeId: izin_kat3
+    displayName: 3. Kat Izni
+    description: Totem yiginini 3. kata cikarmaya izin verir.
+    icon: {fileID: 0}
+    type: 3
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 0}
+    targetUnlockTower: {fileID: 0}
+    stackPermissionHeight: 3
+    prerequisiteNodeIds:
+    - izin_kat2
+    goldCost: 600
+    soulCost: 3
+    itemCosts: []
+    uiPosition: {x: 0, y: 510}
+  - nodeId: yildiz_tengri
+    displayName: Tengri
+    description: Tengri yildiz kimligini uyandirir.
+    icon: {fileID: 0}
+    type: 1
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 11400000, guid: dd2469d0b7cd0044e9a7f449a1b719da, type: 2}
+    targetUnlockTower: {fileID: 0}
+    stackPermissionHeight: 2
+    prerequisiteNodeIds:
+    - izin_kat3
+    - yildiz_semruk
+    goldCost: 900
+    soulCost: 4
+    itemCosts: []
+    uiPosition: {x: -330, y: 680}
+  - nodeId: yildiz_kokbori
+    displayName: Kok Bori
+    description: Kok Bori yildiz kimligini uyandirir.
+    icon: {fileID: 0}
+    type: 1
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 11400000, guid: 95bf68be938f71e43b693572617f1f45, type: 2}
+    targetUnlockTower: {fileID: 0}
+    stackPermissionHeight: 2
+    prerequisiteNodeIds:
+    - izin_kat3
+    - yildiz_bozkurt
+    goldCost: 900
+    soulCost: 4
+    itemCosts: []
+    uiPosition: {x: -110, y: 680}
+  - nodeId: yildiz_otuken
+    displayName: Otuken Ana
+    description: Otuken Ana yildiz kimligini uyandirir.
+    icon: {fileID: 0}
+    type: 1
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 11400000, guid: 6a6e6a5fb58ad8046b0c8ab219e11a7c, type: 2}
+    targetUnlockTower: {fileID: 0}
+    stackPermissionHeight: 2
+    prerequisiteNodeIds:
+    - izin_kat3
+    - yildiz_akana
+    goldCost: 900
+    soulCost: 4
+    itemCosts: []
+    uiPosition: {x: 110, y: 680}
+  - nodeId: yildiz_kam
+    displayName: Kam
+    description: Kam yildiz kimligini uyandirir.
+    icon: {fileID: 0}
+    type: 1
+    targetTowerType: {fileID: 0}
+    upgradeData: {fileID: 0}
+    fusionData: {fileID: 11400000, guid: e3d5f660787ac614b9fcb8e51a4353d9, type: 2}
+    targetUnlockTower: {fileID: 0}
+    stackPermissionHeight: 2
+    prerequisiteNodeIds:
+    - izin_kat3
+    goldCost: 900
+    soulCost: 4
+    itemCosts: []
+    uiPosition: {x: 330, y: 680}
   lineCurvature: 0.81
   lineWidth: 10
   lineLockedColor: {r: 1, g: 0, b: 0, a: 0.5}
