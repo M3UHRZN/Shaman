@@ -6,7 +6,14 @@
 
 **Goal:** Faz 4'te v0 statlarla gelen 8 yıldıza (Semrük, Tulpar, Bozkurt, Asena, Hüma, Tengri, Kök Böri, Kam) FUSION_DESIGN §7-§8'de yazan gerçek kimlik mekaniklerini kazandır; bunu yaparken oyuncu slow-aurasının SlowTable'ı baypas ettiği canlı bug'ı kapat.
 
-**Architecture:** Üç katman. (1) `Shaman.FusionCore` içinde saf `DotTable` — süreli hasar defteri, EditMode ile test edilir. (2) `EnemyDotSystem` — `EnemySlowSystem`'in birebir ikizi olan Unity sarmalayıcısı; `EnemyGPUManager.Update` başında tick'lenir, `DespawnEnemy` içinde temizlenir. (3) Kimlik mekanikleri iki yoldan bağlanır: **veri-güdümlü on-hit efektleri** `TowerAttackData` üzerindeki yeni alanlardan (Semrük AoE, Asena kanama, Hüma mana, Kök Böri çoklu hedef), **durumlu kimlikler** ise `TowerData` alanlarıyla açılan kimlik component'lerinden (`TowerFrenzy` = Bozkurt, `TowerRitualBuff` = Kam) — emsali Faz 4'te eklenen `TowerManaAura`. Yalnız Tengri gerçekten yeni bir attack tipi gerektirir (kendi periyodik zamanlayıcısı + sıçrama).
+**Architecture:** Üç katman.
+
+1. **Saf mantık.** `Shaman.FusionCore` içinde `DotTable` — kanal başına süreli hasar defteri, semantiği `SlowTable` ile birebir aynı (en güçlü kazanır, süre yenilenir, yığmaz). EditMode ile test edilir.
+2. **Unity sarmalayıcı.** `EnemyDotSystem` — `EnemySlowSystem`'in ikizi; `EnemyGPUManager.Update` başında tick'lenir, `DespawnEnemy` içinde temizlenir, hasarı yalnız `proxy.TakeDamage` ile yazar.
+3. **Kimlik mekanikleri, üç bağlanma yolu:**
+   - **Veri-güdümlü on-hit efektleri** — `TowerAttackData` üzerindeki opsiyonel alanlar (Semrük AoE, Asena kanama, Hüma öldürmede mana, Kök Böri çoklu hedef). Varsayılanları sıfır; mevcut kuleleri etkilemez. Dört ayrı davranış sınıfı açmak `TowerProjectileAttack`'ı dört kez kopyalamak olurdu.
+   - **Durumlu kimlikler** — `TowerData` alanlarıyla açılan component'ler (`TowerFrenzy` = Bozkurt, `TowerRitualBuff` = Kam), emsali Faz 4'teki `TowerManaAura`. Bu component'ler `Tower`'a **yazmaz**; `ITowerIdentityModifier` olarak salt-okunur çarpan katkısı sunar ve `Tower` kayıtlı katkıları çarpar. Böylece iki kimlik aynı kulede birbirini ezemez.
+   - **Yeni attack tipi** — yalnız Tengri gerektirir (kendi periyodik zamanlayıcısı + hedeften hedefe sıçrama; mermi hattı hiç kullanılmaz).
 
 **Tech Stack:** Unity 6000.3.9f1 (URP), C#, NUnit EditMode (`Shaman.FusionCore.Tests`), UnityMCP (`refresh_unity`, `read_console`, `run_tests`, `execute_code`).
 
@@ -14,7 +21,7 @@
 
 Bu bölüm HER görevin gereksinimlerine dahildir.
 
-- `Shaman.FusionCore` asmdef'in `"references": []` — **UnityEngine'e referans veremez**. `DotTable` saf C# olmalı; `Time.time` yerine `now` parametresi alır.
+- `Shaman.FusionCore` **saf mantık tutulur** — `DotTable` UnityEngine kullanmaz, `Time.time` yerine `now` parametresi alır. DİKKAT: asmdef'te `"references": []` olması bunu *mekanik olarak zorlamaz* (`noEngineReferences: false`); kural insan disiplinidir. Yeni dosyada `using UnityEngine;` görürsen bu bir hatadır.
 - GPU düşmana hasar YALNIZ `proxy.TakeDamage(amount)` ile yazılır. `proxy.currentHP`'ye asla dokunulmaz (CLAUDE.md).
 - GPU düşmana hız YALNIZ `EnemySlowSystem.ApplySlow` üzerinden yazılır. Bu fazdan sonra `proxy.SetSpeedMultiplier` / `EnemyGPUManager.SetSpeedMultiplier` çağıran tek yer `EnemySlowSystem` olacaktır.
 - Proximity sorguları: GPU düşman → `EnemyGPUManager.Instance.GetEnemiesInRadius(center, radius, listBuffer)`; CPU düşman → `SpatialGrid.Instance.GetEnemiesInRadius`. `Physics.OverlapSphere` YASAK.
@@ -34,7 +41,11 @@ Bu bölüm HER görevin gereksinimlerine dahildir.
 
 ## Faz Bölünme Noktası
 
-Taslak "gerekirse 6a/6b'ye bölünür" diyordu. Bölünme **Task 6'nın sonundadır**: Task 1-6 = *6a* (altyapı + veri-güdümlü ve durumlu yıldızlar), Task 7-9 = *6b* (Tengri yeni attack tipi + asset doldurma + kapanış). 6a tek başına derlenir, testleri geçer ve sahada oynanır. Yürütme tek seferde de yapılabilir; 6a sonunda ara kontrol noktası vardır.
+Taslak "gerekirse 6a/6b'ye bölünür" diyordu. Bölünme **Task 6'nın sonundadır**: Task 1-6 = *6a* (altyapı + veri-güdümlü ve durumlu yıldızlar), Task 7-9 = *6b* (Tengri yeni attack tipi + kalan asset'ler + kapanış).
+
+**6a sonunda sahada ne var, açıkça:** slow bug'ı kapalı, DoT altyapısı ayakta, kimlik katkı modeli kurulu, **Bozkurt ve Kam oynanır** (asset'leri kendi görevlerinde dolduruluyor). Semrük / Asena / Hüma / Kök Böri'nin **kodu** hazır ama attack asset'leri Task 8'de dolduğu için 6a'da **uykudadır** — derlenir, testleri geçer, ama o dört yıldız sahada henüz v0 davranışını gösterir. Tengri ise 6a'da hiç yoktur.
+
+Her mekaniğin asset'i kendi görevinde etkinleştirilir (Codex review #7); bu sayede her görev kendi doğrulamasını boş olmayan veriyle yapabilir. Yürütme tek seferde de yapılabilir.
 
 ## Dosya Haritası
 
@@ -42,20 +53,22 @@ Taslak "gerekirse 6a/6b'ye bölünür" diyordu. Bölünme **Task 6'nın sonundad
 |---|---|
 | `Assets/meuthings/Scripts/Combat/Attacks/PassiveAoE/PassiveAoEAttackBehaviour.cs` | **Modify** — Frost aurası GPU slow yolunu `EnemySlowSystem`'e devreder; elle tutulan `_previouslySlowedGPU`/`_currentlySlowedGPU` set'leri silinir |
 | `Assets/meuthings/Scripts/FusionCore/DotTable.cs` | **Create** — saf süreli-hasar defteri (kanal başına dps + bitiş zamanı), Unity bağımsız |
-| `Assets/meuthings/Tests/EditMode/DotTableTests.cs` | **Create** — `DotTable` için 15 EditMode testi |
+| `Assets/meuthings/Tests/EditMode/DotTableTests.cs` | **Create** — `DotTable` için 19 EditMode testi |
 | `Assets/meuthings/Scripts/Enemy/EnemyDotSystem.cs` | **Create** — `DotTable`'ın Unity sarmalayıcısı; `Time.time` sağlar, hasarı `proxy.TakeDamage` ile yazar |
 | `Assets/meuthings/Scripts/Enemy/EnemyGPUManager.cs` | **Modify** — `Update` başında `EnemyDotSystem.Tick()`, `DespawnEnemy` içinde `EnemyDotSystem.OnEnemyDespawned`, teardown'da `Clear` |
 | `Assets/meuthings/Scripts/Building/Attacks/TowerAttackData.cs` | **Modify** — yıldız on-hit efekt bloğu (AoE / kanama / öldürmede mana / bonus hedef) |
 | `Assets/meuthings/Scripts/Building/Attacks/TowerProjectileAttack.cs` | **Modify** — `HandleImpact` / `HandleProxyImpact` yeni efektleri tüketir; bonus hedef sayısı attack data'dan da gelir |
-| `Assets/meuthings/Scripts/Building/Tower.cs` | **Modify** — `IdentityDamageMultiplier` / `IdentityCooldownMultiplier` (kimlik component'lerinin yazdığı tek kanal) + `ConfigureIdentityComponents` içinde frenzy/ritual kancaları + attack tipi kayıt tablosu |
+| `Assets/meuthings/Scripts/Building/ITowerIdentityModifier.cs` | **Create** — kimlik component'lerinin sunduğu salt-okunur çarpan katkısı sözleşmesi |
+| `Assets/meuthings/Scripts/Building/Tower.cs` | **Modify** — kimlik katkı kaydı (`RegisterIdentityModifier` + hesaplanan `Identity*Multiplier`), `OnAttackDamageDealt`, `ConfigureIdentityComponents` frenzy/ritual kancaları, `ConfigureAttackBehaviours` ikinci tip dalı |
 | `Assets/meuthings/Scripts/Building/Attacks/TowerAttackBehaviour.cs` | **Modify** — `GetEffectiveDamage` / `GetEffectiveCooldown` kimlik çarpanlarını uygular |
-| `Assets/meuthings/Scripts/Building/TowerFrenzy.cs` | **Create** — Bozkurt çılgınlık yığması (vuruş başına saldırı hızı, kendi cap'i, süreyle sönümlenir) |
+| `Assets/meuthings/Scripts/Building/TowerFrenzy.cs` | **Create** — Bozkurt çılgınlık yığması (hasar uygulanan vuruş başına saldırı hızı, kendi cap'i, süreyle sönümlenir) |
 | `Assets/meuthings/Scripts/Building/TowerRitualBuff.cs` | **Create** — Kam'ın `Ritual_Wave` sırasında hasar/hız buff'ı; `GameStateManager.OnGameStateChanged` dinler |
 | `Assets/meuthings/Scripts/Building/TowerData.cs` | **Modify** — frenzy ve ritual buff alanları |
 | `Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningData.cs` | **Create** — Tengri: periyot, sıçrama sayısı, sıçrama menzili, sıçrama başına hasar sönümü |
 | `Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningAttack.cs` | **Create** — Tengri davranışı: kendi zamanlayıcısı, zincir yürüyüşü |
-| `Assets/meuthings/Data/TowerAttacks/Stars/*.asset` (8 adet) | **Modify** — yıldız mekanik alanlarının doldurulması |
-| `Assets/Resources/TowerData/{Bozkurt,Kam}.asset` | **Modify** — frenzy / ritual buff alanları |
+| `Assets/meuthings/Data/TowerAttacks/Stars/*.asset` (6 adet) | **Modify** — yıldız mekanik değerleri; `Tengri_Yildirim` ayrıca tip değiştirir |
+| `Assets/Resources/TowerData/{Bozkurt,Kam,Tengri}.asset` | **Modify** — frenzy / ritual buff alanları, Tengri attack referansı |
+| `CLAUDE.md` | **Modify** — satır 30: fabrika kuralı player/tower diye ayrılır |
 | `docs/superpowers/plans/2026-07-20-fusion-roadmap.md` | **Modify** — Faz 6 → DONE, log, omurga kararları |
 
 ---
@@ -308,6 +321,74 @@ namespace Shaman.FusionCore.Tests
             Assert.AreEqual(1, _hits.Count, "Süre uzatılmalıydı");
         }
 
+        /// <summary>
+        /// Asıl "yenileme" davranışı: ikinci vuruş SONRAKİ bir anda gelir ve
+        /// bitişi ileri taşır. Yukarıdaki iki test ikisi de now=0 kullandığı için
+        /// "ikinci çağrının now'ını yok sayan" bir implementasyonu yakalayamaz.
+        /// </summary>
+        [Test]
+        public void Apply_LaterHit_RefreshesEndPastOriginalExpiry()
+        {
+            _table.Apply(7, DotChannel.Bleed, 10f, 2f, 0f);   // bitiş = 2
+            _table.Apply(7, DotChannel.Bleed, 10f, 2f, 1.5f); // bitiş = 3.5
+
+            _table.Tick(2.5f, 0.5f, _hits);                    // orijinal bitişten SONRA
+
+            Assert.AreEqual(1, _hits.Count, "Sonraki vuruş süreyi yenilemeliydi");
+            Assert.AreEqual(5f, _hits[0].damage, 0.0001f);
+        }
+
+        [Test]
+        public void Apply_LaterHit_StillExpiresAtRefreshedEnd()
+        {
+            _table.Apply(7, DotChannel.Bleed, 10f, 2f, 0f);
+            _table.Apply(7, DotChannel.Bleed, 10f, 2f, 1.5f); // bitiş = 3.5
+
+            _table.Tick(4f, 0.5f, _hits);
+
+            Assert.AreEqual(0, _hits.Count);
+            Assert.AreEqual(0, _table.Count);
+        }
+
+        /// <summary>
+        /// Anahtar birleştirme sınır durumu: gpuIndex 0 ve 8191 (GPU kapasitesinin
+        /// alt/üst ucu) ile komşu indeksler çakışmamalı. key*2+channel şeması
+        /// 8191/Burn = 16383 üretir; int taşması yok.
+        /// </summary>
+        [Test]
+        public void Apply_BoundaryIndicesAndChannels_DoNotCollide()
+        {
+            _table.Apply(0, DotChannel.Bleed, 1f, 5f, 0f);
+            _table.Apply(0, DotChannel.Burn, 2f, 5f, 0f);
+            _table.Apply(1, DotChannel.Bleed, 4f, 5f, 0f);
+            _table.Apply(8191, DotChannel.Burn, 8f, 5f, 0f);
+
+            Assert.AreEqual(4, _table.Count, "Dört ayrı kayıt olmalıydı");
+
+            _table.Tick(1f, 1f, _hits);
+            _hits.Sort((a, b) => a.key.CompareTo(b.key));
+
+            Assert.AreEqual(3, _hits.Count, "Üç ayrı düşman");
+            Assert.AreEqual(0, _hits[0].key);
+            Assert.AreEqual(3f, _hits[0].damage, 0.0001f, "0 numaralı düşman iki kanalı toplamalı");
+            Assert.AreEqual(1, _hits[1].key);
+            Assert.AreEqual(4f, _hits[1].damage, 0.0001f);
+            Assert.AreEqual(8191, _hits[2].key);
+            Assert.AreEqual(8f, _hits[2].damage, 0.0001f);
+        }
+
+        [Test]
+        public void RemoveEnemy_BoundaryIndex_DoesNotTouchNeighbour()
+        {
+            _table.Apply(0, DotChannel.Bleed, 1f, 5f, 0f);
+            _table.Apply(1, DotChannel.Bleed, 1f, 5f, 0f);
+            _table.RemoveEnemy(0);
+
+            Assert.AreEqual(1, _table.Count);
+            _table.Tick(1f, 1f, _hits);
+            Assert.AreEqual(1, _hits[0].key);
+        }
+
         [Test]
         public void Apply_TwoChannelsSameEnemy_AggregatedIntoSingleHit()
         {
@@ -545,7 +626,7 @@ namespace Shaman.FusionCore
 - [ ] **Step 4: Testlerin geçtiğini doğrula**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests` (EditMode).
-Beklenen: **82/82 PASS** (67 mevcut + 15 yeni).
+Beklenen: **86/86 PASS** (67 mevcut + 19 yeni).
 
 - [ ] **Step 5: Commit**
 
@@ -555,7 +636,7 @@ git add Assets/meuthings/Scripts/FusionCore/DotTable.cs \
         Assets/meuthings/Tests/EditMode/DotTableTests.cs \
         Assets/meuthings/Tests/EditMode/DotTableTests.cs.meta
 git commit -F - <<'EOF'
-faz6: add pure DotTable with 15 EditMode tests
+faz6: add pure DotTable with 19 EditMode tests
 
 Kanal basina (Bleed/Burn) dps + bitis zamani tutan saf sureli-hasar defteri.
 Semantik SlowTable ile ayni: en guclu kazanir, sure yenilenir, yigmaz.
@@ -702,7 +783,7 @@ Beklenen: her `EnemySlowSystem.X` satırının hemen ardından karşılık gelen
 - [ ] **Step 3: Derle ve testleri koştur**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests`.
-Beklenen: 0 error, **82/82 PASS**.
+Beklenen: 0 error, **86/86 PASS**.
 
 - [ ] **Step 4: Playmode sızıntı testi**
 
@@ -888,7 +969,11 @@ EOF
         }
 ```
 
-> **Not:** CPU düşmanda kanama uygulanmaz — `EnemyDotSystem` GPU-only'dir ve CPU `Enemy` yol dışıdır (CLAUDE.md: GPU birincil sistemdir). Asena CPU düşmanla karşılaşırsa yalnız slow uygular. Bu bilinçli bir kapsam sınırıdır; Faz 9'da CPU `Enemy` emekli edilirse konu kapanır.
+> **Not — CPU düşmanda kanama yok, gerekçesi:** `EnemyDotSystem` GPU-only'dir. "GPU birincil sistem" demek yeterli bir gerekçe DEĞİLDİR, çünkü `TowerDamageCoordinator` varken `FindNearestEnemy` önce CPU düşmanları arar ve GPU'ya ancak uygun CPU hedefi yoksa bakar (`TowerAttackBehaviour.cs:191-227`) — yani CPU yolu tercih edilen yoldur, ölü kod değil.
+>
+> Asıl gerekçe şudur: **sahnede CPU düşman üretilmiyor.** `EnemySpawner` yalnız `EnemyGPUManager.Instance.SpawnEnemy` çağırır, hiç GameObject yaratmaz; kod tabanında `Enemy` component'i ekleyen başka bir yol da yoktur. CPU `Enemy` ancak sahneye elle yerleştirilirse var olur. Bu yüzden Asena'nın kanaması pratikte her zaman işler.
+>
+> Yine de sınır kayda geçer: sahneye elle bir `Enemy` konursa Asena ona yalnız slow uygular. Faz 9'da CPU `Enemy` emekli edilirse konu tamamen kapanır.
 
 - [ ] **Step 4: Kök Böri ek hedeflerini attack data'dan besle**
 
@@ -911,13 +996,25 @@ EOF
         }
     }
 
-    /// <summary>Ek hedeflere giden hasar oranı — yıldız değeri upgrade değerini ezmez, küçüğü alınır.</summary>
+    /// <summary>
+    /// Ek hedeflere giden hasar oranı.
+    ///
+    /// DİKKAT (regresyon tuzağı): yıldız oranı YALNIZ yıldız mekaniği etkinken
+    /// (starBonusTargets > 0) hesaba katılır. Aksi halde starBonusTargetDamageMultiplier
+    /// varsayılanı (0.6) mevcut multi-target upgrade'lerin SplitDamageMultiplier
+    /// varsayılanını (0.75) sessizce düşürür — yıldız olmayan her kule hasar kaybeder.
+    /// </summary>
     private float BonusTargetDamageMultiplier
     {
         get
         {
-            float fromStar = _data != null ? _data.starBonusTargetDamageMultiplier : 1f;
+            bool starActive = _data != null && _data.starBonusTargets > 0;
+            float fromStar = starActive ? _data.starBonusTargetDamageMultiplier : 1f;
+
             if (ownerTower == null || !ownerTower.HasMultiTarget) return fromStar;
+            if (!starActive) return ownerTower.SplitDamageMultiplier;
+
+            // Ikisi de etkin — kucugu alinir (yildiz upgrade'i guclendirmez)
             return Mathf.Min(fromStar, ownerTower.SplitDamageMultiplier);
         }
     }
@@ -993,25 +1090,80 @@ CPU ek hedeflerinde `FireProjectile(target, true)` zaten `ownerTower.SplitDamage
 - [ ] **Step 5: Derle ve testleri koştur**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests`.
-Beklenen: 0 error, **82/82 PASS** (bu görev test eklemez — davranış Unity'ye bağımlı, playmode'da doğrulanır).
+Beklenen: 0 error, **86/86 PASS** (bu görev test eklemez — davranış Unity'ye bağımlı, playmode'da doğrulanır).
 
-- [ ] **Step 6: Regresyon kontrolü — mevcut kuleler etkilenmedi**
+- [ ] **Step 6: Split-damage regresyon kontrolü (ZORUNLU)**
 
-`grep` ile hiçbir mevcut attack asset'inin yeni alanları taşımadığını doğrula (varsayılan 0 → davranış değişmez):
+Bu görevin en riskli değişikliği `if (isSplitDamage && ownerTower.HasMultiTarget)` → `if (isSplitDamage)` geçişidir. `_splitDamageMultiplier` varsayılanı **0.75**, `starBonusTargetDamageMultiplier` varsayılanı **0.6** — yanlış birleştirme yıldız olmayan her multi-target kulesini %20 zayıflatır.
+
+`execute_code` ile doğrula: yıldız alanları sıfır olan bir kuleye multi-target upgrade uygula, `BonusTargetDamageMultiplier`'ı reflection ile oku.
+
+| Durum | Beklenen |
+|---|---|
+| `starBonusTargets == 0`, `HasMultiTarget == false` | `1.0` |
+| `starBonusTargets == 0`, `HasMultiTarget == true` | **`0.75`** (upgrade değeri korunur) |
+| `starBonusTargets == 2`, `HasMultiTarget == false` | `0.6` |
+| `starBonusTargets == 2`, `HasMultiTarget == true` | `0.6` (küçüğü) |
+
+İkinci satır bu görevin regresyon testidir; `0.6` çıkarsa görev başarısızdır.
+
+Ayrıca yeni alanların mevcut asset'lerde sıfır kaldığını doğrula:
 
 ```bash
 grep -l "starAoeRadius" Assets/meuthings/Data/TowerAttacks/*.asset
 ```
 
-Beklenen: **boş çıktı** (Unity serileştirmesi yeni alanları asset'lere yazana kadar; yazsa bile değerler 0'dır). `read_console`'da yeni uyarı olmamalı.
+Beklenen: boş çıktı veya yalnız `starAoeRadius: 0` satırları. `read_console`'da yeni uyarı olmamalı.
 
-- [ ] **Step 7: Commit**
+- [ ] **Step 7: Bu görevin yıldız asset'lerini doldur**
+
+Mekaniğin kendi görevinde etkinleştirilmesi zorunludur (Codex review #7) — aksi halde Step 8 doğrulaması boş veriyle koşar.
+
+`execute_code` + `SerializedObject` ile (YAML'a elle dokunma — GUID/format riski):
+
+| Asset | Alan | Değer | Kaynak |
+|---|---|---|---|
+| `Semruk_Ates` | `starAoeRadius` | `3.0` | §7 #1 "küçük AoE patlama" |
+| `Semruk_Ates` | `starAoeDamageMultiplier` | `0.5` | placeholder |
+| `Tulpar_Ruzgar` | `baseCooldown` | `0.55` | §7 #2 "yüksek hız VE menzil" |
+| `Tulpar_Ruzgar` | `baseRange` | `22` | §7 #2 |
+| `Asena_Dis` | `starBleedDps` | `8` | §7 #6 "kanatır (DoT)" |
+| `Asena_Dis` | `starBleedDuration` | `4` | placeholder |
+| `Asena_Dis` | `baseSlowOnHit` | `0.25` | §7 #6 "+ yavaşlatır" |
+| `Asena_Dis` | `baseSlowDuration` | `1.5` | §6 Umay küpü süresiyle hizalı |
+| `Huma_Kut` | `starManaOnKill` | `6` | §7 #7 "öldüren vuruşta mana iadesi" |
+| `KokBori_Parca` | `starBonusTargets` | `2` | §8 #10 "çok hedefli parçalama" |
+| `KokBori_Parca` | `starBonusTargetDamageMultiplier` | `0.7` | §8 #10 "en yüksek DPS" |
+
+`Bozkurt_Pence` ve `Kam_Rituel` attack SO'ları değişmez — mekanikleri `TowerData` üzerinden gelir (Task 5 / Task 6).
+
+- [ ] **Step 8: Yıldız etkilerini playmode'da doğrula**
+
+`execute_code` ile her yıldızın stack'ini kur, reçetesini aç, GPU düşman spawn et.
+
+> MCP playmode `Time.time`'ı ilerletmez, yani mermi uçuşu tamamlanmaz. Bu yüzden `HandleProxyImpact` **reflection ile doğrudan** çağrılır — impact hattı ölçülür, uçuş animasyonu değil. Görsel doğrulama Task 9'un insan turundadır.
+
+| Yıldız | Ölçüm | Beklenen |
+|---|---|---|
+| Semrük | AoE yarıçapındaki ikinci düşmanın HP'si | ana hedefe ek olarak azalmış |
+| Asena | `EnemyDotSystem.ActiveDotCount` ve `EnemySlowSystem.ActiveSlowCount` | ikisi de ≥ 1 |
+| Hüma | öldüren impact sonrası `tower.CurrentMana` | artmış (+6, `AddMana` floor sonrası) |
+| Hüma (negatif) | öldürmeyen impact sonrası mana | **değişmemiş** |
+| Kök Böri | tek atışta hasar alan düşman sayısı | 3 (1 ana + 2 bonus) |
+| Tulpar | `GetEffectiveCooldown` / `GetEffectiveRange` (reflection) | Kartal tabanından belirgin küçük / büyük |
+
+- [ ] **Step 9: Commit**
 
 ```bash
 git add Assets/meuthings/Scripts/Building/Attacks/TowerAttackData.cs \
-        Assets/meuthings/Scripts/Building/Attacks/TowerProjectileAttack.cs
+        Assets/meuthings/Scripts/Building/Attacks/TowerProjectileAttack.cs \
+        Assets/meuthings/Data/TowerAttacks/Stars/Semruk_Ates.asset \
+        Assets/meuthings/Data/TowerAttacks/Stars/Tulpar_Ruzgar.asset \
+        Assets/meuthings/Data/TowerAttacks/Stars/Asena_Dis.asset \
+        Assets/meuthings/Data/TowerAttacks/Stars/Huma_Kut.asset \
+        Assets/meuthings/Data/TowerAttacks/Stars/KokBori_Parca.asset
 git commit -F - <<'EOF'
-faz6: add data-driven star on-hit effects to tower projectile attack
+faz6: add data-driven star on-hit effects and activate four stars
 
 TowerAttackData'ya yildiz efekt blogu: AoE patlama (Semruk), kanama
 (Asena), oldurmede mana (Huma), ek hedef (Kok Bori). Varsayilanlar 0 —
@@ -1024,51 +1176,108 @@ EOF
 
 ---
 
-## Task 5: Kimlik çarpanı kanalı + Bozkurt frenzy
+## Task 5: Kimlik katkı kaydı + Bozkurt frenzy
 
 **Files:**
 - Modify: `Assets/meuthings/Scripts/Building/Tower.cs`
 - Modify: `Assets/meuthings/Scripts/Building/Attacks/TowerAttackBehaviour.cs`
+- Modify: `Assets/meuthings/Scripts/Building/Attacks/TowerProjectileAttack.cs`
 - Modify: `Assets/meuthings/Scripts/Building/TowerData.cs`
+- Create: `Assets/meuthings/Scripts/Building/ITowerIdentityModifier.cs`
 - Create: `Assets/meuthings/Scripts/Building/TowerFrenzy.cs`
+- Modify: `Assets/Resources/TowerData/Bozkurt.asset`
 
 **Interfaces:**
 - Consumes: `Tower.EffectiveData`, `Tower.IsPassive`, `Tower.IsDead`, mevcut `ConfigureIdentityComponents` deseni (`TowerManaAura` emsali)
 - Produces:
-  - `Tower.IdentityDamageMultiplier { get; set; }` — varsayılan `1f`; kimlik component'lerinin yazdığı **tek** hasar kanalı
-  - `Tower.IdentityCooldownMultiplier { get; set; }` — varsayılan `1f`; kimlik component'lerinin yazdığı **tek** hız kanalı
-  - `Tower.NotifyAttackLanded()` — attack davranışları vuruş bildirir; `TowerFrenzy` bunu dinler
-  - `TowerData.frenzyAttackSpeedPerHit`, `frenzyMaxBonus`, `frenzyDuration` — Task 8 `Bozkurt.asset`'te doldurur
-  - Task 6 (`TowerRitualBuff`) aynı iki çarpanı kullanır
+  - `ITowerIdentityModifier` — `float DamageMultiplier { get; }`, `float CooldownMultiplier { get; }` (ikisi de `1f` = etkisiz)
+  - `Tower.RegisterIdentityModifier(ITowerIdentityModifier)` / `UnregisterIdentityModifier(ITowerIdentityModifier)`
+  - `Tower.IdentityDamageMultiplier { get; }` / `Tower.IdentityCooldownMultiplier { get; }` — **salt okunur, hesaplanan**; kayıtlı tüm katkıların çarpımı
+  - `Tower.OnAttackDamageDealt` (instance event) + `Tower.NotifyAttackDamageDealt()`
+  - `TowerData.frenzyAttackSpeedPerHit`, `frenzyMaxBonus`, `frenzyDuration`
+  - Task 6 (`TowerRitualBuff`) aynı arayüzü uygular
 
-> **Neden tek kanal:** Bozkurt (hız) ve Kam (hasar + hız) aynı türden bir şey yapıyor. İki ayrı çarpan çifti yerine tek çift açmak `GetEffectiveDamage`/`GetEffectiveCooldown`'a tek kanca ekler ve gelecekteki kimliklerin de aynı yoldan geçmesini zorlar. Çarpanlar **çarpımsaldır** (`StackDamageMultiplier` ile aynı model), toplamsal değil.
+> **Neden katkı modeli (paylaşımlı yazılabilir alan DEĞİL):** İlk taslakta `Tower` üzerinde iki yazılabilir çarpan alanı vardı ve `TowerFrenzy` ile `TowerRitualBuff` ikisi de oraya **mutlak atama** yapıyordu. Bunun iki kusuru vardı:
+> 1. **Ezme.** Birinin `OnDisable`'ı `1f` yazınca diğerinin aktif katkısı silinirdi. Çakışmama garantisi yalnız asset değerlerinden geliyordu — kod invariant'ı değil, konvansiyon.
+> 2. **Canlı bug.** `ConfigureIdentityComponents` çarpanları `1f`'e sıfırlayıp component'i `enabled = true` yapıyordu; ama **zaten enabled olan bir component'te `enabled = true` `OnEnable`'ı tetiklemez**. Sonuç: ayin sürerken stack'i değişen bir Kam'ın buff'ı silinir ve bir sonraki state değişimine kadar geri gelmezdi.
+>
+> Katkı modelinde `Tower` tek yazar, component'ler yalnız **okunur katkı** sunar. Çarpan her okunduğunda canlı hesaplanır; sıfırlama adımı yoktur, dolayısıyla `OnEnable` tuzağı da yoktur. Faz 7 (Ak Ana) ve Faz 8 (Ötüken) daha çok kimlik component'i getireceği için model baştan çoğul-yazar güvenli kurulur.
 
-- [ ] **Step 1: Tower'a kimlik çarpanlarını ve vuruş bildirimini ekle**
+- [ ] **Step 1: Arayüzü ve Tower kaydını yaz**
+
+`Assets/meuthings/Scripts/Building/ITowerIdentityModifier.cs`:
+
+```csharp
+/// <summary>
+/// Kulenin efektif kimliğinden gelen geçici çarpan katkısı (Bozkurt çılgınlığı,
+/// Kam ritual buff'ı, Faz 7-8 kimlikleri).
+///
+/// Uygulayan component Tower'a YAZMAZ — yalnız kendi katkısını sunar; Tower
+/// kayıtlı tüm katkıları çarpar. Böylece iki kimlik aynı kulede bulunsa bile
+/// birbirini ezemez.
+///
+/// 1f = etkisiz. CooldownMultiplier küçüldükçe kule hızlanır.
+/// </summary>
+public interface ITowerIdentityModifier
+{
+    float DamageMultiplier { get; }
+    float CooldownMultiplier { get; }
+}
+```
 
 `Tower.cs` içinde `StackDamageMultiplier` özelliğinin (~satır 135) hemen altına ekle:
 
 ```csharp
-    /// <summary>
-    /// Kimlik component'lerinin (TowerFrenzy, TowerRitualBuff) yazdığı hasar çarpanı.
-    /// Çarpımsaldır — StackDamageMultiplier ile birlikte uygulanır.
-    /// Kimlik değiştiğinde 1f'e sıfırlanır (ConfigureIdentityComponents).
-    /// </summary>
-    public float IdentityDamageMultiplier { get; set; } = 1f;
+    // Kimlik katki kaydi — component'ler OnEnable'da kaydolur, OnDisable'da cikar
+    private readonly List<ITowerIdentityModifier> _identityModifiers = new List<ITowerIdentityModifier>(2);
 
     /// <summary>
-    /// Kimlik component'lerinin yazdığı cooldown çarpanı (küçük = hızlı).
-    /// Çarpımsaldır — StackCooldownMultiplier ile birlikte uygulanır.
+    /// Kimlik component'lerinin hasar katkılarının ÇARPIMI. Salt okunur —
+    /// dışarıdan yazılamaz, her erişimde canlı hesaplanır (liste 0-2 elemanlı).
     /// </summary>
-    public float IdentityCooldownMultiplier { get; set; } = 1f;
+    public float IdentityDamageMultiplier
+    {
+        get
+        {
+            float result = 1f;
+            for (int i = 0; i < _identityModifiers.Count; i++)
+                result *= _identityModifiers[i].DamageMultiplier;
+            return result;
+        }
+    }
+
+    /// <summary>Kimlik component'lerinin cooldown katkılarının ÇARPIMI (küçük = hızlı).</summary>
+    public float IdentityCooldownMultiplier
+    {
+        get
+        {
+            float result = 1f;
+            for (int i = 0; i < _identityModifiers.Count; i++)
+                result *= _identityModifiers[i].CooldownMultiplier;
+            return result;
+        }
+    }
+
+    public void RegisterIdentityModifier(ITowerIdentityModifier modifier)
+    {
+        if (modifier == null || _identityModifiers.Contains(modifier)) return;
+        _identityModifiers.Add(modifier);
+    }
+
+    public void UnregisterIdentityModifier(ITowerIdentityModifier modifier)
+    {
+        if (modifier == null) return;
+        _identityModifiers.Remove(modifier);
+    }
 
     /// <summary>
-    /// Bir saldırı hedefe ateşlendiğinde attack davranışı tarafından çağrılır.
+    /// Bir saldırı hedefe HASAR UYGULADIĞINDA çağrılır (mermi ateşlendiğinde DEĞİL).
     /// Vuruş sayan kimlikler (Bozkurt frenzy) bu olaya bağlanır.
     /// Instance event — kule yok olunca abonelik de gider, sızıntı yok.
     /// </summary>
-    public event Action OnAttackLanded;
+    public event Action OnAttackDamageDealt;
 
-    public void NotifyAttackLanded() => OnAttackLanded?.Invoke();
+    public void NotifyAttackDamageDealt() => OnAttackDamageDealt?.Invoke();
 ```
 
 - [ ] **Step 2: Attack davranışlarını çarpanlara ve bildirime bağla**
@@ -1085,13 +1294,22 @@ EOF
             cd *= ownerTower.IdentityCooldownMultiplier;     // Bozkurt frenzy / Kam ritual
 ```
 
-`TowerProjectileAttack.FireProjectile` ve `FireProjectileAtProxy` içinde, mermi başarıyla ateşlendikten sonra (`arcController.Fire(...)` çağrısının hemen ardından) ekle:
+**Bildirim mermi ateşlenirken DEĞİL, hasar uygulanırken yapılır.** FUSION_DESIGN §7 satır 5 "her **vuruş**" diyor; `arcController.Fire` yalnız fırlatmadır — mermi uçarken hedef ölebilir ve hasar hiç uygulanmayabilir. Ayrıca çok mermili salvo atış başına değil **hasar başına** saymalıdır.
+
+`HandleProxyImpact` içinde, `proxy.TakeDamage(damage);` ve `bool killedByThisHit = proxy.isDead;` satırlarının **hemen altına** ekle:
 
 ```csharp
-            ownerTower.NotifyAttackLanded();
+        // Frenzy YALNIZ ana hedefte sayilir — ek hedefler (Kok Bori) yigin uretmez.
+        if (!isBonusTarget) ownerTower.NotifyAttackDamageDealt();
 ```
 
-> Ek hedeflerde de sayılır — Kök Böri + Bozkurt birlikte gelmez (farklı tabanlar) ama kural tutarlı kalsın.
+`HandleImpact` içinde, `bool killedByThisHit = primaryEnemy.IsDead;` satırının **hemen altına** aynı satırı ekle (CPU yolunda `isBonusTarget` kavramı yok, koşulsuz):
+
+```csharp
+        ownerTower.NotifyAttackDamageDealt();
+```
+
+> **Yığın tanımı (bağlayıcı):** bir frenzy yığını = ana hedefe uygulanan bir hasar olayı. Çok mermili salvoda mermi başına bir yığın (her biri hasar uyguladığı için). Ek hedeflerde yığın yok.
 
 - [ ] **Step 3: TowerData'ya frenzy alanlarını ekle**
 
@@ -1099,7 +1317,7 @@ EOF
 
 ```csharp
     [Header("Bozkurt — Çılgınlık (FUSION_DESIGN §7)")]
-    [Tooltip("Her vuruşta eklenen saldırı hızı bonusu (0.08 = +%8). 0 = frenzy yok.")]
+    [Tooltip("Her HASAR UYGULAYAN vuruşta eklenen saldırı hızı bonusu (0.08 = +%8). 0 = frenzy yok.")]
     public float frenzyAttackSpeedPerHit = 0f;
 
     [Tooltip("Frenzy'nin toplam saldırı hızı bonusu tavanı (0.5 = +%50).")]
@@ -1122,11 +1340,12 @@ using UnityEngine;
 ///
 /// KENDİ tavanı vardır (TowerData.frenzyMaxBonus) — ModifierMath.ATTACK_SPEED_CAP
 /// ile PAYLAŞMAZ. Gerekçe: stack cap'i üst küplerin katkısını sınırlar; frenzy
-/// kulenin kendi kimlik mekaniğidir ve oyuncunun sürdürdüğü bir kaynaktır.
-/// İkisi çarpımsal birleşir (IdentityCooldownMultiplier × StackCooldownMultiplier).
+/// kulenin kimlik mekaniğidir ve oyuncunun sürdürdüğü bir kaynaktır.
+///
+/// Tower'a YAZMAZ — ITowerIdentityModifier olarak katkı sunar (bkz. Task 5 notu).
 /// </summary>
 [RequireComponent(typeof(Tower))]
-public class TowerFrenzy : MonoBehaviour
+public class TowerFrenzy : MonoBehaviour, ITowerIdentityModifier
 {
     private Tower _tower;
     private float _currentBonus;
@@ -1135,6 +1354,10 @@ public class TowerFrenzy : MonoBehaviour
     /// <summary>Mevcut saldırı hızı bonusu (doğrulama/UI için).</summary>
     public float CurrentBonus => _currentBonus;
 
+    // ITowerIdentityModifier — frenzy yalniz hizi etkiler
+    public float DamageMultiplier => 1f;
+    public float CooldownMultiplier => 1f / (1f + _currentBonus);
+
     private void Awake()
     {
         _tower = GetComponent<Tower>();
@@ -1142,20 +1365,23 @@ public class TowerFrenzy : MonoBehaviour
 
     private void OnEnable()
     {
-        if (_tower != null) _tower.OnAttackLanded += HandleAttackLanded;
         _currentBonus = 0f;
-        ApplyToTower();
+        if (_tower == null) return;
+        _tower.OnAttackDamageDealt += HandleDamageDealt;
+        _tower.RegisterIdentityModifier(this);
     }
 
     private void OnDisable()
     {
-        if (_tower != null) _tower.OnAttackLanded -= HandleAttackLanded;
-        // Devre disi kalirken kanali temiz birak — yoksa kimlik degisince buff kalir
+        if (_tower == null) return;
+        _tower.OnAttackDamageDealt -= HandleDamageDealt;
+        _tower.UnregisterIdentityModifier(this);
+        // Katki listeden ciktigi icin ayrica sifirlamaya gerek yok —
+        // baska bir kimligin katkisi EZILMEZ.
         _currentBonus = 0f;
-        ApplyToTower();
     }
 
-    private void HandleAttackLanded()
+    private void HandleDamageDealt()
     {
         if (_tower == null || _tower.EffectiveData == null) return;
 
@@ -1164,7 +1390,6 @@ public class TowerFrenzy : MonoBehaviour
 
         _currentBonus = Mathf.Min(_currentBonus + perHit, _tower.EffectiveData.frenzyMaxBonus);
         _lastHitTime = Time.time;
-        ApplyToTower();
     }
 
     private void Update()
@@ -1175,19 +1400,10 @@ public class TowerFrenzy : MonoBehaviour
         float duration = _tower.EffectiveData.frenzyDuration;
         if (duration <= 0f) return;
 
-        // Son vurustan itibaren dogrusal sonumleme
-        float elapsed = Time.time - _lastHitTime;
-        if (elapsed < duration) return;
+        // Son vurustan frenzyDuration sonra yigin tamamen soner (kademeli DEGIL)
+        if (Time.time - _lastHitTime < duration) return;
 
         _currentBonus = 0f;
-        ApplyToTower();
-    }
-
-    /// <summary>Cooldown çarpanı = 1 / (1 + bonus) — ModifierMath.CooldownMultiplier ile aynı biçim.</summary>
-    private void ApplyToTower()
-    {
-        if (_tower == null) return;
-        _tower.IdentityCooldownMultiplier = 1f / (1f + _currentBonus);
     }
 }
 ```
@@ -1201,9 +1417,10 @@ public class TowerFrenzy : MonoBehaviour
     {
         TowerData effective = EffectiveData;
 
-        // Kimlik degisiminde carpan kanallarini sifirla — eski kimligin buff'i tasinmasin
-        IdentityDamageMultiplier = 1f;
-        IdentityCooldownMultiplier = 1f;
+        // NOT: Kimlik carpanlari BURADA SIFIRLANMAZ. Carpanlar kayitli katkilardan
+        // canli hesaplanir; bir component enabled kaldigi surece katkisi da gecerlidir.
+        // (Onceki taslakta sifirlama + enabled=true vardi; zaten enabled olan bir
+        // component'te enabled=true OnEnable'i tetiklemedigi icin buff kalici siliniyordu.)
 
         // Umay aurasi
         TowerManaAura aura = GetComponent<TowerManaAura>();
@@ -1235,34 +1452,62 @@ public class TowerFrenzy : MonoBehaviour
     }
 ```
 
-> `AddComponent` sonrası `enabled = true` ataması `OnEnable`'ı tetikler ve component kanalı `1f`'e yazar; bu ilk atamadan sonra geldiği için sıra doğrudur.
+- [ ] **Step 6: Bozkurt.asset'i doldur**
 
-- [ ] **Step 6: Derle ve testleri koştur**
+Mekaniğin kendi görevinde etkinleştirilmesi zorunludur — aksi halde Step 8 doğrulaması boş kalır.
+
+`execute_code` + `SerializedObject` ile `Assets/Resources/TowerData/Bozkurt.asset`:
+
+| Alan | Değer | Kaynak |
+|---|---|---|
+| `frenzyAttackSpeedPerHit` | `0.08` | §7 #5 "her vuruş saldırı hızını kısa süre yığar" |
+| `frenzyMaxBonus` | `0.5` | placeholder |
+| `frenzyDuration` | `3` | §7 #5 "kısa süre" |
+
+- [ ] **Step 7: Derle ve testleri koştur**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests`.
-Beklenen: 0 error, **82/82 PASS**.
+Beklenen: 0 error, **86/86 PASS**.
 
-- [ ] **Step 7: Playmode doğrulama**
+- [ ] **Step 8: Playmode doğrulama (deterministik — zaman gerektirmez)**
 
-`execute_code` ile: `Bozkurt.asset`'e geçici `frenzyAttackSpeedPerHit = 0.1f` yazmak yerine, sahnede bir Bozkurt kimliği kurup `tower.NotifyAttackLanded()`'i 3 kez çağır ve `tower.IdentityCooldownMultiplier` oku.
-Beklenen: alanlar Task 8'de doldurulacağı için bu adımda `frenzyAttackSpeedPerHit == 0` → çarpan `1f` kalır. **Bu doğrulama Task 8'e ertelenir**; burada yalnız `GetComponent<TowerFrenzy>()`'nin Bozkurt'ta `null` döndüğünü (alan 0 olduğu için component eklenmediğini) ve konsolun temiz olduğunu doğrula.
+`execute_code` ile sahnede Bozkurt kimliği kur (Kurt tabanı + Kurt katı, `Recipe_Bozkurt` açık), sonra:
 
-- [ ] **Step 8: Commit**
+| Ölçüm | Beklenen |
+|---|---|
+| `GetComponent<TowerFrenzy>() != null` | **true** (alan artık dolu) |
+| `tower.IdentityCooldownMultiplier` (vuruş öncesi) | `1.0` |
+| 3× `tower.NotifyAttackDamageDealt()` sonrası | `1/(1+0.24) ≈ **0.8065**` |
+| 20× çağrı sonrası (cap testi) | `1/(1+0.5) ≈ **0.6667**` — `frenzyMaxBonus` tavanı |
+| `frenzy.enabled = false` sonrası | `1.0` (katkı listeden çıktı) |
+
+Ayrıca **ezme regresyon testi**: aynı kuleye elle bir ikinci `ITowerIdentityModifier` (test amaçlı, `DamageMultiplier = 2f`) kaydet, `frenzy.enabled = false` yap, `IdentityDamageMultiplier`'ın hâlâ **2.0** döndüğünü doğrula. Eski tasarımda bu `1.0`'a düşerdi — katkı modelinin asıl kanıtı budur.
+
+> Frenzy'nin **sönümü** `Time.time` gerektirir; MCP playmode zamanı dondurduğu için Task 9'daki insan turunda kontrol edilir.
+
+- [ ] **Step 9: Commit**
 
 ```bash
-git add Assets/meuthings/Scripts/Building/Tower.cs \
+git add Assets/meuthings/Scripts/Building/ITowerIdentityModifier.cs \
+        Assets/meuthings/Scripts/Building/ITowerIdentityModifier.cs.meta \
+        Assets/meuthings/Scripts/Building/Tower.cs \
         Assets/meuthings/Scripts/Building/TowerData.cs \
         Assets/meuthings/Scripts/Building/TowerFrenzy.cs \
         Assets/meuthings/Scripts/Building/TowerFrenzy.cs.meta \
         Assets/meuthings/Scripts/Building/Attacks/TowerAttackBehaviour.cs \
-        Assets/meuthings/Scripts/Building/Attacks/TowerProjectileAttack.cs
+        Assets/meuthings/Scripts/Building/Attacks/TowerProjectileAttack.cs \
+        Assets/Resources/TowerData/Bozkurt.asset
 git commit -F - <<'EOF'
-faz6: add identity multiplier channel and Bozkurt frenzy
+faz6: add identity contribution registry and Bozkurt frenzy
 
-Tower'a IdentityDamageMultiplier/IdentityCooldownMultiplier tek kanali
-ve OnAttackLanded bildirimi eklendi; kimlik degisiminde 1f'e sifirlaniyor.
-TowerFrenzy vurus basina saldiri hizi yigiyor, kendi tavani var, son
-vurustan frenzyDuration sonra soner.
+Kimlik carpanlari artik Tower uzerinde yazilabilir alan degil, kayitli
+ITowerIdentityModifier katkilarindan canli hesaplanan salt-okunur deger.
+Iki kimlik ayni kulede birbirini ezemez; ConfigureIdentityComponents'te
+sifirlama adimi kalkti (zaten-enabled component'te OnEnable tetiklenmedigi
+icin buff kalici siliniyordu).
+
+Frenzy yigini mermi FIRLATILDIGINDA degil HASAR UYGULANDIGINDA sayiliyor;
+ek hedefler yigin uretmiyor.
 
 Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
 EOF
@@ -1276,12 +1521,13 @@ EOF
 - Modify: `Assets/meuthings/Scripts/Building/TowerData.cs`
 - Modify: `Assets/meuthings/Scripts/Building/Tower.cs` (`ConfigureIdentityComponents`)
 - Create: `Assets/meuthings/Scripts/Building/TowerRitualBuff.cs`
+- Modify: `Assets/Resources/TowerData/Kam.asset`
 
 **Interfaces:**
-- Consumes: `Tower.IdentityDamageMultiplier`, `Tower.IdentityCooldownMultiplier` (Task 5); `GameStateManager.OnGameStateChanged` (static, `Action<GameState, GameState>`); `GameStateManager.Instance.CurrentState`
-- Produces: `TowerData.ritualDamageBonus`, `ritualAttackSpeedBonus` — Task 8 `Kam.asset`'te doldurur
+- Consumes: `ITowerIdentityModifier`, `Tower.RegisterIdentityModifier` / `UnregisterIdentityModifier` (Task 5); `GameStateManager.OnGameStateChanged` (static); `GameStateManager.Instance.CurrentState`
+- Produces: `TowerData.ritualDamageBonus`, `ritualAttackSpeedBonus`
 
-> **Çakışma kuralı:** Kam'ın tabanı Umay'dır ve `frenzyAttackSpeedPerHit == 0` olacaktır, yani `TowerFrenzy` ile `TowerRitualBuff` aynı kulede aynı anda etkin olmaz. Yine de ikisi `IdentityCooldownMultiplier`'a yazdığı için kural netleştirilir: **her ikisi de mutlak atama yapar, birikimli değil**; ikisi birden etkinleşirse son yazan kazanır. Bu durum veri düzeyinde engellenmiştir (Task 8 asset değerleri) ve Task 6 Step 5'te doğrulanır.
+> **Çakışma artık yapısal olarak zararsız.** Task 5'in katkı modeli sayesinde `TowerFrenzy` ve `TowerRitualBuff` aynı kulede bulunabilir; katkıları çarpılır, biri diğerini ezmez. Asset konvansiyonuna dayanan güvence ortadan kalktı. Yine de Kam'ın tabanı Umay olduğu için pratikte ikisi bir arada gelmez.
 
 - [ ] **Step 1: GameStateManager sözleşmesini doğrula**
 
@@ -1313,19 +1559,37 @@ using UnityEngine;
 
 /// <summary>
 /// Kam'ın Ritual buff'ı (FUSION_DESIGN §8, satır 14): Şaman ayin sırasında güçlenir.
-/// Ritual_Wave state'inde hasar ve saldırı hızı bonusu uygulanır, ayin bitince kalkar.
+/// Ritual_Wave state'inde hasar ve saldırı hızı bonusu, ayin bitince kalkar.
 ///
-/// GameStateManager.OnGameStateChanged STATIC event — OnDisable'da unsubscribe
-/// ZORUNLU (CLAUDE.md). Kule yok olduğunda da OnDisable çağrılır.
+/// Tower'a YAZMAZ — ITowerIdentityModifier olarak katkı sunar.
+/// GameStateManager.OnGameStateChanged STATIC event → OnDisable'da unsubscribe ZORUNLU.
 /// </summary>
 [RequireComponent(typeof(Tower))]
-public class TowerRitualBuff : MonoBehaviour
+public class TowerRitualBuff : MonoBehaviour, ITowerIdentityModifier
 {
     private Tower _tower;
     private bool _buffActive;
 
     /// <summary>Buff şu an etkin mi (doğrulama/UI için).</summary>
     public bool IsBuffActive => _buffActive;
+
+    public float DamageMultiplier
+    {
+        get
+        {
+            if (!_buffActive || _tower == null || _tower.EffectiveData == null) return 1f;
+            return 1f + _tower.EffectiveData.ritualDamageBonus;
+        }
+    }
+
+    public float CooldownMultiplier
+    {
+        get
+        {
+            if (!_buffActive || _tower == null || _tower.EffectiveData == null) return 1f;
+            return 1f / (1f + _tower.EffectiveData.ritualAttackSpeedBonus);
+        }
+    }
 
     private void Awake()
     {
@@ -1335,42 +1599,28 @@ public class TowerRitualBuff : MonoBehaviour
     private void OnEnable()
     {
         GameStateManager.OnGameStateChanged += HandleStateChanged;
+        if (_tower != null) _tower.RegisterIdentityModifier(this);
 
         // Kule ayin ORTASINDA insa edilmis/donusmus olabilir — mevcut state'e gore kur
-        bool ritualNow = GameStateManager.Instance != null &&
-                         GameStateManager.Instance.CurrentState == GameState.Ritual_Wave;
-        SetBuff(ritualNow);
+        _buffActive = GameStateManager.Instance != null &&
+                      GameStateManager.Instance.CurrentState == GameState.Ritual_Wave;
     }
 
     private void OnDisable()
     {
         GameStateManager.OnGameStateChanged -= HandleStateChanged;
-        SetBuff(false);   // kanali temiz birak
+        if (_tower != null) _tower.UnregisterIdentityModifier(this);
+        _buffActive = false;
     }
 
     private void HandleStateChanged(GameState oldState, GameState newState)
     {
-        SetBuff(newState == GameState.Ritual_Wave);
-    }
-
-    private void SetBuff(bool active)
-    {
-        if (_tower == null) return;
-
-        _buffActive = active;
-
-        if (!active || _tower.EffectiveData == null)
-        {
-            _tower.IdentityDamageMultiplier = 1f;
-            _tower.IdentityCooldownMultiplier = 1f;
-            return;
-        }
-
-        _tower.IdentityDamageMultiplier = 1f + _tower.EffectiveData.ritualDamageBonus;
-        _tower.IdentityCooldownMultiplier = 1f / (1f + _tower.EffectiveData.ritualAttackSpeedBonus);
+        _buffActive = newState == GameState.Ritual_Wave;
     }
 }
 ```
+
+> Buff durumu bir bayrak; çarpanlar okunduğu anda hesaplanıyor. Bu yüzden `ConfigureIdentityComponents` sırasında stack değişse bile — component enabled kaldığı sürece — buff aynen sürer. Codex'in bulduğu "ayin ortasında buff kaybolması" bugı bu yapıda oluşamaz.
 
 - [ ] **Step 4: ConfigureIdentityComponents'e ritual buff'ı bağla**
 
@@ -1393,41 +1643,55 @@ Task 5'te yazılan `ConfigureIdentityComponents` metodunun **sonuna**, frenzy bl
         }
 ```
 
-- [ ] **Step 5: Çakışma olmadığını veri düzeyinde doğrula**
+- [ ] **Step 5: Kam.asset'i doldur**
 
-Task 8 sonrası tekrarlanacak; şimdilik kural olarak yaz. `Bozkurt.asset` yalnız `frenzy*`, `Kam.asset` yalnız `ritual*` alanlarını taşımalıdır. Doğrulama komutu (Task 8'den sonra çalıştırılır):
+`execute_code` + `SerializedObject` ile `Assets/Resources/TowerData/Kam.asset`:
 
-```bash
-grep -c "frenzyAttackSpeedPerHit: 0$" Assets/Resources/TowerData/Kam.asset
-grep -c "ritualDamageBonus: 0$" Assets/Resources/TowerData/Bozkurt.asset
-```
+| Alan | Değer | Kaynak |
+|---|---|---|
+| `ritualDamageBonus` | `0.4` | §8 #14 "Ritual sırasında güçlenir" |
+| `ritualAttackSpeedBonus` | `0.3` | placeholder |
 
-Beklenen: her ikisi de **1** (yani karşı tarafın alanı sıfır).
+> Kam'ın "üç totemin karması" yarısı **zaten mevcut**: `Kam_Rituel.asset` Kartal benzeri menzil/hasar, Kurt benzeri cooldown ve Umay slow'unu taşıyor; `Kam.asset` Umay'ın mana aurasını koruyor (Faz 4'te kuruldu). Bu görev yalnız ritual yarısını ekler. Step 7 bunu doğrular.
 
 - [ ] **Step 6: Derle ve testleri koştur**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests`.
-Beklenen: 0 error, **82/82 PASS**.
+Beklenen: 0 error, **86/86 PASS**.
 
-- [ ] **Step 7: Commit**
+- [ ] **Step 7: Playmode doğrulama (deterministik)**
+
+`execute_code` ile Kam kimliği kur (Umay tabanı + {Kartal, Kurt}, `Recipe_Kam` açık), sonra:
+
+| Ölçüm | Beklenen |
+|---|---|
+| `FreeRoam` iken `tower.IdentityDamageMultiplier` | `1.0` |
+| `GameStateManager` `Ritual_Wave`'e alınınca | `1.4` |
+| aynı anda `IdentityCooldownMultiplier` | `1/1.3 ≈ **0.7692**` |
+| `Ritual_Wave` iken `tower.RecalculateStack(false)` çağır, sonra tekrar oku | **hâlâ `1.4`** ← eski tasarımdaki bugın regresyon testi |
+| `FreeRoam`'a dönünce | `1.0` |
+| **Karma yarısı:** `Kam_Rituel` `baseSlowOnHit > 0` ve `Kam.asset` `manaAuraRegenPerSecond > 0` | ikisi de **true** (§8 #14 "üç totemin karması" Faz 4'ten geliyor) |
+
+Dördüncü satır bu görevin en önemli doğrulamasıdır — Codex'in bulduğu canlı bugı doğrudan hedefler.
+
+- [ ] **Step 8: Commit**
 
 ```bash
 git add Assets/meuthings/Scripts/Building/TowerData.cs \
         Assets/meuthings/Scripts/Building/Tower.cs \
         Assets/meuthings/Scripts/Building/TowerRitualBuff.cs \
-        Assets/meuthings/Scripts/Building/TowerRitualBuff.cs.meta
+        Assets/meuthings/Scripts/Building/TowerRitualBuff.cs.meta \
+        Assets/Resources/TowerData/Kam.asset
 git commit -F - <<'EOF'
-faz6: add Kam ritual buff identity component
+faz6: add Kam ritual buff as identity contribution
 
 Ritual_Wave state'inde hasar/hiz bonusu; ayin bitince kalkiyor.
-OnGameStateChanged static event OnDisable'da unsubscribe ediliyor;
-OnEnable mevcut state'i okuyarak ayin ortasinda insa edilen kuleyi de kuruyor.
+ITowerIdentityModifier olarak katki sunuyor — stack degisimi buff'i
+silmiyor. OnGameStateChanged static event OnDisable'da unsubscribe.
 
 Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
 EOF
 ```
-
-> **6a kontrol noktası.** Burada durup ara değerlendirme yapılabilir: derleme temiz, 82/82 PASS, slow bug'ı kapalı, DoT altyapısı ayakta, 6 yıldızın (Semrük, Tulpar, Asena, Hüma, Kök Böri, Bozkurt, Kam) kod tarafı hazır. Kalan iş Tengri'nin yeni attack tipi + asset doldurma.
 
 ---
 
@@ -1437,14 +1701,34 @@ EOF
 - Create: `Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningData.cs`
 - Create: `Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningAttack.cs`
 - Modify: `Assets/meuthings/Scripts/Building/Tower.cs` (`ConfigureAttackBehaviours` — tip eşleme)
+- Modify: `CLAUDE.md` (satır 30 — kural kapsamı)
 
 **Interfaces:**
-- Consumes: `TowerAttackBehaviour` (soyut taban), `EnemyGPUManager.Instance.GetEnemiesInRadius`, `EnemyGPUManager.Instance.GetNearestEnemy`, `SimpleObjectPool.Instance.SpawnFromPool`
-- Produces: `TowerChainLightningData : TowerAttackData` ve `TowerChainLightningAttack : TowerAttackBehaviour` — Task 8 `Tengri_Yildirim.asset`'i bu tipe çevirir
+- Consumes: `TowerAttackBehaviour` (soyut taban), `EnemyGPUManager.Instance.GetEnemiesInRadius`, `EnemyGPUManager.Instance.GetNearestEnemy`, `SimpleObjectPool.Instance.SpawnFromPool`, `Tower.IdentityCooldownMultiplier` (Task 5)
+- Produces: `TowerChainLightningData : TowerAttackData`, `TowerChainLightningAttack : TowerAttackBehaviour`
 
 > **Neden gerçekten yeni bir tip:** Tengri "periyodik"tir — normal saldırı cooldown döngüsünün dışında kendi zamanlayıcısı vardır ve mermi uçurmaz, hedeften hedefe sıçrar. `TowerProjectileAttack`'ın hedefleme + mermi + arc hattı bu davranışa uymaz.
 
-- [ ] **Step 1: Veri sınıfını yaz**
+- [ ] **Step 1: CLAUDE.md'deki fabrika kuralının kapsamını netleştir**
+
+`CLAUDE.md` satır 30 şu an şöyle:
+
+```
+- New attacks → `AttackFactory.CreateAttack(data, gameObject)` + register in `AttackFactoryRegistry`
+```
+
+Metin "tüm saldırılar" gibi okunuyor ama `AttackFactoryRegistry` yalnız **oyuncu** `AttackData` alt sınıflarını kaydediyor (`ProjectileAttackData`, `OrbitingAttackData`, `NovaAttackData`, …). `TowerAttackData` o fabrikadan geçmiyor ve geçemez; kule tarafı `Tower.ConfigureAttackBehaviours` içindeki elle yazılmış tip eşlemesini kullanıyor.
+
+Kullanıcı kararı (2026-07-23): **oyuncu ve kule saldırı sistemleri kasıtlı olarak ayrı kalacak** — oyuncuda yapılan değişikliğin kuleye sızması istenmiyor. Dolayısıyla kule için ayrı fabrika altyapısı KURULMAZ (2 tip için YAGNI); kuralın metni gerçeğe uydurulur.
+
+Satır 30'u şununla değiştir:
+
+```
+- New **player** attacks → `AttackFactory.CreateAttack(data, gameObject)` + register in `AttackFactoryRegistry`
+- New **tower** attacks → `TowerAttackData` alt sınıfı + `TowerAttackBehaviour` alt sınıfı + `Tower.ConfigureAttackBehaviours` tip eşlemesine dal ekle (kule tarafında fabrika YOK — oyuncu/kule sistemleri kasıtlı ayrı)
+```
+
+- [ ] **Step 2: Veri sınıfını yaz**
 
 `Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningData.cs`:
 
@@ -1474,12 +1758,16 @@ public class TowerChainLightningData : TowerAttackData
     [Range(0.1f, 1f)]
     public float damageFalloffPerJump = 0.7f;
 
-    [Tooltip("Sıçrama başına spawn edilen VFX prefabı (havuzlanır). Boş bırakılabilir.")]
+    [Tooltip("Sıçrama başına spawn edilen VFX prefabı (HAVUZLANIR — IPoolable + kendini havuza iade eden bir bileşen gerektirir). ZORUNLU: boşsa yıldırım görünmez.")]
     public GameObject jumpVFXPrefab;
+
+    [Header("Hedef Arama")]
+    [Tooltip("Menzilde hedef yokken yeni hedef arama aralığı (saniye). Her frame taramayı önler.")]
+    public float targetScanInterval = 0.25f;
 }
 ```
 
-- [ ] **Step 2: Davranışı yaz**
+- [ ] **Step 3: Davranışı yaz**
 
 `Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningAttack.cs`:
 
@@ -1490,21 +1778,27 @@ using UnityEngine;
 /// <summary>
 /// Tengri zincir yıldırımı davranışı.
 ///
-/// Kendi periyoduyla çalışır (TowerAttackBehaviour.Tick cooldown döngüsünü
-/// TryAttack üzerinden kullanır ama cooldown chainPeriod'dan gelir).
-/// Zincir yalnız GPU düşmanlarda yürür — CPU Enemy yolu birincil değildir (CLAUDE.md).
+/// Kendi periyoduyla çalışır; periyot chainPeriod'dan gelir (baseCooldown DEĞİL).
+/// Zincir yalnız GPU düşmanlarda yürür — sahnede CPU Enemy üretilmiyor (bkz. Task 4 notu).
 /// Ziyaret edilen hedefler tekrar vurulmaz.
+///
+/// UPGRADE BİLEŞİMİ (bkz. Task 7 notu): splash/pierce/multi-target upgrade'leri
+/// zincir yıldırıma UYGULANMAZ — zincir zaten çok hedeflidir ve üst üste binerse
+/// hasar katlanır. Mana siphon ve tüm çarpan tabanlı upgrade'ler (hasar, menzil,
+/// cooldown, mana, kritik) UYGULANIR.
 /// </summary>
 public class TowerChainLightningAttack : TowerAttackBehaviour
 {
     private TowerChainLightningData _data;
+
+    /// <summary>Menzilde hedef yokken bir sonraki taramanın zamanı (throttle).</summary>
+    private float _nextScanTime;
 
     public override TowerAttackData BaseData => _data;
 
     // GC-friendly paylasilan tamponlar
     private static readonly List<EnemyProxy> _candidateBuffer = new List<EnemyProxy>(64);
     private readonly HashSet<int> _visited = new HashSet<int>();
-    private readonly List<Vector3> _chainPoints = new List<Vector3>(8);
 
     public void Initialize(TowerChainLightningData data)
     {
@@ -1514,18 +1808,26 @@ public class TowerChainLightningAttack : TowerAttackBehaviour
     protected override void TryAttack()
     {
         if (_data == null) return;
+
+        // Throttle: hedef YOKKEN her frame O(aktif dusman) tarama yapma (CLAUDE.md).
+        // Cooldown sifira dustugunde base Tick her frame TryAttack cagirir; menzilde
+        // dusman yoksa cooldown sifirda kalir ve tarama sonsuz tekrarlanir.
+        if (Time.time < _nextScanTime) return;
+        _nextScanTime = Time.time + _data.targetScanInterval;
+
         if (EnemyGPUManager.Instance == null || EnemyGPUManager.Instance.ActiveCount == 0) return;
 
         float range = GetEffectiveRange();
         EnemyProxy first = EnemyGPUManager.Instance.GetNearestEnemy(transform.position, range);
         if (first == null) return;
 
-        if (!CanAttack()) return;
+        // Mana: periyot basina TEK sefer harcanir, sicrama sayisindan bagimsiz.
+        // (Sicrama basina mana Tengri'yi kullanilamaz kilardi — bilincli karar.)
         ConsumeResource();
 
         RunChain(first);
 
-        // Periyot: baseCooldown DEGIL, chainPeriod. Kimlik/upgrade hiz carpanlari yine uygulanir.
+        // Periyot: baseCooldown DEGIL, chainPeriod. Upgrade/stack/kimlik hiz carpanlari uygulanir.
         currentCooldown = _data.chainPeriod * ownerTower.CooldownMultiplier
                           * ownerTower.StackCooldownMultiplier
                           * ownerTower.IdentityCooldownMultiplier;
@@ -1534,11 +1836,15 @@ public class TowerChainLightningAttack : TowerAttackBehaviour
     private void RunChain(EnemyProxy first)
     {
         _visited.Clear();
-        _chainPoints.Clear();
 
         float damage = GetEffectiveDamage();
         EnemyProxy current = first;
         Vector3 previousPoint = transform.position + Vector3.up * 1.5f;
+
+        // Kuleyi ilk hedefe dondur
+        Vector3 faceDir = first.position - transform.position;
+        faceDir.y = 0f;
+        if (faceDir.sqrMagnitude > 1e-6f) transform.rotation = Quaternion.LookRotation(faceDir);
 
         int totalHits = 1 + _data.chainJumps;
         for (int hit = 0; hit < totalHits; hit++)
@@ -1551,6 +1857,11 @@ public class TowerChainLightningAttack : TowerAttackBehaviour
             previousPoint = point;
 
             current.TakeDamage(damage);
+
+            // Mana siphon upgrade'i zincirde de gecerli — her oldurulen dusman icin
+            if (ownerTower.HasManaSiphon && current.isDead)
+                ownerTower.AddMana(ownerTower.ManaPerKill);
+
             damage *= _data.damageFalloffPerJump;
 
             current = FindNextLink(point);
@@ -1587,18 +1898,31 @@ public class TowerChainLightningAttack : TowerAttackBehaviour
     {
         if (_data.jumpVFXPrefab == null || SimpleObjectPool.Instance == null) return;
 
+        Vector3 delta = to - from;
         Vector3 mid = (from + to) * 0.5f;
-        Quaternion rot = (to - from).sqrMagnitude > 1e-6f
-            ? Quaternion.LookRotation(to - from)
+        Quaternion rot = delta.sqrMagnitude > 1e-6f
+            ? Quaternion.LookRotation(delta)
             : Quaternion.identity;
 
-        // Havuzdan al — Instantiate YASAK (CLAUDE.md)
+        // Havuzdan al — Instantiate YASAK (CLAUDE.md). Prefab kendini havuza iade
+        // etmelidir (sureli auto-return); bu davranis Step 5'te dogrulanir.
         SimpleObjectPool.Instance.SpawnFromPool(_data.jumpVFXPrefab, mid, rot);
+    }
+
+    /// <summary>
+    /// Upgrade bileşimi. Splash/pierce/multi-target zincire uygulanmaz (yukarıdaki nota bakın);
+    /// çarpan tabanlı upgrade'ler taban sınıfın GetEffective* yardımcılarından zaten gelir.
+    /// </summary>
+    public override void OnTowerUpgraded(TowerUpgradeData upgrade)
+    {
+        base.OnTowerUpgraded(upgrade);
     }
 }
 ```
 
-- [ ] **Step 3: ConfigureAttackBehaviours'ı tip eşleme tablosuna çevir**
+> **Bağlayıcı tasarım istisnası (Codex review #3):** `Tower` kimlik dönüşümünde `_appliedUpgrades`'i yeni davranışlara yeniden oynatır. `TowerProjectileAttack` splash/pierce/multi-target/mana-siphon efektlerini kendi impact hattında tüketir; `TowerChainLightningAttack` bunlardan yalnız **mana siphon**'u tüketir. Diğer üçü zincir yıldırımda **kasıtlı olarak uygulanmaz**: zincir zaten çok hedeflidir, üzerine splash + pierce + multi-target binmesi hasarı çarpan çarpan katlar. Bu sessiz bir eksiklik değil, kayda geçmiş bir istisnadır; Step 5'te doğrulanır ve Task 9'da Omurga #23 olarak roadmap'e yazılır.
+
+- [ ] **Step 4: ConfigureAttackBehaviours'a ikinci dalı ekle**
 
 `Tower.ConfigureAttackBehaviours` içindeki `foreach` gövdesini değiştir. Mevcut:
 
@@ -1618,7 +1942,9 @@ public class TowerChainLightningAttack : TowerAttackBehaviour
 Yeni:
 
 ```csharp
-            // Tip eslemesi: yeni attack tipi eklendiginde buraya bir dal eklenir.
+            // Kule attack tipi eslemesi (CLAUDE.md: kule tarafinda fabrika YOK —
+            // oyuncu AttackFactoryRegistry'si TowerAttackData kabul etmez).
+            // Yeni tip eklenirse buraya bir dal eklenir.
             if (attackData is TowerProjectileData projectileData)
             {
                 var component = gameObject.AddComponent<TowerProjectileAttack>();
@@ -1637,27 +1963,30 @@ Yeni:
             }
 ```
 
-> Kayıt tablosuna (`Dictionary<Type, Func<...>>`) çevirme taslakta seçenek olarak duruyordu; **iki dal için gereksiz** (YAGNI). Dal sayısı 4'e çıkarsa Faz 9'da yeniden değerlendirilir.
-
-- [ ] **Step 4: Derle ve testleri koştur**
+- [ ] **Step 5: Derle ve testleri koştur**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests`.
-Beklenen: 0 error, **82/82 PASS**.
+Beklenen: 0 error, **86/86 PASS**.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningData.cs \
         Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningData.cs.meta \
         Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningAttack.cs \
         Assets/meuthings/Scripts/Building/Attacks/TowerChainLightningAttack.cs.meta \
-        Assets/meuthings/Scripts/Building/Tower.cs
+        Assets/meuthings/Scripts/Building/Tower.cs \
+        CLAUDE.md
 git commit -F - <<'EOF'
 faz6: add Tengri chain lightning attack type
 
-Kendi periyoduyla tetiklenen, hedeften hedefe siçrayan yeni attack tipi.
-Ziyaret edilen hedefler tekrar vurulmaz; her siçramada hasar sönümlenir.
-ConfigureAttackBehaviours tip eslemesine ikinci dal eklendi.
+Kendi periyoduyla tetiklenen, hedeften hedefe sicrayan yeni attack tipi.
+Hedef yokken tarama targetScanInterval ile throttle'lanir (her frame
+O(aktif dusman) tarama onlenir). Splash/pierce/multi-target zincire
+kasitli uygulanmaz; mana siphon uygulanir.
+
+CLAUDE.md satir 30 player/tower diye ikiye ayrildi — AttackFactoryRegistry
+yalniz oyuncu AttackData'sini kaydediyor, kule tarafi tip eslemesi kullaniyor.
 
 Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
 EOF
@@ -1665,102 +1994,82 @@ EOF
 
 ---
 
-## Task 8: Yıldız asset'lerini doldur
+## Task 8: Tengri asset tip göçü
+
+> Diğer yedi yıldızın asset'leri kendi mekanik görevlerinde dolduruldu (Semrük/Tulpar/Asena/Hüma/Kök Böri → Task 4, Bozkurt → Task 5, Kam → Task 6). Bu görev yalnız Tengri'yi kapsar; tip değişimi gerektirdiği için ayrı durur.
 
 **Files:**
-- Modify: `Assets/meuthings/Data/TowerAttacks/Stars/Semruk_Ates.asset`, `Tulpar_Ruzgar.asset`, `Bozkurt_Pence.asset`, `Asena_Dis.asset`, `Huma_Kut.asset`, `Tengri_Yildirim.asset`, `KokBori_Parca.asset`, `Kam_Rituel.asset`
-- Modify: `Assets/Resources/TowerData/Bozkurt.asset`, `Assets/Resources/TowerData/Kam.asset`
+- Replace: `Assets/meuthings/Data/TowerAttacks/Stars/Tengri_Yildirim.asset`
+- Modify: `Assets/Resources/TowerData/Tengri.asset`
 
 **Interfaces:**
-- Consumes: Task 4 (`star*` alanları), Task 5 (`frenzy*`), Task 6 (`ritual*`), Task 7 (`TowerChainLightningData`)
-- Produces: oynanabilir 8 yıldız
+- Consumes: Task 4 (`star*` alanları), Task 7 (`TowerChainLightningData`)
 
-> **Yöntem:** Asset düzenlemeleri `manage_scriptable_object` veya `execute_code` + `SerializedObject` ile yapılır — YAML'a elle dokunma (GUID/format riski). `Tengri_Yildirim.asset` tip değiştirdiği için ayrı ele alınır.
+> **Yöntem:** Asset düzenlemeleri `manage_scriptable_object` veya `execute_code` + `SerializedObject` ile yapılır — YAML'a elle dokunma (GUID/format riski).
 
-**Placeholder değer tablosu (§7-§8 kimlik sütunu; Faz 9'da ayarlanacak):**
+**Placeholder değer tablosu (§8 #1; Faz 9'da ayarlanacak):**
 
 | Asset | Alan | Değer | Kaynak |
 |---|---|---|---|
-| `Semruk_Ates` | `starAoeRadius` | `3.0` | §7 #1 "küçük AoE patlama" |
-| `Semruk_Ates` | `starAoeDamageMultiplier` | `0.5` | — |
-| `Tulpar_Ruzgar` | `baseCooldown` | `0.55` | §7 #2 "yüksek hız VE menzil" |
-| `Tulpar_Ruzgar` | `baseRange` | `22` | §7 #2 |
-| `Asena_Dis` | `starBleedDps` | `8` | §7 #6 "kanatır (DoT)" |
-| `Asena_Dis` | `starBleedDuration` | `4` | — |
-| `Asena_Dis` | `baseSlowOnHit` | `0.25` | §7 #6 "+ yavaşlatır" |
-| `Asena_Dis` | `baseSlowDuration` | `1.5` | §6 Umay küpü süresiyle hizalı |
-| `Huma_Kut` | `starManaOnKill` | `6` | §7 #7 "öldüren vuruşta mana iadesi" |
-| `KokBori_Parca` | `starBonusTargets` | `2` | §8 #10 "çok hedefli parçalama" |
-| `KokBori_Parca` | `starBonusTargetDamageMultiplier` | `0.7` | §8 #10 "en yüksek DPS" |
-| `Bozkurt.asset` | `frenzyAttackSpeedPerHit` | `0.08` | §7 #5 "her vuruş saldırı hızını kısa süre yığar" |
-| `Bozkurt.asset` | `frenzyMaxBonus` | `0.5` | — |
-| `Bozkurt.asset` | `frenzyDuration` | `3` | §7 #5 "kısa süre" |
-| `Kam.asset` | `ritualDamageBonus` | `0.4` | §8 #14 "Ritual sırasında güçlenir" |
-| `Kam.asset` | `ritualAttackSpeedBonus` | `0.3` | §8 #14 |
 | `Tengri_Yildirim` | tip → `TowerChainLightningData` | — | §8 #1 "periyodik zincir yıldırım" |
-| `Tengri_Yildirim` | `chainPeriod` | `2.5` | — |
-| `Tengri_Yildirim` | `chainJumps` | `3` | — |
-| `Tengri_Yildirim` | `jumpRange` | `6` | — |
-| `Tengri_Yildirim` | `damageFalloffPerJump` | `0.7` | — |
-| `Kam_Rituel` | değişmez | — | Kam'ın karması `Kam.asset` stat/modifier'larından gelir (§8 #14 "üç totemin karması"); attack SO'su sade kalır |
+| `Tengri_Yildirim` | `chainPeriod` | `2.5` | placeholder |
+| `Tengri_Yildirim` | `chainJumps` | `3` | placeholder |
+| `Tengri_Yildirim` | `jumpRange` | `6` | placeholder |
+| `Tengri_Yildirim` | `damageFalloffPerJump` | `0.7` | placeholder |
+| `Tengri_Yildirim` | `jumpVFXPrefab` | **Step 1'de seçilir** | zorunlu — boşsa yıldırım görünmez |
 
-- [ ] **Step 1: Sekiz attack asset'ini güncelle (Tengri hariç)**
+- [ ] **Step 1: Tengri için havuz uyumlu bir zincir VFX prefabı seç**
 
-`execute_code` ile, yukarıdaki tabloya göre `Semruk_Ates`, `Tulpar_Ruzgar`, `Asena_Dis`, `Huma_Kut`, `KokBori_Parca` asset'lerini `SerializedObject` üzerinden yaz, `EditorUtility.SetDirty` + `AssetDatabase.SaveAssets` ile kaydet.
-`Bozkurt_Pence` ve `Kam_Rituel` attack SO'ları değişmez (mekanikleri `TowerData` üzerinden gelir).
+`jumpVFXPrefab` boş bırakılırsa `SpawnJumpVFX` sessizce hiçbir şey yapmaz ve Tengri **görünmez** olur — Task 9 sıçramayı görmeyi bekliyor.
 
-- [ ] **Step 2: Bozkurt.asset ve Kam.asset'i güncelle**
+Eski `Tengri_Yildirim.visualPrefab` bir mermi prefabıdır (`ArcProjectileController` ister ve `Fire()` ile başlatılmadan kendini havuza iade etmez) → **doğrudan yeniden kullanılamaz**.
 
-Aynı yöntemle `frenzy*` ve `ritual*` alanlarını yaz.
+Aday havuzlanmış VFX prefablarını listele:
 
-- [ ] **Step 3: Tengri_Yildirim'i yeni tipe çevir**
+```bash
+grep -rln "IPoolable" Assets/meuthings/Scripts/ | head
+grep -rn "visualPrefab\|auraVFXPrefab" Assets/Resources/PlayerAttacks/*.asset | head
+```
 
-`Tengri_Yildirim.asset` şu an `TowerProjectileData`. İki seçenek var; **B tercih edilir**:
+Seçim ölçütü: prefab `IPoolable` uyguluyor **ve** kendini süreli olarak havuza iade ediyor (`ReturnToPool` çağıran bir bileşeni var). Uygun prefab yoksa mevcut bir kısa ömürlü impact/nova VFX prefabı kullanılır. Seçilen prefabın adını ve iade mekanizmasını commit mesajına yaz.
 
-- **A (elle YAML):** `m_Script` GUID'ini değiştirmek — GUID hatası riski yüksek, YASAK.
-- **B (yeniden yarat):** `execute_code` ile:
-  1. `TowerChainLightningData` örneği yarat (`ScriptableObject.CreateInstance`), tablodaki alanlarla + eski asset'ten `attackName`, `icon`, `visualPrefab`, `baseDamage`, `baseRange`, `manaCost`, `targetLayer` kopyalanarak doldur.
-  2. `AssetDatabase.DeleteAsset("Assets/meuthings/Data/TowerAttacks/Stars/Tengri_Yildirim.asset")`.
-  3. `AssetDatabase.CreateAsset(yeni, aynı yol)` — **aynı dosya adı** korunur.
-  4. `Tengri.asset`'in `attacks` listesindeki referansı yeniye bağla (GUID değiştiği için eski referans kırılır — bu adım atlanamaz).
-  5. `AssetDatabase.SaveAssets()`.
+- [ ] **Step 2: Tengri_Yildirim'i yeni tipe çevir**
 
-- [ ] **Step 4: Referans bütünlüğünü doğrula**
+`Tengri_Yildirim.asset` şu an `TowerProjectileData`. `m_Script` GUID'ini YAML'da elle değiştirmek YASAK. `execute_code` ile:
 
-`execute_code` ile 10 yıldız `TowerData`'sını yükle ve her birinin `attacks` listesinde **null olmayan** en az 1 giriş olduğunu doğrula:
+1. `TowerChainLightningData` örneği yarat (`ScriptableObject.CreateInstance`); eski asset'ten `attackName`, `icon`, `baseDamage`, `baseRange`, `manaCost`, `targetLayer`, `damagePerLevel` alanlarını kopyala; tablodaki chain alanlarını ve Step 1'de seçilen `jumpVFXPrefab`'ı ata.
+2. `AssetDatabase.DeleteAsset("Assets/meuthings/Data/TowerAttacks/Stars/Tengri_Yildirim.asset")`.
+3. `AssetDatabase.CreateAsset(yeni, aynı yol)` — **aynı dosya adı** korunur.
+4. `Tengri.asset`'in `attacks` listesindeki referansı yeniye bağla (GUID değişti; bu adım atlanamaz).
+5. `AssetDatabase.SaveAssets()`.
+
+- [ ] **Step 3: Referans bütünlüğünü doğrula**
+
+`execute_code` ile 10 yıldız `TowerData`'sını yükle ve her birinin `attacks` listesinde null olmayan en az 1 giriş olduğunu doğrula:
 
 ```
 Semruk, Tulpar, Bozkurt, Asena, Huma, AkAna, Tengri, KokBori, OtukenAna, Kam
 ```
 
-Beklenen: 10/10 geçerli. Özellikle `Tengri.attacks[0] is TowerChainLightningData` → **true**.
+Beklenen: 10/10 geçerli. Ayrıca:
+- `Tengri.attacks[0] is TowerChainLightningData` → **true**
+- `((TowerChainLightningData)Tengri.attacks[0]).jumpVFXPrefab != null` → **true**
 
-- [ ] **Step 5: Task 6 Step 5 çakışma kontrolünü koştur**
+- [ ] **Step 4: Derle ve testleri koştur**
 
-```bash
-grep -n "frenzyAttackSpeedPerHit\|ritualDamageBonus" Assets/Resources/TowerData/Bozkurt.asset Assets/Resources/TowerData/Kam.asset
-```
+`refresh_unity` → `read_console` (0 error, **0 missing-script / missing-reference uyarısı**) → `run_tests`.
+Beklenen: 0 error, **86/86 PASS**.
 
-Beklenen: `Bozkurt.asset` → `frenzyAttackSpeedPerHit: 0.08`, `ritualDamageBonus: 0`; `Kam.asset` → tersi.
-
-- [ ] **Step 6: Derle ve testleri koştur**
-
-`refresh_unity` → `read_console` (0 error, **0 missing-script/missing-reference uyarısı**) → `run_tests`.
-Beklenen: 0 error, **82/82 PASS**.
-
-- [ ] **Step 7: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
-git add Assets/meuthings/Data/TowerAttacks/Stars/ \
-        Assets/Resources/TowerData/Bozkurt.asset \
-        Assets/Resources/TowerData/Kam.asset \
+git add Assets/meuthings/Data/TowerAttacks/Stars/Tengri_Yildirim.asset \
         Assets/Resources/TowerData/Tengri.asset
 git commit -F - <<'EOF'
-faz6: fill star mechanic values into attack and tower assets
+faz6: migrate Tengri attack asset to chain lightning type
 
-FUSION_DESIGN §7-§8 kimlik sutununa gore placeholder degerler.
-Tengri_Yildirim TowerChainLightningData tipine cevrildi ve Tengri.asset
-referansi yenilendi.
+Tengri_Yildirim TowerChainLightningData tipine cevrildi, havuz uyumlu
+jumpVFXPrefab atandi ve Tengri.asset referansi yenilendi (GUID degisti).
 
 Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
 EOF
@@ -1768,59 +2077,61 @@ EOF
 
 ---
 
-## Task 9: Playmode doğrulama + soak testi + faz kapanışı
+## Task 9: Doğrulama + soak testi + faz kapanışı
 
 **Files:**
 - Modify: `docs/superpowers/plans/2026-07-20-fusion-roadmap.md`
 - Modify: `.superpowers/sdd/progress.md`
 
-- [ ] **Step 1: Yıldız başına playmode duman testi**
+> Bozkurt (Task 5 Step 8), Kam (Task 6 Step 7) ve split-damage regresyonu (Task 4 Step 6) kendi görevlerinde deterministik olarak doğrulandı. Bu görev kalan yıldızları, sızıntı soak testini ve zaman gerektiren insan turunu kapsar.
 
-`execute_code` ile her yıldız için: stack'i kur (taban + katlar), reçeteyi `FusionUnlockManager.UnlockFusion` ile aç, GPU düşman spawn et, kuleye mana ver, bir saldırı döngüsü bekle ve beklenen etkiyi oku.
+- [ ] **Step 1: Kalan yıldızlar için playmode duman testi**
+
+`execute_code` ile her yıldız için: stack'i kur, reçeteyi `FusionUnlockManager.UnlockFusion` ile aç, GPU düşman spawn et, kuleye mana ver ve etkiyi ölç.
 
 | Yıldız | Ölçülecek | Beklenen |
 |---|---|---|
-| Semrük | AoE menzilindeki 2. düşmanın HP'si | Ana hedefe ek olarak azalmış |
-| Tulpar | `GetEffectiveCooldown` (reflection) | Kartal tabanından belirgin küçük, menzil belirgin büyük |
-| Bozkurt | 3× `NotifyAttackLanded` sonrası `IdentityCooldownMultiplier` | `1/(1+0.24) ≈ 0.806` |
+| Semrük | AoE menzilindeki ikinci düşmanın HP'si | ana hedefe ek olarak azalmış |
+| Tulpar | `GetEffectiveCooldown` / `GetEffectiveRange` (reflection) | Kartal tabanından belirgin küçük / büyük |
 | Asena | `EnemyDotSystem.ActiveDotCount` + `EnemySlowSystem.ActiveSlowCount` | ikisi de ≥ 1 |
 | Hüma | öldüren vuruş sonrası `tower.CurrentMana` | artmış (+6, `AddMana` floor sonrası) |
-| Tengri | 5 düşmanla tek periyot sonrası hasar alan düşman sayısı | 1 + `chainJumps` (≤4) |
 | Kök Böri | tek atışta hasar alan düşman sayısı | 3 (1 ana + 2 bonus) |
-| Kam | `GameStateManager` `Ritual_Wave`'e alınınca `IdentityDamageMultiplier` | `1.4`; `FreeRoam`'a dönünce `1.0` |
+| Tengri | tek periyot sonrası hasar alan düşman sayısı (5 düşman kümesinde) | 1 + `chainJumps` = **4** |
 
-> **UYARI:** MCP playmode `Time.time`'ı dondurur. Zaman kapılı davranışlar (frenzy sönümü, DoT tick'i, aura yeniden uygulama) programatik olarak doğrulanamaz — bunlar Step 3'teki insan turunda kontrol edilir. Yukarıdaki tabloda zaman gerektiren tek satır Bozkurt'un **sönümü** değil, **yığması**dır (anlık) — kasıtlı seçilmiştir.
+> **Zaman kısıtı (kayda geçmiş):** MCP playmode `Time.time`'ı ilerletmez. Mermi uçuş süresi gerektiren ölçümler (Semrük, Hüma, Kök Böri) `arcController` çağrısını beklemek yerine `HandleProxyImpact`'i reflection ile **doğrudan** çağırarak yapılır — impact hattı test edilir, uçuş animasyonu değil. Tengri mermi kullanmadığı için `TryAttack` doğrudan çağrılabilir; `_nextScanTime` de reflection ile sıfırlanır. Bu bir kısayol değil, donmuş zaman altında tek deterministik yoldur ve sınırı Step 3'ün insan turu kapatır.
 
 - [ ] **Step 2: Sızıntı soak testi (Kabul kriteri 2)**
 
-`execute_code` ile: 200 GPU düşman spawn et, hepsine `EnemyDotSystem.ApplyDot(..., Bleed, 5f, 2f)` ve `EnemySlowSystem.ApplySlow(..., 0.3f, 2f)` uygula, `ActiveDotCount`/`ActiveSlowCount` oku, sonra hepsini `DespawnEnemy` ile kaldır ve tekrar oku.
+`execute_code` ile: 200 GPU düşman spawn et, hepsine `EnemyDotSystem.ApplyDot(..., Bleed, 5f, 2f)` ve `EnemySlowSystem.ApplySlow(..., 0.3f, 2f)` uygula, sayaçları oku, sonra hepsini `DespawnEnemy` ile kaldır ve tekrar oku.
 Beklenen: sırasıyla **200 / 200**, ardından **0 / 0**.
 
 - [ ] **Step 3: İnsan turu (kullanıcı yapar — MCP ile yapılamaz)**
 
-Aşağıdaki maddeler `Time.time` gerektirdiği veya görsel olduğu için elle oynanmalı:
+Zaman gerektiren veya görsel olan maddeler:
 
-1. Bozkurt: aralıksız ateş ederken atış hızının **arttığını**, hedef bitince ~3 sn içinde normale **döndüğünü** gör.
-2. Asena: vurulan düşmanın hem yavaşladığını hem de saniyede bir kanama hasar yazısı aldığını gör.
-3. Semrük: patlamanın çevredeki düşmanları da vurduğunu gör.
-4. Tengri: yıldırımın düşmandan düşmana sıçradığını ve sıçramada hasarın azaldığını gör.
-5. Kök Böri: tek atışta üç düşmana mermi gittiğini gör.
-6. Hüma: öldürünce kule manasının sıçradığını gör.
-7. Kam: ayin başlayınca gözle görülür hızlandığını, ayin bitince normale döndüğünü gör.
-8. Tulpar: Kartal'a göre gözle görülür daha hızlı ve daha uzun menzilli olduğunu gör.
+1. **Bozkurt:** aralıksız ateş ederken atış hızının arttığını, hedef bitince ~3 sn içinde normale döndüğünü gör (sönüm — Task 5'te doğrulanamayan tek parça).
+2. **Asena:** vurulan düşmanın hem yavaşladığını hem yarım saniyede bir kanama hasar yazısı aldığını gör.
+3. **Semrük:** patlamanın çevredeki düşmanları da vurduğunu gör.
+4. **Tengri:** yıldırımın düşmandan düşmana sıçradığını, **VFX'in göründüğünü** ve sıçramada hasarın azaldığını gör.
+5. **Kök Böri:** tek atışta üç düşmana mermi gittiğini gör.
+6. **Hüma:** öldürünce kule manasının sıçradığını gör.
+7. **Kam:** ayin başlayınca hızlandığını, ayin bitince normale döndüğünü gör; **ayin sürerken kuleye kat ekleyip buff'ın kaybolmadığını** doğrula.
+8. **Tulpar:** Kartal'a göre gözle görülür daha hızlı ve daha uzun menzilli olduğunu gör.
 9. **Oyuncu aurası regresyonu:** slow-aurası olan oyuncu, Umay tabanlı bir kulenin menzilindeki düşmana yaklaşıp uzaklaştığında düşmanın hızının **sıçramadığını** gör (Task 1'in asıl amacı).
+10. **Multi-target regresyonu:** yıldız olmayan, multi-target upgrade'li bir kulenin ek hedef hasarının azalmadığını gör (Task 4 Step 6'nın sahne karşılığı).
 
 - [ ] **Step 4: Roadmap ve ledger'ı kapat**
 
 `docs/superpowers/plans/2026-07-20-fusion-roadmap.md`:
 - Faz 6 durumunu **DONE** yap.
-- Log girdisi ekle: commit aralığı, test sayısı (82/82), açık kalan Minor'lar.
-- Yeni omurga kararlarını **listenin sonuna** ekle (mevcut numaralandırmayı bozma — Faz 5'te #19'a kadar gelinmişti):
+- Log girdisi ekle: commit aralığı, test sayısı (86/86), açık kalan Minor'lar, Codex review bulgularının durumu.
+- Yeni omurga kararlarını **listenin sonuna** ekle (Faz 5'te #19'a kadar gelinmişti):
   - **#20** — Süreli hasar tek merkezden yönetilir (`EnemyDotSystem` + saf `DotTable`); kanal başına en güçlü dps kazanır, süre yenilenir, yığmaz. Kule kendi DoT coroutine'ini tutmaz.
   - **#21** — GPU düşman hızını yazan tek yer `EnemySlowSystem`'dir. Sürekli auralar "kalıcı SET" değil "tick başına kısa süreli apply" modelini kullanır.
-  - **#22** — Durumlu kimlik mekanikleri (`TowerFrenzy`, `TowerRitualBuff`) `Tower.IdentityDamageMultiplier` / `IdentityCooldownMultiplier` tek kanalına **mutlak atama** yapar; kanal kimlik değişiminde `1f`'e sıfırlanır.
+  - **#22** — Durumlu kimlik mekanikleri `Tower`'a **yazmaz**; `ITowerIdentityModifier` olarak salt-okunur katkı sunar, `Tower` katkıları çarpar. Gerekçe: paylaşımlı yazılabilir alan hem ezmeye hem de "zaten-enabled component'te `OnEnable` tetiklenmez" bugına açıktı.
+  - **#23** — Kule attack tipleri fabrika kullanmaz; `Tower.ConfigureAttackBehaviours` tip eşlemesiyle bağlanır. Oyuncu ve kule saldırı sistemleri kasıtlı olarak ayrıdır (CLAUDE.md satır 30 buna göre düzeltildi). Zincir yıldırım gibi doğası gereği çok hedefli tipler splash/pierce/multi-target upgrade'lerini **kasıtlı olarak** tüketmez.
 
-`.superpowers/sdd/progress.md`'yi Faz 6 ledger'ı olarak yeniden yaz: BASE commit, 9 görev, doğrulama kanıtı, bulgular.
+`.superpowers/sdd/progress.md`'yi Faz 6 ledger'ı olarak yeniden yaz: BASE commit, 9 görev, doğrulama kanıtı, Codex review bulgularının izi.
 
 - [ ] **Step 5: Commit**
 
@@ -1831,9 +2142,9 @@ git add docs/superpowers/plans/2026-07-20-fusion-roadmap.md \
 git commit -F - <<'EOF'
 faz6: verify star mechanics in playmode and close phase
 
-8 yildizin her biri sahnede beklenen davranisi gosteriyor; DoT/slow
-tablolari 200 dusmanlik despawn sonrasi sifira donuyor. Roadmap Faz 6
-DONE; omurga kararlari #20-#22 eklendi.
+8 yildizin her biri beklenen davranisi gosteriyor; DoT/slow tablolari
+200 dusmanlik despawn sonrasi sifira donuyor. Roadmap Faz 6 DONE;
+omurga kararlari #20-#23 eklendi.
 
 Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
 EOF
@@ -1846,15 +2157,19 @@ EOF
 1. **§7-§8 kimlik sütunu sahnede görünüyor:** 8 yıldızın her biri Task 9 Step 1 tablosundaki ölçümü geçiyor ve Step 3 insan turunda hissediliyor.
 2. **Sızıntı yok:** 200 düşman DoT + slow altındayken despawn edildiğinde `EnemyDotSystem.ActiveDotCount` ve `EnemySlowSystem.ActiveSlowCount` **0**'a dönüyor (Task 9 Step 2).
 3. **Hüma yalnız kendi öldürdüğünde mana alıyor:** `killedByThisHit` senkron `isDead` üzerinden türetiliyor; ek hedeflerde (`isBonusTarget`) uygulanmıyor. Kam buff'ı `Ritual_Wave` dışına çıkınca `1f`'e dönüyor.
+3a. **Kimlik buff'ı stack değişiminde hayatta kalıyor:** ayin sürerken `RecalculateStack` çağrılan bir Kam hâlâ `1.4` hasar çarpanı gösteriyor (Task 6 Step 7).
+3b. **Kimlikler birbirini ezmiyor:** iki `ITowerIdentityModifier` kayıtlıyken birinin devre dışı kalması diğerinin katkısını düşürmüyor (Task 5 Step 8).
 4. **Artık-modifier'lı formlar çalışıyor:** "Semrük + saldırı hızı" (§8 satır 2) hem AoE patlamayı hem `StackCooldownMultiplier` bonusunu taşıyor — yıldız efektleri attack data'dan, modifier'lar stack'ten geldiği için iki yol birbirine karışmıyor.
 5. **Slow tek yazıcı:** `grep -rn "SetSpeedMultiplier" Assets/meuthings/Scripts/` çıktısında `EnemyProxy`, `EnemyGPUManager`, `EnemySlowSystem` dışında dosya yok.
-6. **Regresyon yok:** derleme 0 error, EditMode **82/82 PASS**, mevcut (yıldız olmayan) kulelerin davranışı değişmemiş (yeni alanların hepsi varsayılan 0).
+6. **Regresyon yok:** derleme 0 error, EditMode **86/86 PASS**, mevcut (yıldız olmayan) kulelerin davranışı değişmemiş. Özellikle: multi-target upgrade'li yıldız olmayan kule ek hedef hasarını **0.75** oranında uygulamaya devam ediyor (Task 4 Step 6) — `starBonusTargetDamageMultiplier` varsayılanı sızmıyor.
 
 ## Riskler ve Bilinen Sınırlar
 
-- **CPU `Enemy` yolu DoT almaz.** `EnemyDotSystem` GPU-only. Asena bir CPU düşmana vurursa yalnız slow uygular. GPU birincil sistem olduğu için (CLAUDE.md) kabul edilen sınır; Faz 9'da CPU `Enemy` emekli edilirse kapanır.
+- **CPU `Enemy` yolu DoT almaz.** `EnemyDotSystem` GPU-only. Gerekçe "GPU birincildir" DEĞİL: koordinatör varken hedefleme aslında önce CPU'ya bakar. Asıl gerekçe `EnemySpawner`'ın hiç CPU düşman üretmemesi (bkz. Task 4 Step 3 notu). Sahneye elle bir `Enemy` konursa Asena ona yalnız slow uygular.
 - **`SLOW_REAPPLY_DURATION` gecikmesi.** Oyuncu aurasından çıkan düşman ~0.75 sn boyunca yavaş kalır. Eski davranış anındaydı ama SlowTable'ı eziyordu; gecikme bilinçli bir takas.
 - **DoT son kısmi tick kaybı.** Süresi tick aralığı içinde dolan kayıt son parçasını uygulamaz; sapma ≤ `0.5 × dps`. Kabul edildi, `DotTable.Tick` dokümanında yazılı.
 - **`TowerDamageCoordinator` GPU'yu kapsamıyor.** Kök Böri ve Tengri çok hedefli GPU hasarı uygular ama koordinatör yalnız CPU `Enemy` üzerinde claim tutar — aşırı-öldürme koordinasyonu GPU'da zaten yoktu, bu faz durumu değiştirmiyor. Mevcut bir eksik, yeni bir regresyon değil.
 - **Tengri mana akışı.** Periyot başına bir kez `ConsumeResource` çağrılır; sıçrama sayısından bağımsızdır. Kasıtlı — sıçrama başına mana Tengri'yi kullanılamaz kılardı.
 - **Frenzy sönümü kademesizdir.** `frenzyDuration` dolunca bonus 0'a düşer (doğrusal azalma değil). Basit ve okunur; playtest kademeli sönüm isterse Faz 9'da eklenir.
+- **Zincir yıldırım splash/pierce/multi-target upgrade'lerini tüketmez.** Kayda geçmiş tasarım istisnası (Omurga #23), sessiz eksiklik değil — zincir zaten çok hedefli olduğu için üst üste binme hasarı katlardı. Mana siphon ve tüm çarpan tabanlı upgrade'ler uygulanır.
+- **Donmuş zaman altında doğrulama.** MCP playmode `Time.time`'ı ilerletmediği için mermi uçuşu gerektiren ölçümler `HandleProxyImpact` reflection çağrısıyla yapılır; frenzy sönümü ve DoT tick ritmi yalnız Task 9 Step 3'ün insan turunda görülebilir.
