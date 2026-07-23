@@ -226,6 +226,12 @@ public class SkillTreeUI : MonoBehaviour
             case SkillNodeType.FusionUnlock:
                 HandleFusionUnlockNode(node);
                 break;
+            case SkillNodeType.TowerUnlock:
+                HandleTowerUnlockNode(node);
+                break;
+            case SkillNodeType.StackPermission:
+                HandleStackPermissionNode(node);
+                break;
         }
     }
 
@@ -317,6 +323,55 @@ public class SkillTreeUI : MonoBehaviour
         RefreshNodeStates();
     }
 
+    private void HandleTowerUnlockNode(SkillTreeNode node)
+    {
+        if (FusionUnlockManager.Instance == null) return;
+        if (node.targetUnlockTower == null) return;
+
+        // Zaten açılmış mı? (çift tıklama koruması — bedava işaretle, ödeme alma)
+        if (FusionUnlockManager.Instance.IsTotemUnlocked(node.targetUnlockTower))
+        {
+            _purchasedNodeIds.Add(node.nodeId);
+            RefreshNodeStates();
+            return;
+        }
+
+        if (!TryPayNodeCost(node))
+        {
+            RefreshNodeStates();
+            return;
+        }
+
+        FusionUnlockManager.Instance.UnlockTotem(node.targetUnlockTower);
+        _purchasedNodeIds.Add(node.nodeId);
+        RefreshNodeStates();
+    }
+
+    private void HandleStackPermissionNode(SkillTreeNode node)
+    {
+        if (FusionUnlockManager.Instance == null) return;
+
+        int height = node.stackPermissionHeight;
+        if (height < 2 || height > 3) return;
+
+        if (FusionUnlockManager.Instance.IsStackHeightUnlocked(height))
+        {
+            _purchasedNodeIds.Add(node.nodeId);
+            RefreshNodeStates();
+            return;
+        }
+
+        if (!TryPayNodeCost(node))
+        {
+            RefreshNodeStates();
+            return;
+        }
+
+        FusionUnlockManager.Instance.UnlockStackHeight(height);
+        _purchasedNodeIds.Add(node.nodeId);
+        RefreshNodeStates();
+    }
+
     /// <summary>
     /// Node durumunu belirle.
     /// </summary>
@@ -344,6 +399,25 @@ public class SkillTreeUI : MonoBehaviour
             FusionUnlockManager.Instance != null &&
             node.fusionData != null &&
             FusionUnlockManager.Instance.IsFusionUnlocked(node.fusionData))
+        {
+            _purchasedNodeIds.Add(node.nodeId);
+            return NodeState.Purchased;
+        }
+
+        // TowerUnlock tipi için
+        if (node.type == SkillNodeType.TowerUnlock &&
+            FusionUnlockManager.Instance != null &&
+            node.targetUnlockTower != null &&
+            FusionUnlockManager.Instance.IsTotemUnlocked(node.targetUnlockTower))
+        {
+            _purchasedNodeIds.Add(node.nodeId);
+            return NodeState.Purchased;
+        }
+
+        // StackPermission tipi için
+        if (node.type == SkillNodeType.StackPermission &&
+            FusionUnlockManager.Instance != null &&
+            FusionUnlockManager.Instance.IsStackHeightUnlocked(node.stackPermissionHeight))
         {
             _purchasedNodeIds.Add(node.nodeId);
             return NodeState.Purchased;
