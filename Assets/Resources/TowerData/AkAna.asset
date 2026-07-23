@@ -35,8 +35,13 @@ MonoBehaviour:
   stackSegmentPrefab: {fileID: 5132623908443929149, guid: c5f361843bb9785468629e57075952f2, type: 3}
   manaAuraRegenPerSecond: 2
   manaAuraRadius: 6
-  akAnaWallPrefab: {fileID: 0}
-  akAnaSoloFieldPrefab: {fileID: 0}
+  frenzyAttackSpeedPerHit: 0
+  frenzyMaxBonus: 0.5
+  frenzyDuration: 3
+  ritualDamageBonus: 0
+  ritualAttackSpeedBonus: 0
+  akAnaWallPrefab: {fileID: 5080693310942620229, guid: 82e77c4b33dfd4a479a058434a468184, type: 3}
+  akAnaSoloFieldPrefab: {fileID: 8922583654902661025, guid: 3fb1c18901a0fc342b1b2343b89ea98c, type: 3}
   akAnaLinkRange: 8
   akAnaWallHalfWidth: 0.75
   akAnaEffectTickInterval: 0.25
