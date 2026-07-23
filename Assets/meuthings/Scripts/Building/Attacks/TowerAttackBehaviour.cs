@@ -73,6 +73,7 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
         {
             baseDmg *= ownerTower.DamageMultiplier;
             baseDmg *= ownerTower.StackDamageMultiplier;   // Totem stack: kat çarpanı × (1+Σbonus)
+            baseDmg *= ownerTower.IdentityDamageMultiplier;  // Bozkurt/Kam kimlik buff'ı
 
             // Critical strike kontrolü
             if (ownerTower.HasCritical && Random.value < ownerTower.CriticalChance)
@@ -94,6 +95,7 @@ public abstract class TowerAttackBehaviour : MonoBehaviour
         {
             cd *= ownerTower.CooldownMultiplier;
             cd *= ownerTower.StackCooldownMultiplier;      // Totem stack: saldırı hızı bonusu (cap'li)
+            cd *= ownerTower.IdentityCooldownMultiplier;     // Bozkurt frenzy / Kam ritual
         }
         return cd;
     }

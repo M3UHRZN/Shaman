@@ -51,6 +51,16 @@ public class TowerData : ScriptableObject
     [Tooltip("Aura yarıçapı (dünya birimi). 0 = aura yok.")]
     public float manaAuraRadius = 0f;
 
+    [Header("Bozkurt — Çılgınlık (FUSION_DESIGN §7)")]
+    [Tooltip("Her HASAR UYGULAYAN vuruşta eklenen saldırı hızı bonusu (0.08 = +%8). 0 = frenzy yok.")]
+    public float frenzyAttackSpeedPerHit = 0f;
+
+    [Tooltip("Frenzy'nin toplam saldırı hızı bonusu tavanı (0.5 = +%50).")]
+    public float frenzyMaxBonus = 0.5f;
+
+    [Tooltip("Son vuruştan sonra frenzy'nin tamamen söndüğü süre (saniye).")]
+    public float frenzyDuration = 3f;
+
     [Header("Kule Boyutu")]
     public float towerHeight = 2f;
 }

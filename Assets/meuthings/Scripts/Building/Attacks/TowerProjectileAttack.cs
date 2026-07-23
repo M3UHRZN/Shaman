@@ -350,7 +350,8 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         // Enemy.TakeDamage de senkron: IsDead hemen guncellenir.
         bool killedByThisHit = primaryEnemy.IsDead;
 
-        // NOT: frenzy bildirimi (NotifyAttackDamageDealt) Task 5'te eklenir.
+        // Frenzy YALNIZ ana hedefte sayilir — ek hedefler (Kok Bori) yigin uretmez.
+        if (!isBonusTarget) ownerTower.NotifyAttackDamageDealt();
 
         // Slow (CPU dusman) — Enemy.ApplySlow zaten en-guclu-kazanir + sure yenileme yapiyor
         float slowPctCpu = GetEffectiveSlowOnHit();
@@ -469,7 +470,8 @@ public class TowerProjectileAttack : TowerAttackBehaviour
         // TakeDamage senkron: isDead hemen guncellenir — oldurme atfi burada kesin.
         bool killedByThisHit = proxy.isDead;
 
-        // NOT: frenzy bildirimi (NotifyAttackDamageDealt) Task 5'te eklenir.
+        // Frenzy YALNIZ ana hedefte sayilir — ek hedefler (Kok Bori) yigin uretmez.
+        if (!isBonusTarget) ownerTower.NotifyAttackDamageDealt();
 
         // Slow (Umay tabanı / Umay küpü) — hasar sonrası, ölmediyse
         float slowPct = GetEffectiveSlowOnHit();

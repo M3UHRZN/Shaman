@@ -137,6 +137,57 @@ public class Tower : MonoBehaviour
     public float StackRangeMultiplier { get; private set; } = 1f;
     public float StackManaCostMultiplier { get; private set; } = 1f;
 
+    // Kimlik katki kaydi — component'ler OnEnable'da kaydolur, OnDisable'da cikar
+    private readonly List<ITowerIdentityModifier> _identityModifiers = new List<ITowerIdentityModifier>(2);
+
+    /// <summary>
+    /// Kimlik component'lerinin hasar katkılarının ÇARPIMI. Salt okunur —
+    /// dışarıdan yazılamaz, her erişimde canlı hesaplanır (liste 0-2 elemanlı).
+    /// </summary>
+    public float IdentityDamageMultiplier
+    {
+        get
+        {
+            float result = 1f;
+            for (int i = 0; i < _identityModifiers.Count; i++)
+                result *= _identityModifiers[i].DamageMultiplier;
+            return result;
+        }
+    }
+
+    /// <summary>Kimlik component'lerinin cooldown katkılarının ÇARPIMI (küçük = hızlı).</summary>
+    public float IdentityCooldownMultiplier
+    {
+        get
+        {
+            float result = 1f;
+            for (int i = 0; i < _identityModifiers.Count; i++)
+                result *= _identityModifiers[i].CooldownMultiplier;
+            return result;
+        }
+    }
+
+    public void RegisterIdentityModifier(ITowerIdentityModifier modifier)
+    {
+        if (modifier == null || _identityModifiers.Contains(modifier)) return;
+        _identityModifiers.Add(modifier);
+    }
+
+    public void UnregisterIdentityModifier(ITowerIdentityModifier modifier)
+    {
+        if (modifier == null) return;
+        _identityModifiers.Remove(modifier);
+    }
+
+    /// <summary>
+    /// Bir saldırı hedefe HASAR UYGULADIĞINDA çağrılır (mermi ateşlendiğinde DEĞİL).
+    /// Vuruş sayan kimlikler (Bozkurt frenzy) bu olaya bağlanır.
+    /// Instance event — kule yok olunca abonelik de gider, sızıntı yok.
+    /// </summary>
+    public event Action OnAttackDamageDealt;
+
+    public void NotifyAttackDamageDealt() => OnAttackDamageDealt?.Invoke();
+
     /// <summary>Yeni kat eklenebilir mi? (Kat izni kontrolü BuildingManager'da — burada yalnız fiziksel sınır.)</summary>
     public bool CanAddLayer() => !_isDead && StackHeight < 3;
 
@@ -369,6 +420,13 @@ public class Tower : MonoBehaviour
     private void ConfigureIdentityComponents()
     {
         TowerData effective = EffectiveData;
+
+        // NOT: Kimlik carpanlari BURADA SIFIRLANMAZ. Carpanlar kayitli katkilardan
+        // canli hesaplanir; bir component enabled kaldigi surece katkisi da gecerlidir.
+        // (Onceki taslakta sifirlama + enabled=true vardi; zaten enabled olan bir
+        // component'te enabled=true OnEnable'i tetiklemedigi icin buff kalici siliniyordu.)
+
+        // Umay aurasi
         TowerManaAura aura = GetComponent<TowerManaAura>();
         bool shouldEnableAura = effective != null &&
                                 effective.manaAuraRegenPerSecond > 0f &&
@@ -381,6 +439,19 @@ public class Tower : MonoBehaviour
         else if (aura != null)
         {
             aura.enabled = false;
+        }
+
+        // Bozkurt cilginligi
+        TowerFrenzy frenzy = GetComponent<TowerFrenzy>();
+        bool shouldEnableFrenzy = effective != null && effective.frenzyAttackSpeedPerHit > 0f;
+        if (shouldEnableFrenzy)
+        {
+            if (frenzy == null) frenzy = gameObject.AddComponent<TowerFrenzy>();
+            frenzy.enabled = true;
+        }
+        else if (frenzy != null)
+        {
+            frenzy.enabled = false;
         }
     }
 
