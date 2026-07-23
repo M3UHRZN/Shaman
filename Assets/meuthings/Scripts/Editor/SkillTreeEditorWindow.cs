@@ -31,6 +31,8 @@ public class SkillTreeEditorWindow : EditorWindow
     // Renkler
     private static readonly Color COLOR_UPGRADE = new Color(0.3f, 0.6f, 0.9f, 1f);
     private static readonly Color COLOR_FUSION = new Color(0.9f, 0.5f, 0.2f, 1f);
+    private static readonly Color COLOR_TOWER_UNLOCK = new Color(0.4f, 0.8f, 0.45f, 1f);
+    private static readonly Color COLOR_STACK_PERMISSION = new Color(0.75f, 0.4f, 0.85f, 1f);
     private static readonly Color COLOR_SELECTED = new Color(1f, 0.9f, 0.3f, 1f);
     private static readonly Color COLOR_CONNECTION = new Color(0.7f, 0.7f, 0.7f, 0.6f);
     private static readonly Color COLOR_BG = new Color(0.18f, 0.18f, 0.18f, 1f);
@@ -170,7 +172,7 @@ public class SkillTreeEditorWindow : EditorWindow
                 nodeRect.width, nodeRect.height), new Color(0, 0, 0, 0.3f));
 
             // Ana kutu
-            Color nodeColor = node.type == SkillNodeType.FusionUnlock ? COLOR_FUSION : COLOR_UPGRADE;
+            Color nodeColor = GetNodeColor(node.type);
             EditorGUI.DrawRect(nodeRect, nodeColor);
 
             // Seçim kenarlığı
@@ -478,6 +480,16 @@ public class SkillTreeEditorWindow : EditorWindow
             node.fusionData = (TowerFusionData)EditorGUILayout.ObjectField(
                 "Fusion Verisi", node.fusionData, typeof(TowerFusionData), false);
         }
+        else if (node.type == SkillNodeType.TowerUnlock)
+        {
+            node.targetUnlockTower = (TowerData)EditorGUILayout.ObjectField(
+                "Acilacak Totem", node.targetUnlockTower, typeof(TowerData), false);
+        }
+        else if (node.type == SkillNodeType.StackPermission)
+        {
+            node.stackPermissionHeight = EditorGUILayout.IntSlider(
+                "Kat Yuksekligi", node.stackPermissionHeight, 2, 3);
+        }
 
         EditorGUI.indentLevel--;
         EditorGUILayout.Space(8);
@@ -564,6 +576,17 @@ public class SkillTreeEditorWindow : EditorWindow
             -node.uiPosition.y * _zoom + _canvasOffset.y
         );
         return new Rect(pos.x - w * 0.5f, pos.y - h * 0.5f, w, h);
+    }
+
+    private static Color GetNodeColor(SkillNodeType type)
+    {
+        switch (type)
+        {
+            case SkillNodeType.FusionUnlock:    return COLOR_FUSION;
+            case SkillNodeType.TowerUnlock:     return COLOR_TOWER_UNLOCK;
+            case SkillNodeType.StackPermission: return COLOR_STACK_PERMISSION;
+            default:                            return COLOR_UPGRADE;
+        }
     }
 
     private static void DrawBorder(Rect rect, Color color, float thickness)

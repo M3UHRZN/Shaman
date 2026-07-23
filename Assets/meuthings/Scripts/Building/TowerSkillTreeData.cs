@@ -7,7 +7,9 @@ using System.Collections.Generic;
 public enum SkillNodeType
 {
     TowerUpgrade,
-    FusionUnlock
+    FusionUnlock,
+    TowerUnlock,       // taban totem acma (Faz 5)
+    StackPermission    // 2. / 3. kat izni (Faz 5)
 }
 
 /// <summary>
@@ -31,6 +33,14 @@ public class SkillTreeNode
 
     [Header("Hedef (FusionUnlock tipi için)")]
     public TowerFusionData fusionData;
+
+    [Header("Hedef (TowerUnlock tipi için)")]
+    [Tooltip("Acilacak taban totem — Kartal baslangicta acik oldugu icin agacta yer almaz")]
+    public TowerData targetUnlockTower;
+
+    [Header("Hedef (StackPermission tipi için)")]
+    [Tooltip("Acilacak kat yuksekligi: 2 veya 3")]
+    [Range(2, 3)] public int stackPermissionHeight = 2;
 
     [Header("Gereksinimler")]
     public List<string> prerequisiteNodeIds = new List<string>();
