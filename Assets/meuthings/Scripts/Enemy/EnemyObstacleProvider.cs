@@ -91,7 +91,10 @@ public class EnemyObstacleProvider : MonoBehaviour
             for (int i = 0; i < walls.Length; i++)
             {
                 if (!walls[i].activeInHierarchy) continue;
-                AddFromColliderOrDefault(walls[i], _defaultWallRadius);
+                AddFromColliderOrDefault(
+                    walls[i],
+                    _defaultWallRadius,
+                    EnemyGPUManager.OBSTACLE_SHAPE_HARD_SPHERE);
             }
         }
         catch (UnityException) { /* Tag bulunamadi */ }
@@ -104,7 +107,10 @@ public class EnemyObstacleProvider : MonoBehaviour
     /// GameObject'teki collider'a göre otomatik obstacle oluştur.
     /// BoxCollider → Box, SphereCollider → Sphere, yoksa → default sphere.
     /// </summary>
-    private void AddFromColliderOrDefault(GameObject go, float defaultRadius)
+    private void AddFromColliderOrDefault(
+        GameObject go,
+        float defaultRadius,
+        uint sphereShapeType = EnemyGPUManager.OBSTACLE_SHAPE_SPHERE)
     {
         // BoxCollider kontrolü (öncelikli)
         var box = go.GetComponent<BoxCollider>();
@@ -119,7 +125,7 @@ public class EnemyObstacleProvider : MonoBehaviour
                 position = center,
                 radius = 0f,
                 halfExtents = halfExtents,
-                shapeType = 1 // Box
+                shapeType = EnemyGPUManager.OBSTACLE_SHAPE_BOX
             });
             return;
         }
@@ -133,7 +139,7 @@ public class EnemyObstacleProvider : MonoBehaviour
             float radius = sphere.radius * maxScale;
             Vector3 center = go.transform.TransformPoint(sphere.center);
 
-            _obstacleList.Add(MakeSphere(center, radius));
+            _obstacleList.Add(MakeSphere(center, radius, sphereShapeType));
             return;
         }
 
@@ -145,22 +151,25 @@ public class EnemyObstacleProvider : MonoBehaviour
             float radius = capsule.radius * maxScale;
             Vector3 center = go.transform.TransformPoint(capsule.center);
 
-            _obstacleList.Add(MakeSphere(center, radius));
+            _obstacleList.Add(MakeSphere(center, radius, sphereShapeType));
             return;
         }
 
         // Collider yok — varsayılan sphere
-        _obstacleList.Add(MakeSphere(go.transform.position, defaultRadius));
+        _obstacleList.Add(MakeSphere(go.transform.position, defaultRadius, sphereShapeType));
     }
 
-    private static EnemyGPUManager.ObstacleData MakeSphere(Vector3 pos, float radius)
+    private static EnemyGPUManager.ObstacleData MakeSphere(
+        Vector3 pos,
+        float radius,
+        uint shapeType = EnemyGPUManager.OBSTACLE_SHAPE_SPHERE)
     {
         return new EnemyGPUManager.ObstacleData
         {
             position = pos,
             radius = radius,
             halfExtents = Vector3.zero,
-            shapeType = 0 // Sphere
+            shapeType = shapeType
         };
     }
 }

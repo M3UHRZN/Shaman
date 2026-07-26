@@ -1,8 +1,8 @@
 // ===================================================================
 // CS_EnemyMovement.compute
 // GPU-driven dusman hareketi, AI ve spatial hashing.
-// 7 kernel: ApplyCommands, GridHashKernel, BitonicSort, BuildCellOffsets,
-//           Separation, ObstacleAvoidance, TargetAndMove
+// 8 kernel: ApplyCommands, GridHashKernel, BitonicSort, BuildCellOffsets,
+//           Separation, ObstacleAvoidance, TargetAndMove, HardObstacleConstraint
 // ===================================================================
 #pragma kernel ApplyCommands
 #pragma kernel GridHashKernel
@@ -11,6 +11,7 @@
 #pragma kernel Separation
 #pragma kernel ObstacleAvoidance
 #pragma kernel TargetAndMove
+#pragma kernel HardObstacleConstraint
 
 // ===================================================================
 // STRUCT TANIMLARI
@@ -53,9 +54,9 @@ struct GridCell
 struct Obstacle
 {
     float3 position;
-    float radius;           // Sphere yaricapi (shapeType=0)
+    float radius;           // Sphere yaricapi (shapeType=0 veya 2)
     float3 halfExtents;     // Box yari boyutlari xyz (shapeType=1)
-    uint shapeType;         // 0=Sphere, 1=Box
+    uint shapeType;         // 0=Sphere, 1=Box, 2=HardSphere
 };
 
 struct TargetInfo
@@ -345,7 +346,7 @@ void ObstacleAvoidance(uint3 id : SV_DispatchThreadID)
                 avoidForce += pushDir * penetration * 3.0f;
             }
         }
-        else
+        else if (obs.shapeType == 1)
         {
             // === BOX (AABB) OBSTACLE ===
             // En yakin noktayi bul (2D, XZ)
@@ -569,4 +570,35 @@ void TargetAndMove(uint3 id : SV_DispatchThreadID)
     enemy.avoidanceForce = float3(0, 0, 0);
 
     _EnemyBuffer[enemyIdx] = enemy;
+}
+
+// ===================================================================
+// KERNEL 6: HardObstacleConstraint — sert sphere siniri
+// ===================================================================
+[numthreads(256, 1, 1)]
+void HardObstacleConstraint(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _EnemyCount) return;
+
+    EnemyGPUData enemy = _EnemyBuffer[id.x];
+    if (enemy.state == 0) return;
+
+    for (uint i = 0; i < _ObstacleCount; i++)
+    {
+        Obstacle obs = _ObstacleBuffer[i];
+        if (obs.shapeType != 2 || obs.radius <= 0.0f) continue;
+
+        float2 diff = enemy.position.xz - obs.position.xz;
+        float distSqr = dot(diff, diff);
+        float radiusSqr = obs.radius * obs.radius;
+        if (distSqr >= radiusSqr) continue;
+
+        float2 direction = float2(1.0f, 0.0f);
+        if (distSqr > 0.001f)
+            direction = diff * rsqrt(distSqr);
+
+        enemy.position.xz = obs.position.xz + direction * obs.radius;
+    }
+
+    _EnemyBuffer[id.x] = enemy;
 }

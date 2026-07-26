@@ -13,6 +13,10 @@ public class EnemyGPUManager : MonoBehaviour
 {
     public static EnemyGPUManager Instance { get; private set; }
 
+    public const uint OBSTACLE_SHAPE_SPHERE = 0u;
+    public const uint OBSTACLE_SHAPE_BOX = 1u;
+    public const uint OBSTACLE_SHAPE_HARD_SPHERE = 2u;
+
     [Header("Compute Shader")]
     [SerializeField] private ComputeShader _computeShader;
 
@@ -60,6 +64,7 @@ public class EnemyGPUManager : MonoBehaviour
     // Obstacle ve target listeleri
     private List<ObstacleData> _obstacles = new List<ObstacleData>(64);
     private List<TargetData> _targets = new List<TargetData>(64);
+    private int _hardObstacleCount;
     private bool _obstaclesDirty = true;
     private bool _targetsDirty = true;
 
@@ -80,6 +85,7 @@ public class EnemyGPUManager : MonoBehaviour
     private int _kernelSeparation;
     private int _kernelObstacleAvoidance;
     private int _kernelTargetAndMove;
+    private int _kernelHardObstacleConstraint;
 
     // Shader property ID'leri
     private static readonly int EnemyCountID = Shader.PropertyToID("_EnemyCount");
@@ -158,14 +164,14 @@ public class EnemyGPUManager : MonoBehaviour
         forceAggroSet = 0xFFFFFFFFu
     };
 
-    // CPU obstacle struct — Sphere ve Box (AABB) destegi
+    // CPU obstacle struct — Sphere, Box (AABB) ve sert Sphere destegi
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     public struct ObstacleData
     {
         public Vector3 position;
-        public float radius;            // Sphere yaricapi (shapeType=0)
+        public float radius;            // Sphere yaricapi (shapeType=0 veya 2)
         public Vector3 halfExtents;     // Box yari boyutlari xyz (shapeType=1)
-        public uint shapeType;          // 0=Sphere, 1=Box
+        public uint shapeType;          // 0=Sphere, 1=Box, 2=HardSphere
     }
 
     // CPU target struct
@@ -261,6 +267,7 @@ public class EnemyGPUManager : MonoBehaviour
         _kernelSeparation = _computeShader.FindKernel("Separation");
         _kernelObstacleAvoidance = _computeShader.FindKernel("ObstacleAvoidance");
         _kernelTargetAndMove = _computeShader.FindKernel("TargetAndMove");
+        _kernelHardObstacleConstraint = _computeShader.FindKernel("HardObstacleConstraint");
 
         // Buffer'lari tum kernel'lara bagla
         int[] allKernels = { _kernelApplyCommands, _kernelGridHash, _kernelBitonicSort, _kernelBuildCellOffsets,
@@ -278,6 +285,8 @@ public class EnemyGPUManager : MonoBehaviour
 
         _computeShader.SetBuffer(_kernelObstacleAvoidance, "_ObstacleBuffer", _obstacleBuffer);
         _computeShader.SetBuffer(_kernelTargetAndMove, "_TargetBuffer", _targetBuffer);
+        _computeShader.SetBuffer(_kernelHardObstacleConstraint, "_EnemyBuffer", _enemyBuffer);
+        _computeShader.SetBuffer(_kernelHardObstacleConstraint, "_ObstacleBuffer", _obstacleBuffer);
 
         // Sabit uniforms
         _computeShader.SetFloat(CellSizeID, _cellSize);
@@ -784,6 +793,7 @@ public class EnemyGPUManager : MonoBehaviour
     {
         _obstacles.Clear();
         _obstacles.AddRange(obstacles);
+        RecountHardObstacles();
         _obstaclesDirty = true;
     }
 
@@ -792,7 +802,12 @@ public class EnemyGPUManager : MonoBehaviour
     /// </summary>
     public void AddObstacle(Vector3 position, float radius)
     {
-        _obstacles.Add(new ObstacleData { position = position, radius = radius });
+        _obstacles.Add(new ObstacleData
+        {
+            position = position,
+            radius = radius,
+            shapeType = OBSTACLE_SHAPE_SPHERE
+        });
         _obstaclesDirty = true;
     }
 
@@ -802,7 +817,18 @@ public class EnemyGPUManager : MonoBehaviour
     public void RemoveObstacle(Vector3 position)
     {
         _obstacles.RemoveAll(o => (o.position - position).sqrMagnitude < 0.1f);
+        RecountHardObstacles();
         _obstaclesDirty = true;
+    }
+
+    private void RecountHardObstacles()
+    {
+        _hardObstacleCount = 0;
+        for (int i = 0; i < _obstacles.Count; i++)
+        {
+            if (_obstacles[i].shapeType == OBSTACLE_SHAPE_HARD_SPHERE)
+                _hardObstacleCount++;
+        }
     }
 
     /// <summary>
@@ -902,6 +928,7 @@ public class EnemyGPUManager : MonoBehaviour
                     _obstacleBuffer.Release();
                     _obstacleBuffer = new ComputeBuffer(_obstacles.Count, System.Runtime.InteropServices.Marshal.SizeOf(typeof(ObstacleData)));
                     _computeShader.SetBuffer(_kernelObstacleAvoidance, "_ObstacleBuffer", _obstacleBuffer);
+                    _computeShader.SetBuffer(_kernelHardObstacleConstraint, "_ObstacleBuffer", _obstacleBuffer);
                 }
                 _obstacleBuffer.SetData(_obstacles);
             }
@@ -976,6 +1003,10 @@ public class EnemyGPUManager : MonoBehaviour
 
         // Kernel 5: TargetAndMove
         _computeShader.Dispatch(_kernelTargetAndMove, threadGroups, 1, 1);
+
+        // Kernel 6: HardObstacleConstraint — yalnız sert sphere varsa ek dispatch
+        if (_hardObstacleCount > 0)
+            _computeShader.Dispatch(_kernelHardObstacleConstraint, threadGroups, 1, 1);
 
         // --- GPU → CPU READBACK ---
         if (_frameCounter % _readbackInterval == 0 && !_readbackPending)
