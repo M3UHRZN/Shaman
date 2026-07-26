@@ -84,6 +84,34 @@ public class TowerData : ScriptableObject
     public float akAnaSoloBurnDps = 0f;
     [Range(0f, 0.95f)] public float akAnaSoloSlowPercent = 0f;
 
+    [Header("Ötüken Ana — Kubbe (FUSION_DESIGN §8)")]
+    [Tooltip("Kubbe görsel + Wall-tag'li TRIGGER SphereCollider child'ı olan prefab. isTrigger ZORUNLU — oyuncu geçer, GPU düşman obstacle buffer'ıyla itilir.")]
+    public GameObject otukenDomePrefab;
+
+    [Tooltip("Kubbe canı. 0 = kubbe yok (kimlik gate'i).")]
+    public float otukenDomeMaxHP = 0f;
+
+    [Tooltip("Kubbe yarıçapı (dünya birimi). Oyuncunun sığacağı kadar.")]
+    public float otukenDomeRadius = 4f;
+
+    [Tooltip("Kubbenin dış yüzeyindeki temas kabuğu kalınlığı — [yarıçap, yarıçap+bant] aralığındaki düşman kubbeye vurur.")]
+    public float otukenDomeContactBand = 1f;
+
+    [Tooltip("Yıkımdan sonra kubbenin yeniden doğması için beklenen süre (saniye).")]
+    public float otukenDomeRespawnDelay = 8f;
+
+    [Tooltip("Kubbe kuşatma/yanma tick aralığı (saniye).")]
+    public float otukenDomeTickInterval = 0.5f;
+
+    [Tooltip("Temas kabuğundaki düşman başına tick'te kubbenin kaybettiği can.")]
+    public float otukenDomeSiegeDamagePerEnemy = 2f;
+
+    [Tooltip("Kubbeye yaslanan düşmana uygulanan yanma (saniye başına). 0 = yanma yok.")]
+    public float otukenDomeBurnDps = 6f;
+
+    [Tooltip("Yanma süresi (saniye). Yeni temas süreyi yeniler, yığmaz.")]
+    public float otukenDomeBurnDuration = 0.75f;
+
     [Header("Kule Boyutu")]
     public float towerHeight = 2f;
 }

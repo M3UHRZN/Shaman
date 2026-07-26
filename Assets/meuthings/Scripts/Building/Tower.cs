@@ -503,6 +503,27 @@ public class Tower : MonoBehaviour
             AkAnaWallRegistry.Unregister(wallAnchor);
             wallAnchor.enabled = false;
         }
+
+        // Ötüken Ana kubbesi
+        OtukenDome dome = GetComponent<OtukenDome>();
+        bool shouldEnableDome = effective != null && effective.otukenDomeMaxHP > 0f;
+        if (shouldEnableDome)
+        {
+            if (dome == null)
+            {
+                dome = gameObject.AddComponent<OtukenDome>();
+                dome.enabled = false;
+            }
+
+            dome.Configure(this, effective);
+            dome.enabled = true;
+        }
+        else if (dome != null)
+        {
+            // Kimlik kaybı: kubbe component'i disable → OnDisable kubbeyi gizler ve
+            // collider child inactive olur → obstacle düşer. Registry yok, unregister yok.
+            dome.enabled = false;
+        }
     }
 
     /// <summary>
