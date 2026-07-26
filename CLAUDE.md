@@ -29,6 +29,10 @@ Isometric action game — tower defense mechanics, mana economy, Ritual world ev
 - VFX/projectile spawning → `SimpleObjectPool.Instance.SpawnFromPool()` (never `Instantiate`)
 - New **player** attacks → `AttackFactory.CreateAttack(data, gameObject)` + register in `AttackFactoryRegistry`
 - New **tower** attacks → `TowerAttackData` alt sınıfı + `TowerAttackBehaviour` alt sınıfı + `Tower.ConfigureAttackBehaviours` tip eşlemesine dal ekle (kule tarafında fabrika YOK — oyuncu/kule sistemleri kasıtlı ayrı)
+- GPU enemy'ye süreli hasar (DoT) → `EnemyDotSystem.ApplyDot(proxy, DotChannel.Bleed|Burn, dps, duration)` (kanal başına en güçlü DPS kazanır, süre yenilenir, yığılmaz — asla kendi coroutine'ini tutma)
+- GPU enemy slow → yalnız `EnemySlowSystem.ApplySlow(proxy, SlowChannel.Tower|PlayerAura|AkAnaWall, pct, duration)` (kaynak-kanallı; sürekli aura kalıcı SET / elle `1f` reset YAPMAZ)
+- Durumlu kule kimliği (frenzy/ritual buff vb.) → `Tower`'a yazma; `ITowerIdentityModifier` olarak salt-okunur katkı sun (`Tower` kayıtlı katkıları çarpar)
+- Statik collider-tabanlı obstacle → GO'ya `Wall` tag + collider; `EnemyObstacleProvider` otomatik alır. Obstacle'ı düşürmek için collider component'ini disable ETME — tag'li GO'yu `SetActive(false)` yap (`FindGameObjectsWithTag` disable collider'ı yine bulur)
 - Always unsubscribe static events in `OnDestroy`/`OnDisable`
 - Throttle expensive Update logic with `_nextLogicUpdateTime` pattern
 - Use `sqrMagnitude` for distance comparisons
@@ -158,6 +162,10 @@ PlayerSkillTreeManager:     OnPlayerNodeUnlocked(PlayerSkillNode)           // s
 16. **DontDestroyOnLoad**: önce `transform.SetParent(null)`, sonra `DontDestroyOnLoad(gameObject)`.
 17. **PlayerInteractor actions**: `Awake`'de `FindAction()` çağır — `OnEnable` Start'tan önce gelir.
 18. **PlayerSkillTreeNodeUI prefab**: Tower'ın `SkillTreeNodeUI` prefabını KULLANMA — component tipi farklı. Ayrı prefab.
+19. **`EffectiveData` vs `Data`**: füzyon kimliği çözülünce `Tower.EffectiveData` yıldız/türetilmiş kimliğin `TowerData`'sıdır; `Tower.Data` hep taban totemdir. HP/mana/attack/aura hep `EffectiveData`'dan okunur. Kimlik dalları (`Tower.ConfigureIdentityComponents`) `EffectiveData`'nın veri alanıyla gate'lenir — ör. Ötüken kubbesi `otukenDomeMaxHP > 0`, Ak Ana duvarı `akAnaLinkRange > 0`, Umay aurası `manaAuraRegenPerSecond > 0`.
+20. **`Wall` tag'i Faz 8'de eklendi**: obstacle provider'ın tag yolu önceden ölüydü (tag tanımsızdı). Yalnız `Wall`-tag'li aktif GO'lar obstacle olur. Ak Ana duvarı KASITLI olarak Wall tag/collider kullanmaz (fiziksel engel değil); Ötüken kubbesi kullanır — collider **TRIGGER**'dır (oyuncu geçer, GPU düşman obstacle buffer'ıyla itilir).
+21. **Slow/DoT tabloları kanal-anahtarlı**: `SlowTable`/`DotTable` composed key = `key * CHANNEL_COUNT + (int)channel`; kanal başına en güçlü kazanır, süre yenilenir, yığılmaz. Yeni kanal eklerken ilgili enum + `CHANNEL_COUNT`'u artır ve mevcut testleri koru.
+22. **Kule tooltip okunurluğu**: stack kimlik metni saf `Shaman.FusionCore.FusionTooltip.BuildStackLine(...)` ile üretilir; uyanmamış (kilitli) yıldız reçete adını sızdırmaz (`?`). Yeni okunurluk metni buradan geçmeli.
 
 ---
 

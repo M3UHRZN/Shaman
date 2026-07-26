@@ -2449,6 +2449,31 @@ Runtime HUD event-driven; çoğu sahnede kurulu. Tüm UI `Assets/meuthings/Scrip
 
 ---
 
+### 20.13 Totem Füzyon Sistemi (Faz 1-9)
+
+Totem stack füzyonu: 3 taban totem (Kartal/Kurt/Umay) üst üste yığılır (max 3 kat); taban kimliği belirler, üst küpler modifier katar, belirli diziler "yıldız kule" olur (10 yıldız). Tasarım gerçeği: `FUSION_DESIGN.md`. Faz zinciri ve mimari kararlar (Omurga #1-#27): `docs/superpowers/plans/2026-07-20-fusion-roadmap.md`.
+
+**Saf çekirdek — `Shaman.FusionCore` asmdef** (Unity'siz, NUnit EditMode testli — 140+ test):
+- `StackResolver` — taban + üst küpler → kimlik (data-driven tablo).
+- `ModifierMath` / `ModifierContribution` / `ResolvedModifiers` — üst küp katkıları + cap'ler (`ATTACK_SPEED_CAP`, `SLOW_CAP`, `MANA_REDUCTION_CAP`).
+- `ProgressionState` — kilit durumunun TEK kaynağı (totem/kat izni/reçete; string anahtar).
+- `SlowTable` / `DotTable` — kanal-anahtarlı süreli efektler (en güçlü kazanır, süre yenilenir, yığılmaz).
+- `AkAnaPairing` / `AkAnaShieldState` / `SegmentMath` — Ak Ana duvarı (Faz 7).
+- `OtukenDomeState` — Ötüken kubbesi HP/yıkım/respawn (Faz 8).
+- `FusionTooltip` — stack okunurluk metni (Faz 9; uyanmamış yıldız `?`).
+
+**Kule tarafı (MonoBehaviour):**
+- `Tower.EffectiveData` çözülmüş kimliğin `TowerData`'sıdır; `Tower.Data` taban totem. HP/mana/attack/aura hep `EffectiveData`'dan.
+- `Tower.ConfigureIdentityComponents` kimliğe göre component enable/disable eder: `TowerManaAura` (Umay), `AkAnaWallAnchor` (Ak Ana), `OtukenDome` (Ötüken) — hepsi `EffectiveData` veri alanıyla gate'li.
+- Durumlu kimlikler `ITowerIdentityModifier` katkısı sunar (`TowerFrenzy` = Bozkurt, `TowerRitualBuff` = Kam) — `Tower`'a YAZMAZ, `Tower` kayıtlı katkıları çarpar.
+- Kule attack tipleri oyuncu `AttackFactoryRegistry`'sini KULLANMAZ — `Tower.ConfigureAttackBehaviours` açık tip eşlemesiyle bağlar (tower/player sistemleri kasıtlı ayrı).
+
+**Süreli efekt yazımı:** GPU düşmana slow yalnız `EnemySlowSystem.ApplySlow(proxy, SlowChannel, pct, dur)`, DoT yalnız `EnemyDotSystem.ApplyDot(proxy, DotChannel, dps, dur)`. İkisi de kanal-anahtarlı ve GPU-only.
+
+**Progression/kilit köprüsü:** `FusionUnlockManager` (Singleton) — `ProgressionState`'i sarar, `ResolveStack`/`PreviewStack` tek doğruluk kaynağı, save/load + event yayar.
+
+---
+
 ## Ek: Tüm Script Dosyaları Listesi
 
 > **NOT**: Aşağıdaki tablo çekirdek combat/building/enemy(legacy) dosyalarını listeler. Sonradan eklenen sistem dosyaları (GPU enemy, state, ritual, skill tree, items, safezone, animasyon, HUD) tablonun **altındaki ek listede** ve **bölüm 20**'de.
