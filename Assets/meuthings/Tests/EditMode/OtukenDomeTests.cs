@@ -83,4 +83,23 @@ public class OtukenDomeTests
         Assert.AreEqual(300f, dome.CurrentHP, 1e-5f);
         Assert.IsFalse(dome.Tick(19f), "İkinci tick tekrar doğuş bildirmez");
     }
+
+    [TestCase(4f, 0f, 4f, 5f, true)]
+    [TestCase(5f, 0f, 4f, 5f, true)]
+    [TestCase(3.99f, 0f, 4f, 5f, false)]
+    [TestCase(5.01f, 0f, 4f, 5f, false)]
+    [TestCase(3f, 4f, 4f, 5f, true)]
+    public void IsInContactShellXZ_SinirlariDogruUygular(
+        float deltaX, float deltaZ, float inner, float outer, bool expected)
+    {
+        Assert.AreEqual(expected,
+            OtukenDomeGeometry.IsInContactShellXZ(deltaX, deltaZ, inner, outer));
+    }
+
+    [Test]
+    public void IsInContactShellXZ_NegatifYaricaplariSifiraClampEder()
+    {
+        Assert.IsTrue(OtukenDomeGeometry.IsInContactShellXZ(0f, 0f, -1f, -2f));
+        Assert.IsFalse(OtukenDomeGeometry.IsInContactShellXZ(0.01f, 0f, -1f, -2f));
+    }
 }

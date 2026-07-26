@@ -85,8 +85,6 @@ public sealed class OtukenDome : MonoBehaviour
         Vector3 center = transform.position;
         float inner = _data.otukenDomeRadius;
         float outer = _data.otukenDomeRadius + Mathf.Max(0f, _data.otukenDomeContactBand);
-        float innerSq = inner * inner;
-        float outerSq = outer * outer;
 
         int siegeCount = 0;
 
@@ -98,8 +96,10 @@ public sealed class OtukenDome : MonoBehaviour
             {
                 EnemyProxy proxy = _gpuProxyBuffer[i];
                 if (proxy == null || proxy.isDead) continue;
-                float distSq = (proxy.position - center).sqrMagnitude;
-                if (distSq < innerSq || distSq > outerSq) continue; // yalnız temas kabuğu
+                float deltaX = proxy.position.x - center.x;
+                float deltaZ = proxy.position.z - center.z;
+                if (!OtukenDomeGeometry.IsInContactShellXZ(deltaX, deltaZ, inner, outer))
+                    continue;
                 siegeCount++;
                 if (_data.otukenDomeBurnDps > 0f && _data.otukenDomeBurnDuration > 0f)
                     EnemyDotSystem.ApplyDot(proxy, DotChannel.Burn,
@@ -115,8 +115,11 @@ public sealed class OtukenDome : MonoBehaviour
             {
                 Enemy enemy = enemies[i];
                 if (enemy == null || enemy.IsDead) continue;
-                float distSq = (enemy.transform.position - center).sqrMagnitude;
-                if (distSq < innerSq || distSq > outerSq) continue;
+                Vector3 position = enemy.transform.position;
+                float deltaX = position.x - center.x;
+                float deltaZ = position.z - center.z;
+                if (!OtukenDomeGeometry.IsInContactShellXZ(deltaX, deltaZ, inner, outer))
+                    continue;
                 siegeCount++;
                 enemy.TakeDamage(_data.otukenDomeBurnDps * _data.otukenDomeTickInterval);
             }

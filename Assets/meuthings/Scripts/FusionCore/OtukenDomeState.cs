@@ -1,5 +1,18 @@
 namespace Shaman.FusionCore
 {
+    /// <summary>Ötüken kubbesi için Unity'den bağımsız XZ temas hesabı.</summary>
+    public static class OtukenDomeGeometry
+    {
+        public static bool IsInContactShellXZ(
+            float deltaX, float deltaZ, float innerRadius, float outerRadius)
+        {
+            float inner = innerRadius > 0f ? innerRadius : 0f;
+            float outer = outerRadius > inner ? outerRadius : inner;
+            float distanceSq = deltaX * deltaX + deltaZ * deltaZ;
+            return distanceSq >= inner * inner && distanceSq <= outer * outer;
+        }
+    }
+
     /// <summary>
     /// Ötüken kubbesinin saf HP / yıkım / respawn durumu (Unity'den bağımsız, testli).
     /// AkAnaShieldState ile aynı desen: MonoBehaviour yalnız görsel/collider'ı sürer,
