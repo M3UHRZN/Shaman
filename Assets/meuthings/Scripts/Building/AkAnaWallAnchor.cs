@@ -9,6 +9,7 @@ public sealed class AkAnaWallAnchor : MonoBehaviour
     private float _nextLogicUpdateTime;
     private readonly List<EnemyProxy> _gpuProxyBuffer = new(32);
     private GameObject _soloVisual;
+    private GameObject _soloVisualPrefab;
 
     public Tower Tower => _tower;
     public TowerData Data => _data;
@@ -47,7 +48,7 @@ public sealed class AkAnaWallAnchor : MonoBehaviour
     private void OnDisable()
     {
         Tower.OnTowerDestroyed -= HandleTowerDestroyed;
-        AkAnaWallRegistry.Unregister(this);
+        AkAnaWallRegistry.Unregister(this, false);
         IsPaired = false;
         if (_soloVisual != null)
             _soloVisual.SetActive(false);
@@ -55,7 +56,8 @@ public sealed class AkAnaWallAnchor : MonoBehaviour
 
     private void Update()
     {
-        if (IsPaired || _tower == null || _tower.IsDead || _data == null) return;
+        if (IsPaired || _tower == null || _data == null ||
+            !AkAnaActivity.IsOperational(_tower.IsDead, _tower.IsPassive)) return;
         if (Time.time < _nextLogicUpdateTime) return;
 
         _nextLogicUpdateTime = Time.time + _data.akAnaEffectTickInterval;
@@ -64,9 +66,24 @@ public sealed class AkAnaWallAnchor : MonoBehaviour
 
     private void EnsureSoloVisual()
     {
-        if (_soloVisual != null || _data == null || _data.akAnaSoloFieldPrefab == null) return;
-        _soloVisual = Instantiate(_data.akAnaSoloFieldPrefab, transform);
-        _soloVisual.name = _data.akAnaSoloFieldPrefab.name;
+        GameObject desiredPrefab = _data != null ? _data.akAnaSoloFieldPrefab : null;
+        if (_soloVisual != null && _soloVisualPrefab == desiredPrefab) return;
+
+        if (_soloVisual != null)
+        {
+            _soloVisual.SetActive(false);
+            if (Application.isPlaying)
+                Destroy(_soloVisual);
+            else
+                DestroyImmediate(_soloVisual);
+            _soloVisual = null;
+        }
+
+        _soloVisualPrefab = desiredPrefab;
+        if (desiredPrefab == null) return;
+
+        _soloVisual = Instantiate(desiredPrefab, transform);
+        _soloVisual.name = desiredPrefab.name;
         _soloVisual.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
         _soloVisual.SetActive(!IsPaired && isActiveAndEnabled);
     }

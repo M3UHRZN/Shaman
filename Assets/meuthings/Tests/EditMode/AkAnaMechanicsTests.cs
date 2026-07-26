@@ -69,6 +69,42 @@ public class AkAnaMechanicsTests
     }
 
     [Test]
+    public void PairDelta_UzakAnchorEkleninceAyniCiftKorunur()
+    {
+        var current = new[] { new AkAnaPair(1, 2) };
+        var desired = new[] { new AkAnaPair(1, 2) };
+        var removed = new List<AkAnaPair>();
+        var added = new List<AkAnaPair>();
+
+        AkAnaPairDelta.Compute(current, desired, removed, added);
+
+        Assert.AreEqual(0, removed.Count);
+        Assert.AreEqual(0, added.Count);
+    }
+
+    [Test]
+    public void PairDelta_EsDegisinceYalnizDegisenCiftlerDoner()
+    {
+        var current = new[] { new AkAnaPair(1, 2), new AkAnaPair(3, 4) };
+        var desired = new[] { new AkAnaPair(1, 2), new AkAnaPair(3, 5) };
+        var removed = new List<AkAnaPair>();
+        var added = new List<AkAnaPair>();
+
+        AkAnaPairDelta.Compute(current, desired, removed, added);
+
+        CollectionAssert.AreEqual(new[] { new AkAnaPair(3, 4) }, removed);
+        CollectionAssert.AreEqual(new[] { new AkAnaPair(3, 5) }, added);
+    }
+
+    [TestCase(false, false, true)]
+    [TestCase(true, false, false)]
+    [TestCase(false, true, false)]
+    [TestCase(true, true, false)]
+    public void Activity_OluVeyaPasifKuleEtkiUretemez(
+        bool isDead, bool isPassive, bool expected)
+        => Assert.AreEqual(expected, AkAnaActivity.IsOperational(isDead, isPassive));
+
+    [Test]
     public void PointDistance_NoktaSegmentUzerinde_Sifirdir()
         => Assert.AreEqual(0f, SegmentMath.PointToSegmentDistanceSquared(2f, 0f, 0f, 0f, 4f, 0f), 1e-5f);
 

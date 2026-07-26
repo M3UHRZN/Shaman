@@ -498,6 +498,9 @@ public class Tower : MonoBehaviour
         }
         else if (wallAnchor != null)
         {
+            // Identity kaybı gameplay olayıdır: OnDisable teardown'da yeni wall
+            // üretmesin diye eşleşmeyi burada açıkça yeniden hesapla.
+            AkAnaWallRegistry.Unregister(wallAnchor);
             wallAnchor.enabled = false;
         }
     }

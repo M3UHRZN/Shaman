@@ -17,11 +17,14 @@ public sealed class AkAnaWall : MonoBehaviour
 
     public void Configure(AkAnaWallAnchor first, AkAnaWallAnchor second)
     {
+        bool samePair = (_first == first && _second == second) ||
+                        (_first == second && _second == first);
         _first = first;
         _second = second;
         _data = first.Data;
         _nextLogicUpdateTime = Time.time;
-        _shield.Reset(_data.akAnaShieldCapacity, _data.akAnaShieldRechargeDuration);
+        if (!samePair)
+            _shield.Reset(_data.akAnaShieldCapacity, _data.akAnaShieldRechargeDuration);
 
         Vector3 start = first.transform.position;
         Vector3 end = second.transform.position;
@@ -45,6 +48,8 @@ public sealed class AkAnaWall : MonoBehaviour
             return;
         }
 
+        if (!AreAnchorsOperational()) return;
+
         if (Time.time < _nextLogicUpdateTime) return;
         _nextLogicUpdateTime = Time.time + _data.akAnaEffectTickInterval;
         ApplyWallEffects();
@@ -52,7 +57,8 @@ public sealed class AkAnaWall : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (_first == null || _second == null || _data == null) return;
+        if (_first == null || _second == null || _data == null ||
+            !AreAnchorsOperational()) return;
 
         _shield.Refresh(Time.time);
         if (!_shield.IsAvailable) return;
@@ -129,6 +135,18 @@ public sealed class AkAnaWall : MonoBehaviour
     {
         if (gameObject.activeSelf)
             gameObject.SetActive(false);
-        Destroy(gameObject);
+        if (Application.isPlaying)
+            Destroy(gameObject);
+        else
+            DestroyImmediate(gameObject);
+    }
+
+    private bool AreAnchorsOperational()
+    {
+        Tower firstTower = _first.Tower;
+        Tower secondTower = _second.Tower;
+        return firstTower != null && secondTower != null &&
+               AkAnaActivity.IsOperational(firstTower.IsDead, firstTower.IsPassive) &&
+               AkAnaActivity.IsOperational(secondTower.IsDead, secondTower.IsPassive);
     }
 }

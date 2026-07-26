@@ -1170,6 +1170,16 @@ git commit -m "faz7: verify Ak Ana wall and close phase"
 
 - MCP Play Mode'da `Time.time` donabilir. 4 sn recharge doğruluğunun kaynağı saf `AkAnaShieldState` testidir; runtime'da zaman ilerlemediyse geçti denmez.
 - CPU legacy düşman için merkezi CPU DoT defteri yoktur; wall/solo aynı DPS'i throttle tick başına doğrudan `Enemy.TakeDamage` ile uygular. GPU ana yol `DotChannel.Burn` kullanır.
-- Wall pair recompute olay başına tüm wall'ları yeniden kurar. Ak Ana sayısı küçük ve olay frekansı düşük olduğundan v1 için bilinçli YAGNI kararıdır; profiling kanıtı olmadan incremental graph eklenmez.
+- Wall pair recompute olay başına eşleşme sonucunu yeniden hesaplar; fakat `AkAnaPairDelta` yalnız değişen çiftlerin wall entity'lerini kaldırır/kurar. Aynı kalan çiftin GameObject'i ve kalkan doluluk/recharge durumu korunur.
 - Persistent gameplay wall prefabı pool'lanmaz; mermi ve kısa ömürlü efekt değildir. Pair değişiminde önce inactive yapıldığı için gecikmiş `Destroy` frame'inde hasar/kalkan işlemez.
 - Boss/özel mermi istisnası ve kalkan UI göstergesi Faz 9/v2 kapsamındadır.
+
+## Kapanış Sonrası Review Düzeltmesi — 2026-07-26
+
+- Aynı kalan çiftler artık yeniden instantiate edilmez; uzak bir Ak Ana register/unregister olduğunda mevcut wall görseli ve `AkAnaShieldState` korunur.
+- Pasif veya ölü endpoint varken wall Burn/slow ve projectile shield çalışmaz; eşsiz anchor da solo etki üretmez.
+- `OnDisable` teardown'da hiçbir zaman yeniden eşleşme/instantiate yapmaz; identity kaybı `Tower.ConfigureIdentityComponents`, kule ölümü `OnTowerDestroyed` üzerinden açıkça recompute eder.
+- Solo field prefabı TowerData değişiminde yenilenir; farklı Ak Ana `TowerData` referansları sessizce ilk endpoint balansını kullanmak yerine eşleşme hatası verir.
+- Tengri zinciri en az bir hedefe hasar verdiyse saldırı başına bir kez `NotifyAttackDamageDealt()` bildirir.
+- Semrük ve legacy splash upgrade'in ana hedefe splash'i ikinci kez uygulaması plan veya `FUSION_DESIGN` içinde bilinçli karar olarak kayıtlı değildir. Oynanış balansını değiştireceği için bu review düzeltmesinde korunmuş, Faz 9 balans kararı olarak bırakılmıştır.
+- TDD kanıtı: yeni delta/activity testleri önce eksik tiplerde RED verdi; GREEN sonrası Ak Ana hedefli suite 20/20, fresh tam EditMode suite 114/114 geçti. Transient smoke aynı wall instance'ı + `ShieldRemaining=3`, pasif endpoint engeli, teardown temizliği ve solo prefab yenilenmesini doğruladı.

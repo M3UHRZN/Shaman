@@ -97,4 +97,52 @@ namespace Shaman.FusionCore
             });
         }
     }
+
+    public static class AkAnaPairDelta
+    {
+        public static void Compute(
+            IEnumerable<AkAnaPair> current,
+            IEnumerable<AkAnaPair> desired,
+            List<AkAnaPair> removedOut,
+            List<AkAnaPair> addedOut)
+        {
+            if (removedOut == null) throw new ArgumentNullException(nameof(removedOut));
+            if (addedOut == null) throw new ArgumentNullException(nameof(addedOut));
+
+            removedOut.Clear();
+            addedOut.Clear();
+
+            var currentSet = current != null
+                ? new HashSet<AkAnaPair>(current)
+                : new HashSet<AkAnaPair>();
+            var desiredSet = desired != null
+                ? new HashSet<AkAnaPair>(desired)
+                : new HashSet<AkAnaPair>();
+
+            foreach (AkAnaPair pair in currentSet)
+            {
+                if (!desiredSet.Contains(pair)) removedOut.Add(pair);
+            }
+
+            foreach (AkAnaPair pair in desiredSet)
+            {
+                if (!currentSet.Contains(pair)) addedOut.Add(pair);
+            }
+
+            removedOut.Sort(ComparePairs);
+            addedOut.Sort(ComparePairs);
+        }
+
+        private static int ComparePairs(AkAnaPair a, AkAnaPair b)
+        {
+            int first = a.firstKey.CompareTo(b.firstKey);
+            return first != 0 ? first : a.secondKey.CompareTo(b.secondKey);
+        }
+    }
+
+    public static class AkAnaActivity
+    {
+        public static bool IsOperational(bool isDead, bool isPassive)
+            => !isDead && !isPassive;
+    }
 }

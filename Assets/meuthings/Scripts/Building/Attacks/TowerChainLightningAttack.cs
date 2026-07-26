@@ -51,7 +51,8 @@ public class TowerChainLightningAttack : TowerAttackBehaviour
         // (Sicrama basina mana Tengri'yi kullanilamaz kilardi — bilincli karar.)
         ConsumeResource();
 
-        RunChain(first);
+        if (RunChain(first))
+            ownerTower.NotifyAttackDamageDealt();
 
         // Periyot: baseCooldown DEGIL, chainPeriod. Upgrade/stack/kimlik hiz carpanlari uygulanir.
         currentCooldown = _data.chainPeriod * ownerTower.CooldownMultiplier
@@ -59,9 +60,10 @@ public class TowerChainLightningAttack : TowerAttackBehaviour
                           * ownerTower.IdentityCooldownMultiplier;
     }
 
-    private void RunChain(EnemyProxy first)
+    private bool RunChain(EnemyProxy first)
     {
         _visited.Clear();
+        bool dealtDamage = false;
 
         float damage = GetEffectiveDamage();
         EnemyProxy current = first;
@@ -83,6 +85,7 @@ public class TowerChainLightningAttack : TowerAttackBehaviour
             previousPoint = point;
 
             current.TakeDamage(damage);
+            dealtDamage = true;
 
             // Mana siphon upgrade'i zincirde de gecerli — her oldurulen dusman icin
             if (ownerTower.HasManaSiphon && current.isDead)
@@ -92,6 +95,8 @@ public class TowerChainLightningAttack : TowerAttackBehaviour
 
             current = FindNextLink(point);
         }
+
+        return dealtDamage;
     }
 
     /// <summary>Ziyaret edilmemiş, jumpRange içindeki EN YAKIN GPU düşmanı bul.</summary>
