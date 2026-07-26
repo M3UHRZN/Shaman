@@ -35,6 +35,26 @@ MonoBehaviour:
   stackSegmentPrefab: {fileID: 5132623908443929149, guid: c5f361843bb9785468629e57075952f2, type: 3}
   manaAuraRegenPerSecond: 2
   manaAuraRadius: 7
+  frenzyAttackSpeedPerHit: 0
+  frenzyMaxBonus: 0.5
+  frenzyDuration: 3
+  ritualDamageBonus: 0
+  ritualAttackSpeedBonus: 0
+  akAnaWallPrefab: {fileID: 0}
+  akAnaSoloFieldPrefab: {fileID: 0}
+  akAnaLinkRange: 0
+  akAnaWallHalfWidth: 0.75
+  akAnaEffectTickInterval: 0.25
+  akAnaWallBurnDps: 0
+  akAnaWallBurnDuration: 0.75
+  akAnaWallSlowPercent: 0
+  akAnaWallSlowDuration: 0.75
+  akAnaShieldCapacity: 0
+  akAnaShieldRechargeDuration: 4
+  akAnaSoloRadius: 0
+  akAnaSoloBurnDps: 0
+  akAnaSoloSlowPercent: 0
+  otukenDomePrefab: {fileID: 7219288690048293187, guid: 7cbb6b96c8df5f248a08064a4ff5688e, type: 3}
   otukenDomeMaxHP: 300
   otukenDomeRadius: 4
   otukenDomeContactBand: 1

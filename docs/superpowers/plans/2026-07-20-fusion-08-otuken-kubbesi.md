@@ -1,6 +1,8 @@
 # Faz 8 — Ötüken Ana Kubbesi — Implementation Plan
 
-> **Durum: READY** (2026-07-26). Güncel koda (`ca6406c`, Faz 7 kapanışı) karşı detaylandırıldı.
+> **Durum: DONE** (2026-07-26). Uygulama, EditMode (122/122) ve playmode doğrulaması tamamlandı. Güncel koda (`ca6406c`, Faz 7 kapanışı) karşı detaylandırıldı.
+>
+> **Uygulama notu:** Plan "prefab Task 3, ref Task 4" sırasını öngördü; Unity MCP bir süre kopuk olduğu için kod (Task 1/2/4/5) `f6c22fe`'de önce yazıldı, prefab/materyal/ref/tag ve tüm playmode doğrulaması MCP dönünce yapıldı. Keşif düzeltmesi: `Wall` tag'i projede YOKTU (obstacle provider'ın tag yolu ölüdü) — Faz 8'de eklendi (yalnız tag).
 >
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (önerilen) veya `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

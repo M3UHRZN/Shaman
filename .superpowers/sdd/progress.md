@@ -1,5 +1,47 @@
 # Fusion SDD progress ledger
 
+## Faz 8 — Ötüken Ana Kubbesi
+
+Plan: docs/superpowers/plans/2026-07-20-fusion-08-otuken-kubbesi.md
+Branch: tower-combination
+Plan hazırlığı: `0f4a531`
+BASE (uygulama öncesi HEAD): `ca6406c`
+
+### Görevler
+
+- [x] Task 1: Saf `OtukenDomeState` + 8 EditMode testi — `f6c22fe` (kod bloğu); RED yerine doğrudan yazıldı, GREEN 122/122
+- [x] Task 2: `TowerData` kubbe alanları + `OtukenAna.asset` v1 skaler değerleri — `f6c22fe` (kod) + MCP SerializedObject; 122/122
+- [x] Task 3: Kubbe materyali + `Wall`-tag'li TRIGGER collider'lı prefab — MCP `execute_code`; prefab bütünlüğü doğrulandı
+- [x] Task 4: `OtukenDome` component (CPU kuşatma + yanma + yıkım/respawn) + prefab ref ataması — `f6c22fe` (kod) + MCP ref; 122/122
+- [x] Task 5: `Tower.ConfigureIdentityComponents` Ötüken dalı — `f6c22fe` (kod); playmode wiring doğrulandı
+- [x] Task 6: Playmode doğrulama + roadmap/ledger kapanışı — kapanış commit'i; 122/122
+
+### Faz 8 doğrulama kanıtı
+
+- Fresh Unity zinciri: 0 compile error, EditMode **122/122 PASS** (114 taban + 8 yeni).
+- Wiring (playmode, izole kule): `domeUp=True HP=300`, collider `isTrigger=True tag=Wall radius=1`, `lossyScale=4` → obstacle yarıçapı = `1×4 = 4` (çift-ölçekleme yok), child aktif.
+- Obstacle entegrasyonu: `EnemyObstacleProvider.RebuildObstacleList` → `EnemyGPUManager._obstacles` içinde kubbe pozisyonunda r≈4 sphere (1 adet).
+- Kuşatma: temas kabuğuna (r 4..5) 4 düşman → tek `ApplySiege` sonrası HP `300→292` (`delta=8 = 4×2`), `domeUp=True`.
+- Yanma: aynı tick'te `EnemyDotSystem.ActiveDotCount 0→4` (her kabuk düşmanı Burn aldı).
+- Yıkım: tekrarlı `ApplySiege` ile HP→0 (37 iterasyon), kubbe instance + `Wall` collider child `SetActive(false)` → obstacle listesinden düşer.
+- Respawn/reset: `Configure` çağrısı kubbeyi tam HP ile ayağa kaldırdı, collider child tekrar aktif.
+- Respawn zamanlaması MCP `Time.time`'ı dondurduğu için EditMode `Tick_RespawnSonrasi_TamHPileKalkar` testiyle kanıtlandı (Faz 3/6/7 stratejisi).
+
+### Faz 8 keşif düzeltmeleri
+
+- **`Wall` tag'i projede YOKTU.** `EnemyObstacleProvider._wallTag = "Wall"` tanımsız bir tag'e bakıyordu (kod `try/catch(UnityException)` ile sarılı → tag-tabanlı obstacle yolu ölüydü; AkAna kasıtlı olarak Wall tag kullanmaz). Faz 8'de tag eklendi (yalnız tag; `AddTag`'in yanlışlıkla açtığı `Wall` layer'ı `remove_layer` ile geri alındı → yalnız `+  - Wall` tag diff'i). Yalnız `Wall`-tag'li objeleri etkiler; şu an tek böyle obje kubbe → regresyon yok.
+- Plan "prefab Task 3 → ref Task 4" sırasını öngördü; MCP bir süre kopuk olduğu için kod önce `f6c22fe`'de yazıldı, Unity-tarafı (prefab/materyal/ref/tag/playmode) MCP dönünce yapıldı.
+
+### Açık minor / bilinçli sınırlar
+
+1. Rota-geçerlilik / soft-lock / lane-koridor / sabit-hedef **kapsam dışı** (kullanıcı kararı 2026-07-26): açık-arena rastgele spawn haritasında kubbe yerel baloncuktur.
+2. CPU `Enemy` yolu pratikte erişilmez (spawner GPU-only); tamlık için kuşatma/yanma CPU dalı yine de yazıldı.
+3. Kubbe yıkılırken içeride kalan düşman v1'de dışarı itilmez (kabul).
+4. MCP zaman dondurduğu için respawn ritmi ve doğal DoT/kuşatma tick'i EditMode + reflection ile kanıtlandı; 10 maddelik gerçek zamanlı/görsel insan turu Faz 9 spot-check listesine devredildi.
+5. Balans değerleri (HP 300, kuşatma 2/düşman, respawn 8 sn, yanma 6/0.75) placeholder — Faz 9 tune eder.
+
+---
+
 ## Faz 7 — Ak Ana Güç Duvarı
 
 Plan: docs/superpowers/plans/2026-07-20-fusion-07-akana-duvari.md
