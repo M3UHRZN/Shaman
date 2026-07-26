@@ -57,7 +57,8 @@
       "Bash(node C:/Users/metin/.claude/plugins/cache/openai-codex/codex/1.0.6/scripts/codex-companion.mjs task --write 'Sen bu Unity C# projesinde \\(repo kökü: C:/Users/metin/Documents/Unity/Shaman, branch: tower-combination\\) bir implementasyon planının 2. task'\\\\''ını uyguluyorsun. Proje \"Shaman\" izometrik tower-defense; \"totem stack fusion\" Faz 3 \\(düşman slow sistemi + Umay aurası\\). Task 1 \\(SlowTable saf mantık, FusionCore\\) TAMAMLANDI ve commit cc2910a'\\\\''da. Bu task o SlowTable'\\\\''ı Unity/GPU tarafına bağlayan köprüyü kuruyor: `EnemySlowSystem` static cephesi + `EnemyGPUManager`'\\\\''a dört kanca. *)",
       "mcp__UnityMCP__get_test_job",
       "Bash(git add *)",
-      "Bash(git commit -q -m 'faz3: EnemySlowSystem — GPU koprusu, despawn'\\\\''da slot temizligi, Update tick *)"
+      "Bash(git commit -q -m 'faz3: EnemySlowSystem — GPU koprusu, despawn'\\\\''da slot temizligi, Update tick *)",
+      "WebFetch(domain:docs.claude.com)"
     ]
   }
 }

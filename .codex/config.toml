@@ -6,3 +6,12 @@ args = [
     "mcpforunityserver==9.4.7",
     "mcp-for-unity",
 ]
+
+[mcp_servers.UnityMCP.tools.refresh_unity]
+approval_mode = "approve"
+
+[mcp_servers.UnityMCP.tools.read_console]
+approval_mode = "approve"
+
+[mcp_servers.UnityMCP.tools.run_tests]
+approval_mode = "approve"

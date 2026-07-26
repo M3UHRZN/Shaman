@@ -56,7 +56,7 @@ MonoBehaviour:
   akAnaSoloSlowPercent: 0
   otukenDomePrefab: {fileID: 7219288690048293187, guid: 7cbb6b96c8df5f248a08064a4ff5688e, type: 3}
   otukenDomeMaxHP: 300
-  otukenDomeRadius: 4
+  otukenDomeRadius: 10
   otukenDomeContactBand: 1
   otukenDomeRespawnDelay: 8
   otukenDomeTickInterval: 0.5
