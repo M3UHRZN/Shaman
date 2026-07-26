@@ -1,6 +1,6 @@
 # Faz 7 — Ak Ana Güç Duvarı — Implementation Plan
 
-> **Durum: READY** (2026-07-23). Güncel Faz 6 koduna karşı detaylandırıldı; uygulama başlamadı.
+> **Durum: DONE** (2026-07-26). Uygulama, otomatik doğrulamalar ve kullanıcı görsel kontrolü tamamlandı.
 >
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (önerilen) veya `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -72,7 +72,7 @@ Bu bölüm HER görevin gereksinimlerine dahildir.
 - Produces: `AkAnaNode`, `AkAnaPair`, `MutualNearestPairing.Compute(IReadOnlyList<AkAnaNode>, List<AkAnaPair>)`.
 - Pair sonucu input sırasından bağımsızdır; tie-break sırası mesafe → küçük `placementOrder` → küçük `key`.
 
-- [ ] **Step 1: Altı RED testi yaz**
+- [x] **Step 1: Altı RED testi yaz**
 
 `AkAnaMechanicsTests.cs` içine şu testleri ekle:
 
@@ -149,13 +149,13 @@ private static AkAnaNode N(int key, float x, float z, long order, float range = 
 }
 ```
 
-- [ ] **Step 2: RED doğrula**
+- [x] **Step 2: RED doğrula**
 
 `refresh_unity` → `read_console`. Ardından `run_tests(EditMode, test_names=["AkAnaMechanicsTests"])`.
 
 Expected: compile/test FAIL; `AkAnaNode`/`MutualNearestPairing` henüz yok.
 
-- [ ] **Step 3: Saf implementasyonu yaz**
+- [x] **Step 3: Saf implementasyonu yaz**
 
 `AkAnaPairing.cs` sözleşmesi:
 
@@ -260,13 +260,13 @@ namespace Shaman.FusionCore
 }
 ```
 
-- [ ] **Step 4: GREEN + tam regresyon**
+- [x] **Step 4: GREEN + tam regresyon**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests(EditMode)`.
 
 Expected: **99/99 PASS**.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add Assets/meuthings/Scripts/FusionCore/AkAnaPairing.cs `
@@ -292,7 +292,7 @@ git commit -m "faz7: add deterministic Ak Ana pairing core"
 - Produces: `AkAnaShieldState.Reset`, `Refresh`, `TryAbsorb`, `Remaining`, `IsAvailable`.
 - Produces: `SlowChannel.AkAnaWall = 2`; eski enum değerleri değişmez.
 
-- [ ] **Step 1: Dokuz RED test ekle**
+- [x] **Step 1: Dokuz RED test ekle**
 
 `AkAnaMechanicsTests.cs` sınıfının kapanışından önce sekiz test:
 
@@ -376,13 +376,13 @@ public void Apply_AkAnaWallKanali_TowerSuresiniUzatmaz()
 }
 ```
 
-- [ ] **Step 2: RED doğrula**
+- [x] **Step 2: RED doğrula**
 
 `refresh_unity` → `read_console` → `run_tests(EditMode, test_names=["AkAnaMechanicsTests","SlowTableTests"])`.
 
 Expected: yeni tip/metotlar bulunamadığı için FAIL.
 
-- [ ] **Step 3: Saf tipleri uygula**
+- [x] **Step 3: Saf tipleri uygula**
 
 `SegmentMath.cs`:
 
@@ -512,13 +512,13 @@ public enum SlowChannel
 private const int CHANNEL_COUNT = 3;
 ```
 
-- [ ] **Step 4: GREEN + regresyon**
+- [x] **Step 4: GREEN + regresyon**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests(EditMode)`.
 
 Expected: **108/108 PASS**.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add Assets/meuthings/Scripts/FusionCore/SegmentMath.cs `
@@ -547,7 +547,7 @@ git commit -m "faz7: add wall geometry and shield state"
 - `Tower.PlacementOrder` ve `TowerSaveData.placementOrder`.
 - `TowerData` Ak Ana alanları Task 5-6 tarafından tüketilir.
 
-- [ ] **Step 1: Placement order'ı implement et**
+- [x] **Step 1: Placement order'ı implement et**
 
 `Tower` alan/property ve Initialize başı:
 
@@ -582,7 +582,7 @@ tower.Initialize(towerType, towerData.gridPosition, towerData.placementOrder);
 
 Eski kayıtta `0` gelir; yükleme sırası ilk kalıcı sırayı üretir ve sonraki save bunu yazar.
 
-- [ ] **Step 2: Ak Ana alanlarını TowerData'ya ekle**
+- [x] **Step 2: Ak Ana alanlarını TowerData'ya ekle**
 
 ```csharp
 [Header("Ak Ana — Güç Duvarı (FUSION_DESIGN §7)")]
@@ -604,7 +604,7 @@ public float akAnaSoloBurnDps = 0f;
 
 Ak Ana kimlik koşulu `akAnaLinkRange > 0f`; diğer 12 TowerData varsayılan `0` ile davranış kazanmaz.
 
-- [ ] **Step 3: AkAna.asset kesin değerlerini yaz**
+- [x] **Step 3: AkAna.asset kesin değerlerini yaz**
 
 `Assets/Resources/TowerData/AkAna.asset`:
 
@@ -627,13 +627,13 @@ Ak Ana kimlik koşulu `akAnaLinkRange > 0f`; diğer 12 TowerData varsayılan `0`
 
 Prefab referansı Task 6'da atomik olarak oluşturulup bağlanır; bu görev sonunda runtime component henüz alanları tüketmediği için davranış değişmez.
 
-- [ ] **Step 4: Compile, save round-trip smoke ve regresyon**
+- [x] **Step 4: Compile, save round-trip smoke ve regresyon**
 
 `refresh_unity` → `read_console`. `execute_code` ile iki geçici Tower oluştur: ilki `Initialize(..., 42)`, ikincisi normal `Initialize(...)`. Assert ilk `PlacementOrder == 42`, `GetSaveData().placementOrder == 42`, ikinci sıra `43`; geçici GO/SO'ları temizle.
 
 Ardından `run_tests(EditMode)`; Expected **108/108 PASS**.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add Assets/meuthings/Scripts/Building/TowerSaveData.cs `
@@ -655,7 +655,7 @@ git commit -m "faz7: persist tower placement order and Ak Ana data"
 - Produces: `EnemyProjectile.ActiveProjectiles`, `PreviousPosition`, `DestroyByShield()`.
 - Dost oyuncu/kule mermileri bu tipe sahip olmadığı için registry'ye girmez ve duvardan etkilenmez.
 
-- [ ] **Step 1: Aktif listeyi pool yaşam döngüsüne bağla**
+- [x] **Step 1: Aktif listeyi pool yaşam döngüsüne bağla**
 
 ```csharp
 private static readonly List<EnemyProjectile> _activeProjectiles = new();
@@ -694,15 +694,15 @@ public bool DestroyByShield()
 
 Static listeyi `SubsystemRegistration` reset metoduyla temizle; scene/domain reload kapalıyken eski Unity-null referansı kalmasın.
 
-- [ ] **Step 2: PlayMode yaşam döngüsü smoke'u**
+- [x] **Step 2: PlayMode yaşam döngüsü smoke'u**
 
 Play Mode'da geçici EnemyProjectile üret, `OnSpawnFromPool` çağır ve listede olduğunu doğrula. `DestroyByShield()` sonrası false değil true, GO inactive ve listede yok olmalı. Aynı mermiye ikinci çağrı false dönmeli. Obje temizlenir; sahne kaydedilmez.
 
-- [ ] **Step 3: Zorunlu doğrulama zinciri**
+- [x] **Step 3: Zorunlu doğrulama zinciri**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests(EditMode)`; Expected **108/108 PASS**.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```powershell
 git add Assets/meuthings/Scripts/Enemy/EnemyProjectile.cs
@@ -724,7 +724,7 @@ git commit -m "faz7: expose pooled enemy projectiles to shields"
 - `AkAnaWallRegistry.Register/Unregister/Recompute`, `ActiveAnchorCount`, `ActiveWallCount`.
 - `AkAnaWall.Configure(AkAnaWallAnchor, AkAnaWallAnchor)`, `Deactivate()`.
 
-- [ ] **Step 1: Anchor yaşam döngüsünü yaz**
+- [x] **Step 1: Anchor yaşam döngüsünü yaz**
 
 Anchor `OnEnable`da yalnız `_tower != null && _data != null` ise kaydolur; `OnDisable`da kaydı siler. `Configure` eski kaydı kaldırıp tower/data'yı atar ve aktifse yeniden register eder. Task 5 sürümü:
 
@@ -774,7 +774,7 @@ public sealed class AkAnaWallAnchor : MonoBehaviour
 }
 ```
 
-- [ ] **Step 2: Registry'yi saf pairing sonucuna bağla**
+- [x] **Step 2: Registry'yi saf pairing sonucuna bağla**
 
 Registry kesin akışı:
 
@@ -920,7 +920,7 @@ public sealed class AkAnaWall : MonoBehaviour
 }
 ```
 
-- [ ] **Step 3: Tower kimlik wiring'ini ekle**
+- [x] **Step 3: Tower kimlik wiring'ini ekle**
 
 `ConfigureIdentityComponents` sonuna:
 
@@ -945,7 +945,7 @@ else if (wallAnchor != null)
 
 Bu yol AddLayer uyanışını, retroaktif `ResolveAllPlacedTowers`, identity kaybını ve Tower destroy/disable'ını kapsar; yeni static Tower event aboneliği gerekmez.
 
-- [ ] **Step 4: Olay-bazlı smoke matrisi**
+- [x] **Step 4: Olay-bazlı smoke matrisi**
 
 Geçici prefab/data ve üç anchor oluştur:
 
@@ -957,7 +957,7 @@ Geçici prefab/data ve üç anchor oluştur:
 
 Tüm geçici objeler temizlenir; SampleScene kaydedilmez.
 
-- [ ] **Step 5: Zorunlu doğrulama ve commit**
+- [x] **Step 5: Zorunlu doğrulama ve commit**
 
 `refresh_unity` → `read_console` (0 error) → `run_tests(EditMode)`; Expected **108/108 PASS**.
 
@@ -989,7 +989,7 @@ git commit -m "faz7: add event driven Ak Ana wall network"
 - Wall `LateUpdate`: her frame swept enemy-projectile kesişimi + `AkAnaShieldState`.
 - Unpaired anchor `Update`: throttle'lı solo halka cezası.
 
-- [ ] **Step 1: Segment cezasını uygula**
+- [x] **Step 1: Segment cezasını uygula**
 
 `AkAnaWall` Task 5 sınıfına `using System.Collections.Generic;` ve şu state eklenir; `Configure` `_data = first.Data` atamasını tick/shield kurulumundan önce yapar:
 
@@ -1023,7 +1023,7 @@ EnemySlowSystem.ApplySlow(proxy, SlowChannel.AkAnaWall,
 
 CPU adayları `SpatialGrid.Instance.GetEnemiesInRadius(center, queryRadius)` ile alınır, aynı filtre uygulanır; yaşayan düşmana `TakeDamage(_data.akAnaWallBurnDps * _data.akAnaEffectTickInterval)` ve `ApplySlow(...)` çağrılır. Bu CPU yolu legacy düşmana tick hasarıyla aynı DPS'i verir; GPU Burn defterine dokunmaz.
 
-- [ ] **Step 2: Solo halka cezasını uygula**
+- [x] **Step 2: Solo halka cezasını uygula**
 
 `AkAnaWallAnchor.Update` yalnız `!IsPaired`, aktif/yaşayan tower ve `Time.time >= _nextLogicUpdateTime` iken çalışır. GPU/CPU radius sorgularında `akAnaSoloRadius`; GPU Burn `akAnaSoloBurnDps`, slow `akAnaSoloSlowPercent`; CPU tick hasarı aynı formülle uygulanır. Anchor paired olduğunda `_nextLogicUpdateTime = Time.time` resetlenir; wall kaldırıldığı olayda solo alan beklemeden devreye girer. Anchor ilk Configure'da `akAnaSoloFieldPrefab` entity'sini kendi child'ı olarak bir kez yaratır; `SetPaired` bunu `!paired` ile açıp kapatır, identity kaybında/OnDisable'da kapatır.
 
@@ -1035,7 +1035,7 @@ private readonly List<EnemyProxy> _gpuProxyBuffer = new(32);
 private GameObject _soloVisual;
 ```
 
-- [ ] **Step 3: Swept projectile shield'i uygula**
+- [x] **Step 3: Swept projectile shield'i uygula**
 
 Wall Configure'da:
 
@@ -1045,7 +1045,7 @@ _shield.Reset(_data.akAnaShieldCapacity, _data.akAnaShieldRechargeDuration);
 
 `LateUpdate` önce `_shield.Refresh(Time.time)` çağırır. `EnemyProjectile.ActiveProjectiles` listesini sondan başa dolaşır. `SegmentMath.SegmentToSegmentDistanceSquared` ile projectile `PreviousPosition → transform.position` hareket segmentinin wall `start → end` segmentine kare mesafesi `halfWidth²` veya altındaysa önce `_shield.IsAvailable` kontrol edilir. Mermi `DestroyByShield()` ile gerçekten pool'a dönerse `_shield.TryAbsorb(Time.time)` çağrılarak bir kapasite harcanır; stale/inactive mermi kapasite tüketmez. Kapasite 0 iken Burn/slow tick'i çalışmaya devam eder.
 
-- [ ] **Step 4: Collider'sız perde asset'lerini oluştur**
+- [x] **Step 4: Collider'sız perde asset'lerini oluştur**
 
 Unity Editor API ile:
 
@@ -1057,7 +1057,7 @@ Unity Editor API ile:
 
 `AkAnaWall.Configure` visual'i midpoint + `(0, 1.5, 0)` konumuna, segment yönüne ve local scale `(halfWidth*2, 3, length)` değerine getirir. Root veya child üzerinde collider/tag/obstacle component'i bulunmaz.
 
-- [ ] **Step 5: Mekanik PlayMode smoke'u**
+- [x] **Step 5: Mekanik PlayMode smoke'u**
 
 Geçici iki anchor + wall ile şunları doğrula:
 
@@ -1068,11 +1068,11 @@ Geçici iki anchor + wall ile şunları doğrula:
 - Player/tower projectile tipleri `EnemyProjectile.ActiveProjectiles` listesinde olmadığı için etkilenmez.
 - `EnemyObstacleProvider`/compute obstacle sayısı wall öncesi ve sonrası aynıdır.
 
-- [ ] **Step 6: 200 düşman + 100 mermi soak**
+- [x] **Step 6: 200 düşman + 100 mermi soak**
 
 200 GPU düşmanı duvar/solo sınırında dolaştır; despawn sonrası `EnemyDotSystem.ActiveDotCount == 0` ve `EnemySlowSystem.ActiveSlowCount == 0`. 20 shield döngüsünü saf state kontrollü/manuel zaman girdisiyle simüle et; 100 merminin her biri en fazla bir kez pool'a dönmeli, `EnemyProjectile.ActiveProjectiles` başlangıç sayısına dönmeli, double-release exception olmamalı.
 
-- [ ] **Step 7: Zorunlu doğrulama ve commit**
+- [x] **Step 7: Zorunlu doğrulama ve commit**
 
 `refresh_unity` → `read_console` (0 compile error, 0 missing reference) → `run_tests(EditMode)`; Expected **108/108 PASS**.
 
@@ -1098,13 +1098,13 @@ git commit -m "faz7: activate Ak Ana wall penalties and shield"
 - Modify: `docs/superpowers/plans/2026-07-20-fusion-07-akana-duvari.md`
 - Modify: `.superpowers/sdd/progress.md`
 
-- [ ] **Step 1: Fresh Unity doğrulama zinciri**
+- [x] **Step 1: Fresh Unity doğrulama zinciri**
 
 `refresh_unity(scope=all, mode=force, compile=request, wait_for_ready=true)` → `read_console` → `run_tests(EditMode)`.
 
 Expected: 0 compile error, **108/108 PASS**. Unity PerformanceTesting'in mevcut pre/postbuild uyarıları ayrı raporlanır; test failure gibi sunulmaz.
 
-- [ ] **Step 2: 8 senaryolu olay matrisi**
+- [x] **Step 2: 8 senaryolu olay matrisi**
 
 Play Mode transient setup ile logla:
 
@@ -1117,7 +1117,7 @@ Play Mode transient setup ile logla:
 7. save/load ↔ PlacementOrder ve pair seti aynı;
 8. 120 frame boyunca placement/destroy/identity olayı yok ↔ pair seti değişmez.
 
-- [ ] **Step 3: 6 mekanik kabul kontrolü**
+- [x] **Step 3: 6 mekanik kabul kontrolü**
 
 - wall içi: Burn 24 DPS + %55 slow;
 - solo: Burn 8 DPS + %25 slow;
@@ -1128,7 +1128,7 @@ Play Mode transient setup ile logla:
 
 Görsel insan kontrolü: iki Ak Ana arasında cyan perde hizası, yıkımda anlık kaybolma, yeni eşe geçiş ve solo halka okunabilirliği. İnsan turu yapılmazsa Faz 7 DONE yazılmaz; açık spot-check olarak bırakılır.
 
-- [ ] **Step 4: Roadmap ve ledger kapanışı**
+- [x] **Step 4: Roadmap ve ledger kapanışı**
 
 Yalnız tüm otomatik kriterler ve insan görsel turu geçince:
 
@@ -1140,7 +1140,7 @@ Yalnız tüm otomatik kriterler ve insan görsel turu geçince:
 - bu planın Task 1-7 checkbox'ları gerçek duruma göre işaretlenir;
 - `.superpowers/sdd/progress.md` aynı kanıtı kısa ledger olarak taşır.
 
-- [ ] **Step 5: Kapanış commit'i**
+- [x] **Step 5: Kapanış commit'i**
 
 Önce `git status --short`; SampleScene ve kullanıcıya ait `LiberationSans SDF - Fallback.asset` stage dışı kalır.
 

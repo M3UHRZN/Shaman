@@ -1,5 +1,37 @@
-# Faz 6 — Yıldız Özel Mekanikleri (SDD progress ledger)
+# Fusion SDD progress ledger
 
+## Faz 7 — Ak Ana Güç Duvarı
+
+Plan: docs/superpowers/plans/2026-07-20-fusion-07-akana-duvari.md
+Branch: tower-combination
+Plan hazırlığı: `735927d`
+
+### Görevler
+
+- [x] Task 1: Deterministik karşılıklı-en-yakın pairing core — `d7e76ff`; RED/GREEN; 99/99
+- [x] Task 2: Segment geometrisi, kalkan state'i ve ayrı slow kanalı — `1c1d2b2`; RED/GREEN; 108/108
+- [x] Task 3: Kalıcı PlacementOrder + Ak Ana veri alanları — `d6da439`; save/load smoke; 108/108
+- [x] Task 4: Pooled EnemyProjectile aktif registry ve shield dönüşü — `e3f2e04`; yaşam döngüsü smoke; 108/108
+- [x] Task 5: Event-driven anchor/registry/wall ağı — `a9a4fb0`; olay matrisi + 120 gerçek frame; 108/108
+- [x] Task 6: Duvar/solo Burn+slow, 5 mermi kalkanı ve collider'sız cyan prefablar — `40effaa`; soak; 108/108
+- [x] Task 7: Uçtan uca doğrulama, kullanıcı görsel onayı ve Faz 7 kapanışı — kapanış commit'i; 108/108
+
+### Faz 7 doğrulama kanıtı
+
+- Fresh Unity zinciri: 0 compile error, EditMode **108/108 PASS**.
+- Pairing matrisi: iki yönlü/tek yönlü/B-C seçimi/eşit mesafe PlacementOrder; destroy ve identity kaybında aynı olayda duvar kapanıp yeniden eşleşti.
+- Retroaktif unlock aynı Tower/GridCell üzerinde anchor kurdu; save/load `PlacementOrder` ve pair setini korudu.
+- Mekanik smoke: wall Burn 24 DPS + %55 slow; solo Burn 8 DPS + %25 slow; ilk 5 enemy projectile yok, 6. geçti; dost projectile etkilenmedi.
+- 200 GPU düşman soak sonrası DoT/slow sayaçları `0/0`; 100 mermi/20 shield döngüsü sonrası aktif projectile sayısı baseline'a döndü, double-release olmadı.
+- Wall/solo prefablarında collider, `Wall` tag'i ve obstacle component'i yok; obstacle/provider sayısı değişmedi.
+- Final review: açık Critical/Important bulgu yok.
+- Kullanıcı 2026-07-26'da cyan perde hizası, yıkım/re-pair ve solo halka görsel turunu onayladı.
+- `SampleScene.unity` Faz 7 değişikliklerine alınmadı.
+
+---
+
+
+## Faz 6 — Yıldız Özel Mekanikleri (geçmiş ledger)
 Plan: docs/superpowers/plans/2026-07-20-fusion-06-yildiz-mekanikleri.md
 Branch: tower-combination
 BASE (uygulama öncesi HEAD): aae453e

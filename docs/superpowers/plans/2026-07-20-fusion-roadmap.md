@@ -29,7 +29,7 @@ Branch: tüm fazlar `tower-combination` branch'inde ilerler; faz bitişleri ayr�
 | 4. Kimlik çözümleme + yıldız dönüşümü + retroaktif | `2026-07-20-fusion-04-yildiz-cozumleme.md` | DONE | Faz 2 (Faz 3 önerilir) | [x] |
 | 5. Progression + kilit zinciri (14 düğüm) | `2026-07-20-fusion-05-progression.md` | DONE | Faz 4 | [x] |
 | 6. Yıldız özel mekanikleri (Bozkurt, Asena, Tengri, Kök Böri, Hüma, Kam) | `2026-07-20-fusion-06-yildiz-mekanikleri.md` | DONE | Faz 4 (Kam/Asena için Faz 3) | [x] |
-| 7. Ak Ana güç duvarı | `2026-07-20-fusion-07-akana-duvari.md` | READY | Faz 4, 6 (DoT/slow altyapısı) | [ ] |
+| 7. Ak Ana güç duvarı | `2026-07-20-fusion-07-akana-duvari.md` | DONE | Faz 4, 6 (DoT/slow altyapısı) | [x] |
 | 8. Ötüken Ana kubbesi | `2026-07-20-fusion-08-otuken-kubbesi.md` | TASLAK | Faz 4 (obstacle/rota işleri bağımsız) | [ ] |
 | 9. UI/UX cilası + balans passı | `2026-07-20-fusion-09-uiux-balans.md` | TASLAK | Tüm fazlar | [ ] |
 
@@ -65,6 +65,9 @@ Kod taraması (2026-07-20) sonucunda sabitlenen mimari kararlar. Fazlar bunlara 
 21. **GPU düşman hızını yazan tek yer `EnemySlowSystem`'dir** (Faz 6 genişletmesi). Sürekli auralar kalıcı `SET`/elle `1f` reseti yapmaz; tick başına kısa süreli ve kaynak-kanallı slow uygular. Böylece oyuncu aurası güçlü kule slow'unun büyüklüğünü veya ömrünü devralamaz.
 22. **Durumlu yıldız kimlikleri `Tower`'a yazmaz** (Faz 6): `ITowerIdentityModifier` olarak salt-okunur katkı sunar, `Tower` canlı katkıları çarpar. Bu sözleşme Bozkurt frenzy ve Kam ritual buff'ının birbirini ezmesini ve stack yeniden hesaplamasında kaybolmasını önler.
 23. **Kule attack tipleri oyuncu `AttackFactoryRegistry`'sini kullanmaz** (Faz 6): `Tower.ConfigureAttackBehaviours` açık tip eşlemesiyle bağlar. Zincir yıldırım doğası gereği çok hedefli olduğundan splash/pierce/multi-target upgrade'lerini kasıtlı olarak tüketmez; mana siphon ve çarpan tabanlı upgrade'ler uygulanır.
+24. **Ak Ana ağı anchor + static event registry'dir; yeni singleton veya sahne wiring'i yoktur** (Faz 7). `AkAnaWallAnchor` kimlik yaşam döngüsünü taşır; `AkAnaWallRegistry` yalnız register/unregister olaylarında karşılıklı-en-yakın çiftleri yeniden hesaplar. Duvar kalıcı gameplay entity'sidir, eşleşme değişirken önce inactive edilir.
+25. **Ak Ana eşit-mesafe tie-break'i kalıcı `PlacementOrder`'dır** (Faz 7). Monoton `long` sıra `TowerSaveData` ile save/load edilir; eski kayıttaki `0` değer yükleme sırasında yeni sıra alır. `Time.time` veya instance sırası gameplay kararı değildir.
+26. **Ak Ana alan slow'u ve düşman mermisi kalkanı ayrı kaynaklarda izlenir** (Faz 7). Sürekli duvar/solo etkisi `SlowChannel.AkAnaWall` kullanır; pooled `EnemyProjectile` aktif registry + swept segment testiyle yakalanır ve yalnız `DestroyByShield` üzerinden pool'a döner.
 
 ## Kod Taraması Bulguları (fazların dayandığı gerçekler)
 
@@ -92,7 +95,7 @@ Kod taraması (2026-07-20) sonucunda sabitlenen mimari kararlar. Fazlar bunlara 
 | Umay aura 2 mana/sn, yarıçap 6 | §6 | `Umay.asset` manaAuraRegenPerSecond/manaAuraRadius |
 | Üç totem arketip statları (menzil 18/9/12, cd 1.4/0.28/0.7, hasar 28/6/12, DPS 20/21.4/17.1) | §6 | `Kartal_Ok`/`Kurt_Isirik`/`Umay_Nefes` |
 | Totem HP/mana/yerleştirme (120-100-140 / 250 / 30-20-25) | §11 | `Resources/TowerData/*.asset` |
-| Ak Ana kalkan kapasitesi X, devre dışı süresi Y | §7 | Faz 7 SO/sabitler |
+| Ak Ana kalkan kapasitesi 5, tam dolum süresi 4 sn | §7 | `AkAna.asset` + `AkAnaShieldState` |
 | Kubbe HP, respawn Z sn | §8 | Faz 8 SO/sabitler |
 | Yıldız baz statları (kat çarpanı hesaba katılmış) | §4 | 10 yıldız TowerData/attack SO |
 
@@ -105,6 +108,7 @@ Kod taraması (2026-07-20) sonucunda sabitlenen mimari kararlar. Fazlar bunlara 
 - **MCP playmode zamanı dondurur** (Faz 3 keşfi): odaksız MCP-güdümlü playmode kare pompalamaz (`Time.time` ~0.02'de takılır), bu yüzden zamana bağlı emergent davranış (slow doğal decay, aura periyodik tick) playmode'da gözlemlenemez. Doğrulama stratejisi: zamana bağlı olmayan entegrasyon (ApplySlow sayaç, despawn temizliği, wiring, statlar) playmode'da; zaman-kapılı mantık EditMode testi + review ile. Faz 6/7/8'in zaman-bağlı mekanikleri (DoT, respawn) için de bu geçerli.
 
 ## Durum Günlüğü
+- 2026-07-26 — **Faz 7 TAMAMLANDI** (uygulama commits `d7e76ff..40effaa`; kapanış commit'i bu girdiyi içerir; plan hazırlığı `735927d`). Karşılıklı-en-yakın Ak Ana eşleşmesi, save/load kalıcı `PlacementOrder`, olay-bazlı anchor/registry, duvar ve solo Burn+slow alanları ile 5 mermi/4 sn kalkan tamamlandı. Fresh EditMode **108/108 PASS**; 8 senaryolu olay matrisi ve retroaktif unlock/save-load geçti; 200 düşman soak sonrası DoT/slow sayaçları `0/0`, 100 mermi soak sonrası aktif projectile sayısı baseline'a döndü. Collider/Wall tag/obstacle değişimi yok. Kod review'unda açık Critical/Important bulgu kalmadı; cyan perde hizası, yıkım/re-pair ve solo halka kullanıcı tarafından görsel olarak onaylandı. SampleScene Faz 7 kapsamına alınmadı.
 
 - 2026-07-23 — **Faz 7 planı READY**: Faz 6'nın güncel 93/93 tabanına karşı 7 göreve detaylandırıldı. Yeni singleton/sahne wiring'i yerine kimlikle enable edilen `AkAnaWallAnchor` + olay-bazlı static registry seçildi; karşılıklı-en-yakın eşleşme, XZ segment geometrisi ve kalkan state'i FusionCore'da testli olacak. Eşit mesafe için `Time.time` değil save/load kalıcı `PlacementOrder`; sürekli alan için ayrı `SlowChannel.AkAnaWall`; pooled `EnemyProjectile` için swept-segment shield yolu planlandı. SampleScene kapsam dışı ve kullanıcıya ait kalır. Uygulama henüz başlamadı.
 - 2026-07-23 — **Faz 6 TAMAMLANDI** (uygulama commits `b9bc465..e9b2f95`; kapanış commit'i bu girdiyi içerir; BASE `aae453e`). Slow kaynakları `Tower`/`PlayerAura` kanallarına ayrıldı; `DotTable` + `EnemyDotSystem`, veri-güdümlü Semrük/Asena/Hüma/Kök Böri efektleri, Bozkurt frenzy, Kam ritual buff'ı ve ayrı Tengri zincir yıldırım tipi tamamlandı. EditMode **93/93 PASS**; yıldız smoke matrisi geçti; 200 düşman DoT/slow soak sonrası sayaçlar **0/0**; Tengri 20 periyot VFX soak sonunda aktif havuz sayısı başlangıçla aynı kaldı. Adversarial review'larda Critical/Important açık bulgu kalmadı. MCP'de donan `Time.time` nedeniyle gerçek zamanlı/görsel insan turu yapılmış sayılmadı; kullanıcı Faz 6 kapanışını onayladı ve bu spot-check Faz 9 görsel/balans turuna devredildi.
