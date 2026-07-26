@@ -7,6 +7,15 @@ Branch: tower-combination
 Plan hazırlığı: `0f4a531`
 BASE (uygulama öncesi HEAD): `ca6406c`
 
+### Faz 8 review düzeltmesi — görsel yüzey
+
+- [x] Temas filtresi 3B mesafeden XZ düzlemine taşındı; yüksek `groundYOffset` değerleri artık kuşatmayı kaçırmıyor — `45da639`; 6 sınır vakası eklendi.
+- [x] `Wall`-tag'li kubbe için yumuşak kaçınmadan ayrı `HardSphere` compute geçişi eklendi; düşman kubbenin görünür yüzeyine tam projekte ediliyor — `f4b2025`; gerçek compute shader ile 3 test.
+- [x] Prefab görseli ayrı `Visual` child'ına alındı; görsel ve trigger collider unit yarıçapı ikisi de `1`, runtime ölçeğinde ikisi de `4`; prefab bütünlük testi eklendi — kapanış commit'i.
+- Fresh Unity doğrulaması: 0 C# compile error, EditMode **132/132 PASS**.
+- Canlı Play Mode: dışarıdan doğal hareket eden GPU düşman `XZ=4.000` yüzeyinde durdu (`Y=2.100`, mutlak yarıçap hatası `0.000`); düşman HP'si `10000→9643`, kubbe HP'si `300→228` düşerek yanma + kuşatma akışı doğrulandı.
+- Yıkım entegrasyonu: kubbe `HP=0`, instance inactive; provider rebuild sonrası aynı merkezde `HardSphere` obstacle kalmadı.
+
 ### Görevler
 
 - [x] Task 1: Saf `OtukenDomeState` + 8 EditMode testi — `f6c22fe` (kod bloğu); RED yerine doğrudan yazıldı, GREEN 122/122
@@ -36,8 +45,8 @@ BASE (uygulama öncesi HEAD): `ca6406c`
 
 1. Rota-geçerlilik / soft-lock / lane-koridor / sabit-hedef **kapsam dışı** (kullanıcı kararı 2026-07-26): açık-arena rastgele spawn haritasında kubbe yerel baloncuktur.
 2. CPU `Enemy` yolu pratikte erişilmez (spawner GPU-only); tamlık için kuşatma/yanma CPU dalı yine de yazıldı.
-3. Kubbe yıkılırken içeride kalan düşman v1'de dışarı itilmez (kabul).
-4. MCP zaman dondurduğu için respawn ritmi ve doğal DoT/kuşatma tick'i EditMode + reflection ile kanıtlandı; 10 maddelik gerçek zamanlı/görsel insan turu Faz 9 spot-check listesine devredildi.
+3. `HardSphere` kubbe ayaktayken içeride doğan/teleport olan GPU düşmanları da en yakın XZ yüzeyine iter; kubbe yıkılınca sınır aynı provider rebuild'inde kalkar.
+4. Doğal GPU hareketi ve gerçek zamanlı DoT/kuşatma tick'i Play Mode'da doğrulandı; 8 saniyelik respawn zamanlaması EditMode state testiyle kapsanıyor. Sanatsal görsel onay Faz 9 spot-check listesinde kalır.
 5. Balans değerleri (HP 300, kuşatma 2/düşman, respawn 8 sn, yanma 6/0.75) placeholder — Faz 9 tune eder.
 
 ---
