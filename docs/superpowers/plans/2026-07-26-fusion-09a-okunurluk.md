@@ -1,6 +1,6 @@
 # Faz 9 — Dilim 1: Mekanik Okunurluk — Implementation Plan
 
-> **Durum: READY** (2026-07-26). Faz 9 üç dilime bölündü (kullanıcı kararı 2026-07-26); bu **Dilim 1 = mekanik okunurluk**. Dilim 2 = dönüşüm VFX/SFX cilası (estetik, işbirlikçi). Dilim 3 = balans passı (kullanıcı sürücü, paralel). Güncel koda (`ad63507`, Faz 8 kapanışı + review) karşı detaylandırıldı.
+> **Durum: DONE** (2026-07-26). EditMode 140/140 + playmode reçete-gizleme doğrulandı. Faz 9 üç dilime bölündü (kullanıcı kararı 2026-07-26); bu **Dilim 1 = mekanik okunurluk**. Dilim 2 = dönüşüm VFX/SFX cilası (estetik, işbirlikçi). Dilim 3 = balans passı (kullanıcı sürücü, paralel). Güncel koda (`ad63507`, Faz 8 kapanışı + review) karşı detaylandırıldı.
 >
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (önerilen) veya `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

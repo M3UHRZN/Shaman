@@ -1,5 +1,40 @@
 # Fusion SDD progress ledger
 
+## Faz 9 — Dilim 1: Mekanik Okunurluk
+
+Plan: docs/superpowers/plans/2026-07-26-fusion-09a-okunurluk.md
+Branch: tower-combination
+Plan hazırlığı: `b6b1d37`
+BASE (uygulama öncesi HEAD): `ad63507`
+
+### Görevler
+
+- [x] Task 1: Saf `FusionTooltip` builder + 8 EditMode testi — `53b661f`; 140/140 PASS
+- [x] Task 2: `TowerInteractable.PromptText` zengin stack zinciri — `d70c394`; playmode doğrulandı; 140/140
+- [x] Task 3: CLAUDE.md + DEVELOPER_GUIDE §20.13 fusion dokümantasyonu — `d9e126b`
+- [x] Task 4: Okunurluk regresyonu + dilim kapanışı — kapanış commit'i; 140/140
+
+### Doğrulama kanıtı
+
+- Fresh Unity zinciri: 0 compile error, EditMode **140/140 PASS** (132 taban + 8 yeni).
+- `FusionTooltip` builder: taban-only, taban+kup (oksuz), tam yıldız (sonuç açık), uyanmamış yıldız (`?`), boş taban/kup, modifier suffix (sıfır / çoklu / mana indirimi) — 8 test.
+- Playmode wiring: Kartal+Kurt stack, mana %50 → prompt `Kartal ▸ +Kurt → ? (+hız)`. **Uyanmamış yıldız reçete adını SIZDIRMADI** (kritik §10 kuralı). Aktif-yıldız (sonuç adı görünür) ve kupsuz-taban yolları builder unit testleriyle tam kapsandı; wiring `resultName` yalnız `!hidden && IsStar` iken besliyor.
+- Per-frame GC yok: `PromptText` scratch list'lerle çalışıyor.
+
+### Faz 9 dilim yapısı (kullanıcı kararı 2026-07-26)
+
+- **Dilim 1 (bu):** mekanik okunurluk — tooltip + docs. TAMAMLANDI.
+- **Dilim 1b:** editor reçete/skill asset validation (boş `baseTotem`/`resultTower`, dangling ref uyarıları). Mekanik ama `TowerFusionData`/skill asset şemasının kendi keşfini ister → ertelendi.
+- **Dilim 2:** dönüşüm VFX/SFX cilası, ghost kat maliyeti, hotbar padlock + kat-izni rozetleri, uyanmamış yıldız silüet ikonu. Estetik → `unity-ui-artist`/`frontend-design`, kullanıcı gözüyle.
+- **Dilim 3:** balans passı (roadmap placeholder tablosu). Kullanıcı sürücü; `OtukenAna.asset` radius 10 + `OtukenDome.mat` mavi ile başladı (commit'siz WIP).
+
+### Açık minor / bilinçli sınırlar
+
+1. Aktif-yıldız ve kupsuz-taban prompt yolları playmode'da ayrıca kurulmadı (builder unit testleri + net wiring mantığı kapsıyor); yalnız kritik reçete-sızdırma yolu canlı doğrulandı.
+2. Editor validation, görsel cila ve balans bilinçli olarak ayrı dilimlere bırakıldı.
+
+---
+
 ## Faz 8 — Ötüken Ana Kubbesi
 
 Plan: docs/superpowers/plans/2026-07-20-fusion-08-otuken-kubbesi.md
