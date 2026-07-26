@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Shaman.FusionCore;
 using UnityEngine;
 
 /// <summary>
@@ -18,6 +20,10 @@ public class TowerInteractable : MonoBehaviour, IInteractable
     private Tower _tower;
     private float _tickTimer;
 
+    // PromptText her frame okunur — yeniden kullanılan tamponlar (GC yok)
+    private readonly List<string> _cubeNameScratch = new List<string>(2);
+    private readonly List<ModifierContribution> _modifierScratch = new List<ModifierContribution>(2);
+
     // ── IInteractable ─────────────────────────────────────────────────────
     public float InteractRange => _tower != null ? _tower.ManaTransferRange : 0f;
 
@@ -35,14 +41,38 @@ public class TowerInteractable : MonoBehaviour, IInteractable
             else
                 return "";
 
-            string identityName = _tower.EffectiveData != null
-                ? _tower.EffectiveData.towerName
-                : "Kule";
-            string dormant = _tower.HasDormantStarPotential
-                ? "\nUyanmamış yıldız: ?"
-                : "";
-            return identityName + dormant + "\n" + action;
+            return BuildStackHeader() + "\n" + action;
         }
+    }
+
+    /// <summary>
+    /// "Kartal ▸ +Kurt +Umay → Tulpar (+yavaşlatma)" — uyanmamış yıldız reçete adını
+    /// sızdırmaz (?). Stack API'sinden okunur; per-frame GC üretmez.
+    /// </summary>
+    private string BuildStackHeader()
+    {
+        string baseName = _tower.Data != null ? _tower.Data.towerName : null;
+
+        _cubeNameScratch.Clear();
+        var uppers = _tower.UpperLayers;
+        for (int i = 0; i < uppers.Count; i++)
+            _cubeNameScratch.Add(uppers[i] != null ? uppers[i].towerName : null);
+
+        // Sonuç yalnız kimlik tabandan farklıysa gösterilir; uyanmamış yıldız gizli
+        bool hidden = _tower.HasDormantStarPotential;
+        string resultName = null;
+        if (!hidden && _tower.IsStar && _tower.EffectiveData != null)
+            resultName = _tower.EffectiveData.towerName;
+
+        string line = FusionTooltip.BuildStackLine(baseName, _cubeNameScratch, resultName, hidden);
+
+        // Üst küp modifier özeti (yalnız açık kimlikte anlamlı; gizli yıldızda da zararsız)
+        _modifierScratch.Clear();
+        for (int i = 0; i < uppers.Count; i++)
+            if (uppers[i] != null) _modifierScratch.Add(uppers[i].upperModifier);
+        ResolvedModifiers resolved = ModifierMath.Accumulate(_modifierScratch);
+
+        return line + FusionTooltip.ModifierSuffix(resolved);
     }
 
     public bool CanInteract()
