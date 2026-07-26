@@ -1,5 +1,16 @@
 # Fusion SDD progress ledger
 
+## Faz 9 — Dilim 1b: Editor Content Validation
+
+Branch: tower-combination | Commit: `a6de273` | BASE: `873e28a`
+
+- [x] Saf `FusionContentValidator` (RecipeInput/SkillNodeInput DTO) + 10 EditMode testi — reçete boş-alan/sıra/çakışma, node boş-id/duplike/hedefsiz/dangling-self önkoşul.
+- [x] `FusionContentValidatorMenu` — `Shaman/Fusion/Doğrula (Reçete + Skill Tree)` menü komutu; AssetDatabase'den tüm `TowerFusionData` + `TowerSkillTreeData` yükler, saf validator'ı çağırır, console'a yazar.
+- **Doğrulama:** EditMode **150/150 PASS**; gerçek içerikte (10 reçete + 1 skill tree) **0 yapısal sorun** — araç çalışıyor, içerik temiz.
+- **Kapsam notu:** `SkillTreeEditorWindow` TowerUnlock/StackPermission renkleri zaten mevcuttu (COLOR_TOWER_UNLOCK/COLOR_STACK_PERMISSION); layout cilası estetik → Dilim 2. Bu dilim yalnız yapısal validation.
+
+---
+
 ## Faz 9 — Dilim 1: Mekanik Okunurluk
 
 Plan: docs/superpowers/plans/2026-07-26-fusion-09a-okunurluk.md
