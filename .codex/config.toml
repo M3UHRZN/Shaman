@@ -1,8 +1,0 @@
-[mcp_servers.UnityMCP]
-command = 'C:\Users\metin\.local\bin\uvx.exe'
-args = [
-    "--offline",
-    "--from",
-    "mcpforunityserver==9.4.7",
-    "mcp-for-unity",
-]
